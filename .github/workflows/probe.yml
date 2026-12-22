@@ -5,11 +5,12 @@ on:
 jobs:
   probe:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
-        what: [asis-1, asis-2, plain, noclip, noarea]
+        what: [asis, plain, noarea, noline, picture]
+        again: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v5
         with: { submodules: recursive }
@@ -20,8 +21,9 @@ jobs:
           B=app/src/main/java/io/github/stephenjoy98/pulse/ui
           case "${{ matrix.what }}" in
             plain) sed -i 's/^fun levelBrush.*/fun levelBrush(low: Float, high: Float) = androidx.compose.ui.graphics.SolidColor(if (low > high) ChargerColour else BarColour)/' $B/Palette.kt ;;
-            noclip) sed -i 's/clipPath(capsule) {/clipRect {/' $B/DayTimeline.kt ;;
             noarea) sed -i '/drawPath(area, colours/d' $B/DayTimeline.kt ;;
+            noline) sed -i '/drawPath(top, colours/d' $B/DayTimeline.kt ;;
+            picture) python3 -I tools/probe-picture.py $B/Palette.kt ;;
           esac
           git diff --stat; ./gradlew --no-daemon -q assembleDebug
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules

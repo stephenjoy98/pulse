@@ -20,11 +20,20 @@ for n in 1 2 3 4 5 6; do
 done
 clear_of_bar "Detailed"; tap text "Detailed"
 [ "$FAILED" = 0 ] || { note "PROBE: never got to Detailed"; exit 1; }
-for n in $(seq 1 18); do
+# Each round starts Pulse afresh without its kept shaders, so everything is made anew, as the first time.
+for n in $(seq 1 25); do
     alive
-    tap last "Week"; shot week 1; tap last "Day"; shot "day-$n" 2
-    hold "Charger " held; drag_back "Charger " back
-    if [ "$FAILED" != 0 ]; then alive; note "PROBE: not on the detailed day"; exit 1; fi
-    note "WENT WELL $n times, free $(free -m | awk '/Mem/{print $7}') MB"
+    adb shell am force-stop "$PKG"; adb shell run-as "$PKG" sh -c "'rm -rf code_cache/*'"
+    adb shell am start -W -n "$PKG/.ui.MainActivity" > /dev/null; sleep 2
+    tap desc "Records"; tap text "All"; sleep 1
+    for t in 1 2 3 4 5 6; do
+        y=$(centre_of "Overview" | cut -d' ' -f2); [ -n "$y" ] && [ "$y" -lt 1200 ] && break
+        adb shell input swipe 540 1700 540 1100 800; sleep 1
+    done
+    clear_of_bar "Overview"
+    tap text "Detailed"; tap last "Week"; sleep 1; tap last "Day"; shot "day-$n" 2
+    [ -n "$(graph "Charger ")" ] || { alive; note "PROBE: not on the detailed day"; exit 1; }
+    drag_back "Charger " back
+    [ "$FAILED" = 0 ] || { alive; note "PROBE: something else went wrong"; exit 1; }
+    note "WENT WELL $n times"
 done
-[ "$FAILED" = 0 ]
