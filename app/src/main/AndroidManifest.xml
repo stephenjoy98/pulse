@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- Shevery only talks to apps that ask for its own permission; its server ignores the Shizuku one (added by the
+         Shizuku library's manifest) unless its compatibility stub is installed. With both, either works. -->
+    <uses-permission android:name="com.hamondev.shevery.permission.PRIVILEGED_API" />
+
+    <!-- app-common asks for these for its apps list, which this build doesn't have. Without INTERNET, Android itself
+         guarantees that no touch data can leave the phone. -->
+    <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" tools:node="remove" />
+
+    <!-- To open Shevery or Shizuku from the first step. -->
+    <queries>
+        <package android:name="com.hamondev.shevery" />
+        <package android:name="moe.shizuku.privileged.api" />
+    </queries>
+
+    <application
+        android:name=".PulseApp"
+        android:allowBackup="false"
+        android:enableOnBackInvokedCallback="true"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.Pulse">
+
+        <activity
+            android:name=".ui.MainActivity"
+            android:exported="true"
+            android:launchMode="singleTop">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- Shevery/Shizuku hands the app its connection through this provider. Exported, but only a caller holding
+             INTERACT_ACROSS_USERS_FULL (the shell and the system) can reach it. -->
+        <provider
+            android:name="rikka.shizuku.ShizukuProvider"
+            android:authorities="${applicationId}.shizuku"
+            android:enabled="true"
+            android:exported="true"
+            android:multiprocess="false"
+            android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
+
+        <receiver
+            android:name="io.github.stephenjoy98.common.apps.CatalogInstallReceiver"
+            tools:node="remove" />
+    </application>
+</manifest>
