@@ -234,7 +234,7 @@ fun UpdatesScreen(onBack: () -> Unit) {
                     )
                 }
                 tile {
-                    SettingRow(R.drawable.ic_wifi, "Download on Wi-Fi only", "Updates are about 13 MB. On mobile data you'll get a notification instead.",
+                    SettingRow(R.drawable.ic_wifi, "Download on Wi-Fi only", "Updates are about 15 MB. On mobile data you'll get a notification instead.",
                         checked = wifiOnly, onChecked = Prefs::setUpdateWifiOnly, enabled = auto)
                 }
             }
