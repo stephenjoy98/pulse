@@ -22,9 +22,9 @@ val GraphColours = listOf(
     Color(0xFFE1C11F), Color(0xFFFC9710), Color(0xFFF2460E), Color(0xFFDE2A22),
 )
 
-/** Time the screen was on, and time on the charger. */
-val ScreenColour = GraphColours[2]
-val ChargerColour = GraphColours[4]
+/** Time the screen was on, and time on the charger: picked by the user, not from the height map. */
+val ScreenColour = Color(0xFF0077B6)
+val ChargerColour = Color(0xFF38B000)
 
 /** The battery, empty to full: the other way round, as red is what to look out for. */
 private val LEVELS = arrayOf(0f to GraphColours[8], 0.25f to GraphColours[6], 0.5f to GraphColours[5], 0.85f to GraphColours[4], 1f to GraphColours[4])

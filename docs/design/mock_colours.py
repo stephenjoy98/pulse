@@ -13,7 +13,7 @@ from mock import group, heat, sheet, tiles, today
 HEAT = ["#4A1486", "#23329A", "#26699A", "#558B73", "#99BA48", "#E1C11F", "#FC9710", "#F2460E", "#D9160F", "#8E0A2E"]
 # The same for graphs, its dark ends lighter: they'd be lost on a dark card.
 GRAPH = ["#7440B8", "#4458C8", "#3A8EC2", "#5FA583", "#99BA48", "#E1C11F", "#FC9710", "#F2460E", "#DE2A22"]
-SCREEN, CHARGER = GRAPH[2], GRAPH[4]
+SCREEN, CHARGER = "#0077B6", "#38B000"  # the user's own choice
 LOW, SOME, HALF, FULL = GRAPH[8], GRAPH[6], GRAPH[5], GRAPH[4]
 UP = lambda colours: ",".join(colours)
 STOPS = "".join(f'<stop offset="{i / 8:.3f}" stop-color="{c}"/>' for i, c in enumerate(GRAPH))

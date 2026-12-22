@@ -65,6 +65,7 @@ Expressive motion, app-common haptics and tiles, the shared About page and apps 
 - **Colours (user, 2026-12-22):** the user sent a rainbow and a height map, saw both drawn, and chose: "Use height map
   colors for graphs too". So the height map everywhere, no rainbow: `ui/Palette.kt`, `docs/design/colours-mockup.png`
   (`mock_colours.py`). Graphs have its dark ends lighter; the battery goes the other way, red when empty.
+  Then: "Use #38B000 for charging on-off color, #0077B6 for screen on-off" (user, 2026-12-22); off stays grey.
 - Planned: a Basic mode without Shevery (usage access + accessibility, approximate positions).
 
 ## Status
