@@ -11,6 +11,8 @@ app/src/main/
       TouchReader   finds the touchscreens, reads /dev/input/event*, keeps the totals until they're fetched
       Surroundings  per touch: locked? which app? turned? password box open?
       PasswordBox   finds the box being typed in, in `dumpsys input_method`   (plain Kotlin)
+      KeyboardWindow  asks the open keyboard what its keys are called and where they are
+      LetterCounter   which letter a tap was, and when to ask the keyboard again (plain Kotlin)
       Touchscreens  parses `getevent -p`                                      (plain Kotlin)
       TouchParser   kernel events → taps, long presses, swipes                (plain Kotlin)
       Bucket        totals of one hour, app and way of holding; Batch, Cells: their bytes (plain Kotlin)
@@ -77,6 +79,20 @@ When it lifts, the touch waits for that answer:
 - can't tell whether it's a password box, or asked more than 0.3 s late: counted without its place
 - else added to the totals of (hour, app, turned). Upside down is turned back to upright, ROTATION_270 to ROTATION_90
 
+## How a letter is counted
+
+The kernel only tells where a finger was, so `KeyboardWindow` asks the keyboard for its keys, through the connection
+Android has for UI tests (hidden, but open to the shell). It looks at the keyboard's window only, keeps no label longer
+than one character, and is open for well under a second each time.
+
+- Only taps while a keyboard is open for a box that is known not to be for a password, and not in left-out apps.
+- `LetterCounter` asks again for another box, after 10 minutes, and after a key that isn't a letter, until it has seen
+  that this key changes nothing. In doubt a tap isn't counted.
+- Added up per day of the phone's time zone, without app or hour, and written in alphabetical order.
+- Nothing before the person closed "How Pulse counts" (`Prefs.howShown`) or with "Count letters" off
+  (`Connection.sendLetterChoice`).
+- In the backup only with `Prefs.backupLetters`. Changing it uploads every day again, so turning it off removes them.
+
 Shevery needs `com.hamondev.shevery.permission.PRIVILEGED_API` in the manifest: it serves apps that only ask for
 Shizuku's permission just when its compatibility stub is installed.
 
@@ -93,7 +109,7 @@ Shizuku's permission just when its compatibility stub is installed.
 ## Storage and background jobs
 
 `counts.db` (see `Counts`): `touches` per hour, app and turned, with the grids as (square, count) pairs; `app_use` and
-`unlocks` per hour; `meta` for the last batch and how far usage was read; `changed` and `uploaded` for the backup.
+`unlocks` per hour; `letters` per day; `meta` for the last batch and how far usage was read; `changed` and `uploaded` for the backup.
 Every other device in the account has a file of its own with the same tables, `device-<id>.db`. Settings and the list of
 devices are in the `pulse` preferences. WorkManager jobs: `collect` every 15 minutes, `backup` every day, `update-check`
 every 6 hours, and the last two also when Pulse is opened.

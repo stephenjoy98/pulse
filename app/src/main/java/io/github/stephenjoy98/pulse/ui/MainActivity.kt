@@ -143,6 +143,8 @@ private fun App(requested: String?, onHandled: () -> Unit) {
     var app by rememberSaveable { mutableStateOf<String?>(null) }
     var appPeriod by rememberSaveable { mutableIntStateOf(0) }
     var appFrom by rememberSaveable { mutableStateOf(Page.APPS) }
+    var howFrom by rememberSaveable { mutableStateOf(Page.PRIVACY) }
+    val howShown by Prefs.howShown.collectAsStateWithLifecycle()
     var picking by remember { mutableStateOf(false) }
     /** Opens by itself once, on a new phone: the icon alone wouldn't tell what to do first. */
     var sheet by rememberSaveable { mutableStateOf(!Prefs.introShown) }
@@ -208,12 +210,12 @@ private fun App(requested: String?, onHandled: () -> Unit) {
         if (a != null) value = Triple(a, p, withContext(Dispatchers.IO) { AppDetail.load(Devices.sources(context, viewed), a, Period.entries[p]) })
     }
 
-    fun parentOf(p: Page): Page? = if (p == Page.APP) appFrom else p.parent
+    fun parentOf(p: Page): Page? = when (p) { Page.APP -> appFrom; Page.HOW -> howFrom; else -> p.parent }
     fun openApp(name: String, of: Period) {
         appFrom = page; app = name; appPeriod = of.ordinal
         backwards = false; page = Page.APP
     }
-    fun open(to: Page) { backwards = false; page = to }
+    fun open(to: Page) { if (to == Page.HOW) howFrom = page; backwards = false; page = to }
     fun back() {
         val from = page
         backwards = true
@@ -242,7 +244,9 @@ private fun App(requested: String?, onHandled: () -> Unit) {
     }
     // A Surface, not only a background: it also makes text and icons on pages without a Scaffold readable in the dark.
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-      Box {
+      // Before anything else, once: also for someone who updates, as letters are new to them.
+      if (!howShown) HowScreen(onBack = null, onDone = { Prefs.setHowShown(); scope.launch { Connection.sendLetterChoice() } })
+      else Box {
         PredictiveBackPages(
             current = page, previous = parentOf(page) ?: page, canGoBack = page.parent != null, backwards = backwards, onBack = ::back,
         ) { shown ->
@@ -251,7 +255,7 @@ private fun App(requested: String?, onHandled: () -> Unit) {
                     Page.TODAY -> TodayScreen(
                         today, usageAllowed, corner,
                         onHeatmap = { choice = HeatChoice(null, Period.TODAY); open(Page.HEATMAP) }, onApp = { openApp(it, Period.TODAY) },
-                        onReport = { open(Page.REPORT) },
+                        onReport = { open(Page.REPORT) }, onKeyboard = { open(Page.KEYBOARD) },
                         onUsage = allowUsage, other = other, onDevice = { d -> Devices.view(d.id.takeIf { it != self.id }) },
                     )
                     Page.HEATMAP -> HeatmapScreen(choice, grid, apps, (other ?: self).screenRatio, corner) { choice = it }
@@ -266,6 +270,8 @@ private fun App(requested: String?, onHandled: () -> Unit) {
                         )
                     }
                     Page.REPORT -> ReportScreen(viewed, other, day, ::back)
+                    Page.KEYBOARD -> KeyboardScreen(viewed, other, day, connection, ::open, ::back)
+                    Page.HOW -> HowScreen(::back, onDone = null)
                     Page.RECORDS -> RecordsScreen(records, other, corner)
                     Page.NOT_COUNTED -> NotCountedScreen(::back)
                     Page.SETTINGS -> SettingsScreen(connection, counting, icon, ::open)

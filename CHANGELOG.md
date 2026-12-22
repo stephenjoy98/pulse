@@ -3,6 +3,18 @@
 Everything that changes in Pulse, newest first. Versions follow [Semantic Versioning](https://semver.org): the first
 number goes up when something you rely on stops working the same way, the second for new features, the third for fixes.
 
+## [0.6.0] - 2026-12-22
+
+### Added
+
+- Keyboard: how often you press each letter, by day, week, month or all time. Only the number per day is kept, never the
+  order, the words or the app, and nothing in password boxes. It needs a keyboard that tells where its letters are; if
+  yours doesn't, the page says so. Words you swipe aren't counted.
+- How Pulse counts: what is counted, what is never kept and where it stays. It opens once, and no letter is counted
+  before you have closed it. Later it's in Settings, Privacy.
+- Settings, Counting: turn counting letters off.
+- Backup: letters stay on this phone unless you turn on "Include letter counts".
+
 ## [0.5.0] - 2026-12-22
 
 ### Added

@@ -33,6 +33,8 @@ class Today(
     val heat: IntArray?,
     /** Each device's touches and screen time, most touches first; empty for one device. */
     val devices: List<Share> = emptyList(),
+    /** Letters pressed. */
+    val letters: Int = 0,
 ) {
     /** Touches in the hours [moreThanUsual] compares. */
     private var soFar = 0
@@ -63,6 +65,7 @@ class Today(
                 each.flatMap { it.use.entries }.groupBy({ it.key }, { it.value }).mapValues { it.value.sum() },
                 heat = null,
                 sources.zip(each) { s, t -> Share(s.device, t.touches.all, t.screenMs) }.sortedByDescending { it.touches },
+                each.sumOf { it.letters },
             )
         }
 
@@ -79,6 +82,7 @@ class Today(
                 if (upTo >= from) moreThanUsual(hours, before, Instant.ofEpochMilli(upTo).atZone(zone).hour, zone) else null,
                 use.values.sum(), counts.unlocks(from, to), counts.byApp(from, to), use,
                 counts.heat(from, to, null, turned = false, HeatKind.ALL),
+                letters = counts.letters(from, to).values.sum(),
             ).also { it.soFar = hours.take(Instant.ofEpochMilli(maxOf(upTo, from)).atZone(zone).hour).sum() }
         }
 

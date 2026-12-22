@@ -75,6 +75,14 @@ class LetterCounterTest {
     }
 
     @Test
+    fun aSuggestedLetterIsNoKey() {
+        shown = letters + Key("i", 0, -100, 330, 0) + Key("", 330, -100, 660, 0)
+        type("i"); press(100, -50); type("i"); press(400, -50)
+        assertEquals(mapOf("i" to 2), counted)
+        assertEquals(listOf(700, 0, 800, 100), KeyPage(shown!!).letters["i"])
+    }
+
+    @Test
     fun onlyTapsCount() {
         press(50, 50, tap = false)
         press(5000, 50)

@@ -234,6 +234,13 @@ fun CountingScreen(connection: Connection.State, counting: Boolean, usageAllowed
                     if (usageAllowed) "From Android's usage history" else "Tap to allow usage access", onClick = if (usageAllowed) null else onUsage,
                 )
             }
+            tile {
+                val letters by Prefs.countLetters.collectAsStateWithLifecycle()
+                SettingRow(
+                    R.drawable.ic_text_fields, "Count letters", "How often, never in which order", checked = letters,
+                    onChecked = { Prefs.setCountLetters(it); scope.launch { Connection.sendLetterChoice() } },
+                )
+            }
         }
         SettingsGroup("If something is wrong") {
             tile {
@@ -250,7 +257,8 @@ fun CountingScreen(connection: Connection.State, counting: Boolean, usageAllowed
 fun PrivacyScreen(open: (Page) -> Unit, onBack: () -> Unit) = SettingsPage("Privacy", onBack) {
     val user by Account.user.collectAsStateWithLifecycle()
     SettingsGroup(null) {
-        tile { SettingRow(R.drawable.ic_shield, "Totals only", "Touches are added up per hour, app and small square of the screen. Their order and exact time aren't kept.") }
+        tile { SettingRow(R.drawable.ic_help_outline, "How Pulse counts", "What is kept and what never is", chevron = true, onClick = { open(Page.HOW) }) }
+        tile { SettingRow(R.drawable.ic_shield, "Totals only", "Touches are added up per hour, app and small square of the screen, letters per day. Their order and exact time aren't kept.") }
         tile { SettingRow(R.drawable.ic_lock, "Always left out", "The lock screen, and typing in password and PIN boxes") }
         tile {
             val left by Prefs.notCounted.collectAsStateWithLifecycle()

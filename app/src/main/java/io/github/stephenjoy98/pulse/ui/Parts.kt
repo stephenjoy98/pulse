@@ -65,9 +65,11 @@ enum class Page(val parent: Page?) {
     TODAY(null), HEATMAP(TODAY), APPS(TODAY), RECORDS(TODAY), SETTINGS(TODAY),
     /** One app; Back goes to where it was opened from. */
     APP(APPS),
-    REPORT(TODAY),
+    REPORT(TODAY), KEYBOARD(TODAY),
     ACCOUNT(SETTINGS), BACKUP(ACCOUNT), DEVICES(ACCOUNT),
-    LOOK(SETTINGS), COUNTING(SETTINGS), PRIVACY(SETTINGS), NOT_COUNTED(PRIVACY), UPDATES(SETTINGS),
+    LOOK(SETTINGS), COUNTING(SETTINGS), PRIVACY(SETTINGS), NOT_COUNTED(PRIVACY),
+    /** Back goes to where it was opened from. */
+    HOW(PRIVACY), UPDATES(SETTINGS),
     ABOUT(SETTINGS), FEATURES(ABOUT), CHANGELOG(ABOUT);
 
     val tab: Tab? get() = Tab.entries.firstOrNull { it.page == this }

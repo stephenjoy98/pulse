@@ -156,6 +156,7 @@ fun BackupScreen(onBack: () -> Unit) {
     val haptic = rememberHaptic()
     val snackbar = remember { SnackbarHostState() }
     val work = rememberWork(snackbar)
+    val scope = rememberCoroutineScope()
     val last by Prefs.lastBackup.collectAsStateWithLifecycle()
     val auto by Prefs.autoBackup.collectAsStateWithLifecycle()
     val wifiOnly by Prefs.backupWifiOnly.collectAsStateWithLifecycle()
@@ -209,6 +210,18 @@ fun BackupScreen(onBack: () -> Unit) {
             tile {
                 SettingRow(R.drawable.ic_wifi, "Only on Wi-Fi", "Also for loading your other devices' counts", checked = wifiOnly,
                     onChecked = { Prefs.setBackupWifiOnly(it); SyncWorker.schedule(context) })
+            }
+            tile {
+                val letters by Prefs.backupLetters.collectAsStateWithLifecycle()
+                SettingRow(
+                    R.drawable.ic_text_fields, "Include letter counts",
+                    if (letters) "How often you pressed each letter on each day" else "Off: they stay on this phone. The next backup leaves them out.",
+                    checked = letters, onChecked = { on ->
+                        Prefs.setBackupLetters(on)
+                        // Every day again, with them or without: turned off, they also go from what's there already.
+                        scope.launch(Dispatchers.IO) { Counts.get(context).markAllChanged() }
+                    },
+                )
             }
         }
         SettingsGroup("What's in it") {

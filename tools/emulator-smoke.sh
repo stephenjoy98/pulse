@@ -135,6 +135,9 @@ adb shell cmd uimode night yes
 adb shell am start -W -n "$PKG/.ui.MainActivity" | tee -a "$NOTES"
 sleep 5
 dismiss_system_dialogs
+shot 00-how 2
+adb shell input swipe 540 1900 540 700 400; shot 00-how-lower 1
+tap text "Got it"
 shot 01-not-connected 2
 adb shell input keyevent KEYCODE_BACK
 # The pages with ten made-up days in them.
@@ -191,6 +194,14 @@ adb shell am start -W -n "$PKG/.ui.MainActivity" > /dev/null; sleep 2
 for _ in 1 2 3 4 5 6 7 8; do adb shell input swipe 540 500 540 1900 150; done; sleep 1
 tap text "Day"; shot 07n-report-day 3
 tap text "Month"; shot 07o-report-month 3
+tap desc "Back"; sleep 1
+# Letters, and from there how Pulse counts; Back returns the same way.
+tap text "Keyboard"; shot 07p-keyboard 3
+tap text "All"; sleep 2
+adb shell input swipe 540 1900 540 500 400; shot 07q-keyboard-lower 1
+tap text "How Pulse counts"; shot 07r-how 2
+tap desc "Back"; sleep 1
+[ -n "$(centre_of "Most pressed")" ] || { note "BACK: expected Keyboard after How Pulse counts"; FAILED=1; }
 tap desc "Back"; sleep 1
 # Apps, one app upright and one mostly held sideways, and Records.
 tap desc "Apps"
@@ -270,6 +281,17 @@ if curl -s -o /dev/null http://127.0.0.1:8080/; then
     tap text "Back up now"
     shows "Backed up: " || { note "BACKUP: it didn't finish"; FAILED=1; }
     shot 14-backup 2
+    # Letters only go into the backup once that's turned on.
+    LETTERS=$(cloud letters | sed 's/.*: //')
+    [ "${LETTERS:-0}" -gt 0 ] 2> /dev/null || { note "LETTERS: none on the phone, so this tests nothing"; FAILED=1; }
+    uploaded() { # Waits until the backup has $1 letters.
+        local n="" try
+        for try in 1 2 3 4 5 6; do n=$(cloud uploaded | sed 's/.*: //'); [ "$n" = "$1" ] && break; sleep 3; done
+        note "letters in the backup: $n, expected $1"; [ "$n" = "$1" ] || FAILED=1
+    }
+    uploaded 0
+    tap text "Include letter counts"; sleep 2; tap text "Back up now"; uploaded "$LETTERS"
+    shot 14b-backup-letters 1
     tap desc "Back"; tap text "Devices"
     shot 15-devices 2
     tap desc "Back"; sleep 1; tap desc "Back"; sleep 1; tap desc "Today"
@@ -292,6 +314,7 @@ if curl -s -o /dev/null http://127.0.0.1:8080/; then
     test_firebase
     step signin
     adb shell am start -W -n "$PKG/.ui.MainActivity" > /dev/null; sleep 4
+    tap text "Got it"; sleep 2
     adb shell input keyevent KEYCODE_BACK; sleep 1 # the sheet that opens on a new phone
     tap desc "Settings"; tap text "Test Person"
     shows "Restore from your backup" || { note "RESTORE: it wasn't offered"; FAILED=1; }
@@ -301,6 +324,9 @@ if curl -s -o /dev/null http://127.0.0.1:8080/; then
     shot 19d-restored 2
     AFTER=$(cloud totals); note "cloud after restoring: $AFTER"
     [ "$BEFORE" = "$AFTER" ] || { note "RESTORE: not what was backed up"; FAILED=1; }
+    [ "$(cloud letters | sed 's/.*: //')" = "$LETTERS" ] || { note "RESTORE: not the letters that were backed up"; FAILED=1; }
+    # Turned off again, they go from the backup too.
+    tap text "Include letter counts"; sleep 2; tap text "Back up now"; uploaded 0
     # Someone else mustn't get at it.
     CODE=$(curl -s -o /dev/null -w '%{http_code}' 'http://127.0.0.1:8080/v1/projects/demo-pulse/databases/(default)/documents/users/someone/devices')
     note "backup asked for without signing in: $CODE"; [ "$CODE" = 403 ] || FAILED=1
@@ -323,6 +349,7 @@ press() { adb emu event mouse "$1" "$2" 0 "$3" > /dev/null; }
 taps() { for _ in $(seq "$1"); do press "$2" "$3" 1; press "$2" "$3" 0; sleep 0.8; done; }
 field() { adb shell am force-stop "$PKG"; adb shell am start -W -n "$PKG/.touch.FieldsActivity" --ez "$1" true > /dev/null; sleep 5; }
 adb shell am start -W -n "$PKG/.ui.MainActivity" > /dev/null; sleep 4
+tap text "Got it"; sleep 2
 adb shell input keyevent KEYCODE_BACK; sleep 1 # the sheet that opens on a new phone
 # On the "finger travel" card, which does nothing.
 taps 3 180 1230
@@ -351,6 +378,8 @@ sed 's/^/reader: /' "$OUT/reader.txt" | tee -a "$NOTES"
 tr -d '\r' < "$OUT/reader.txt" > "$OUT/.reader"
 expect() { grep -q "^$1" "$OUT/.reader" || { note "WRONG COUNT: expected \"$1\""; FAILED=1; }; }
 expect 'taps: 6$'
+# The two in the ordinary box, none in the others.
+expect 'letters: g=2$'
 expect 'swipes: 1$'
 expect 'passwordsOut: 4$'
 expect 'lockedOut: 2$'
@@ -400,6 +429,13 @@ if [ -n "$SHEVERY" ]; then
     shot 25-usage 4
     [ -n "$(centre_of "screen time")" ] || { note "USAGE: screen time isn't there"; FAILED=1; }
     adb shell appops get "$PKG" GET_USAGE_STATS > "$OUT/.ops"; grep -q allow "$OUT/.ops" || { note "USAGE: not allowed"; FAILED=1; }
+    # Letters, typed in Pulse's own search.
+    tap desc "Apps"; sleep 1; tap desc "Search"; sleep 4
+    taps 2 540 1900; sleep 5
+    shot 25b-typed 1
+    adb shell input keyevent KEYCODE_BACK; sleep 1; tap desc "Close search"; sleep 1; tap desc "Today"
+    shows "2 letters pressed" || { note "LETTERS: expected 2 on Today"; FAILED=1; }
+    tap text "Keyboard"; shot 25c-keyboard 3; tap desc "Back"; sleep 1
     # An app that's left out: two taps in it don't count, and one on the home screen after that does.
     adb shell input swipe 540 1900 540 700 400; sleep 1
     tap text "Pulse"; sleep 2
@@ -410,11 +446,11 @@ if [ -n "$SHEVERY" ]; then
     tap desc "Back"; sleep 1
     adb shell input swipe 540 700 540 1900 400
     shot 27-after-left-out 5
-    [ -n "$(centre_of "5 taps")" ] || { note "LEFT OUT: expected still 5 taps"; FAILED=1; }
+    [ -n "$(centre_of "7 taps")" ] || { note "LEFT OUT: expected still 7 taps"; FAILED=1; }
     adb shell input keyevent KEYCODE_HOME; sleep 4; taps 1 540 1250
     adb shell am start -W -n "$PKG/.ui.MainActivity" > /dev/null
     shot 28-others-count 8
-    [ -n "$(centre_of "6 taps")" ] || { note "LEFT OUT: expected 6 taps, as other apps still count"; FAILED=1; }
+    [ -n "$(centre_of "8 taps")" ] || { note "LEFT OUT: expected 8 taps, as other apps still count"; FAILED=1; }
 fi
 
 adb logcat -d > "$OUT/logcat.txt"

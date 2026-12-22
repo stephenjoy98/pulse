@@ -1,9 +1,11 @@
 package io.github.stephenjoy98.pulse.data
 
+import io.github.stephenjoy98.pulse.touch.Batch
 import io.github.stephenjoy98.pulse.touch.Bucket
 import io.github.stephenjoy98.pulse.touch.BucketKey
 import io.github.stephenjoy98.pulse.touch.GestureKind
 import io.github.stephenjoy98.pulse.touch.HeatGrid
+import io.github.stephenjoy98.pulse.touch.LetterKey
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -35,6 +37,17 @@ class DayCountsTest {
         assertEquals(day.use, back.use)
         assertEquals(day.unlocks, back.unlocks)
         assertEquals(day.names, back.names)
+    }
+
+    @Test
+    fun lettersComeBackAndSayNothingOfTheirOrder() {
+        val a = mapOf(LetterKey(0, "e") to 9, LetterKey(0, "a") to 2, LetterKey(3 * hour, "é") to 1)
+        val b = a.entries.reversed().associate { it.key to it.value }
+        val day = DayCounts(emptyMap(), emptyMap(), emptyMap(), letters = a)
+        assertEquals(a, DayCounts.fromBytes(day.toBytes()).letters)
+        assertArrayEquals(day.toBytes(), DayCounts(emptyMap(), emptyMap(), emptyMap(), letters = b).toBytes())
+        assertArrayEquals(Batch(1, emptyMap(), a).toBytes(), Batch(1, emptyMap(), b).toBytes())
+        assertEquals(a, Batch.fromBytes(Batch(1, emptyMap(), a).toBytes()).letters)
     }
 
     /** What a later Pulse, or one on a computer, may write. */

@@ -3,6 +3,7 @@ package io.github.stephenjoy98.pulse.touch
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.TimeZone
 
@@ -54,6 +55,14 @@ class BucketTest {
             assertEquals(true, PasswordBox.isOpen(sample("$version-pin")))
         }
         assertNull(PasswordBox.isOpen("Can't find service: input_method"))
+    }
+
+    @Test fun whichBoxTheKeyboardIsFor() {
+        val box = "curEditorInfo:\n  inputType=0x200001 imeOptions=0x6\n  packageName=a.b fieldId=-1\n"
+        assertEquals("inputType=0x200001 imeOptions=0x6 packageName=a.b fieldId=-1", PasswordBox.field(box + "mInputShown=true\n"))
+        assertNull("closed", PasswordBox.field(box + "mInputShown=false\n"))
+        assertNull(PasswordBox.field("Can't find service: input_method"))
+        for (version in listOf("36", "37.2")) assertTrue(PasswordBox.field(sample("$version-pin")) != PasswordBox.field(sample("$version-password")))
     }
 
     @Test fun kindsOfPassword() {

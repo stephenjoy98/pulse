@@ -6,6 +6,7 @@ import androidx.activity.ComponentActivity
 import androidx.lifecycle.lifecycleScope
 import com.google.firebase.auth.GoogleAuthProvider
 import io.github.stephenjoy98.pulse.data.Counts
+import io.github.stephenjoy98.pulse.data.DayCounts
 import io.github.stephenjoy98.pulse.data.Demo
 import io.github.stephenjoy98.pulse.data.Device
 import io.github.stephenjoy98.pulse.data.DeviceKind
@@ -45,6 +46,12 @@ class CloudTestActivity : ComponentActivity() {
             add(Device("made-up-2", "Pixel Tablet", DeviceKind.TABLET, "Pixel Tablet", 1600 / 2560f, now - 3 * 86_400_000L), 13, 0.2)
             "ok"
         }
+        "uploaded" -> {
+            var n = 0
+            Backup.eachDay(Backup.devices().document(Devices.self().id), null) { _, bytes -> n += DayCounts.fromBytes(bytes).letters.values.sum() }
+            "$n"
+        }
+        "letters" -> "${Counts.get(this).letters(0, Long.MAX_VALUE).values.sum()}"
         else -> {
             val counts = Counts.get(this)
             val heat = counts.heat(0, Long.MAX_VALUE, null, false, HeatKind.ALL).sum()

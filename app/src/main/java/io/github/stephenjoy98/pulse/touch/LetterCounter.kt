@@ -12,7 +12,16 @@ data class Key(val label: String, val left: Int, val top: Int, val right: Int, v
 }
 
 /** What a keyboard shows at one time: its letters, or its digits, or its emoji. */
-class KeyPage(private val keys: List<Key>) {
+class KeyPage(all: List<Key>) {
+    private val keys: List<Key>
+
+    init {
+        // A suggested word can also be one letter ("I", "a"). Suggestions are much wider than keys, and come and go.
+        val widths = all.filter { it.letter != null }.map { it.right - it.left }.sorted()
+        val widest = if (widths.isEmpty()) 0 else widths[widths.size / 2] * 2
+        keys = all.map { if (it.letter != null && it.right - it.left > widest) it.copy(label = "") else it }
+    }
+
     /** Its letters and their places, the same whether they're shown as capitals or not. */
     val letters: Map<String, List<Int>> = keys.mapNotNull { k -> k.letter?.let { it to listOf(k.left, k.top, k.right, k.bottom) } }.toMap()
 

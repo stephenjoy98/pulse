@@ -7,6 +7,7 @@ import io.github.stephenjoy98.pulse.touch.Bucket
 import io.github.stephenjoy98.pulse.touch.BucketKey
 import io.github.stephenjoy98.pulse.touch.GestureKind
 import io.github.stephenjoy98.pulse.touch.HeatGrid
+import io.github.stephenjoy98.pulse.touch.LetterKey
 import io.github.stephenjoy98.pulse.touch.TouchReader
 import kotlin.random.Random
 
@@ -45,7 +46,14 @@ object Demo {
                 use[at to app] = AppUse(random.nextLong(1, 4) * share * 60_000, random.nextInt(1, 4))
             }
         }
-        counts.add(Batch(1, buckets))
+        // About as often as in English.
+        val often = "etaoinshrdlcumwfgypbvkjxqz"
+        val letters = HashMap<LetterKey, Int>()
+        for (back in 0..9L) {
+            val day = Period.startOf(Period.dayOf(now).minusDays(back))
+            often.forEachIndexed { i, c -> letters[LetterKey(day, "$c")] = ((26 - i) * (26 - i) * random.nextDouble(0.1, 0.2) * part).toInt() + 1 }
+        }
+        counts.add(Batch(1, buckets, letters))
         counts.setUse(0, now, Use(use, unlocks))
     }
 

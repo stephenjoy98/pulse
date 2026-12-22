@@ -46,7 +46,7 @@ object Backup {
     private val mutex = Mutex()
 
     private fun uid() = (FirebaseGate.auth.currentUser ?: error("Not signed in")).uid
-    private fun devices(): CollectionReference = FirebaseGate.store.collection("users").document(uid()).collection("devices")
+    internal fun devices(): CollectionReference = FirebaseGate.store.collection("users").document(uid()).collection("devices")
 
     /** Uploads what changed on this phone, and downloads what changed on the others. */
     suspend fun backUp(context: Context) = run { uploadThenDownload(context) }
@@ -162,7 +162,7 @@ object Backup {
     }
 
     /** Hands over the days of [device] written after [after], and returns when the last of them was written. */
-    private suspend fun eachDay(device: DocumentReference, after: Timestamp?, use: (day: Long, bytes: ByteArray) -> Unit): Timestamp? {
+    internal suspend fun eachDay(device: DocumentReference, after: Timestamp?, use: (day: Long, bytes: ByteArray) -> Unit): Timestamp? {
         var query: Query = device.collection("days").orderBy("u")
         if (after != null) query = query.whereGreaterThan("u", after)
         var from: DocumentSnapshot? = null
@@ -200,7 +200,10 @@ object Backup {
         // All of it before touching anything, still compressed: a lost connection mustn't leave half of it added.
         val days = HashMap<Long, ByteArray>()
         eachDay(devices().document(device.id), null) { day, bytes -> days[day] = bytes }
-        Counts.get(context).restore(days.values.asSequence().map(DayCounts::fromBytes), add = device.id != old)
+        var letters = false
+        Counts.get(context).restore(days.values.asSequence().map(DayCounts::fromBytes).onEach { if (it.letters.isNotEmpty()) letters = true }, add = device.id != old)
+        // They chose to have letters in the backup; without this the switch would say they aren't in it.
+        if (letters) Prefs.setBackupLetters(true)
         if (device.id != old) {
             Devices.become(device)
             // What this phone backed up under the id it no longer has is part of the counts now.

@@ -218,7 +218,7 @@ private fun label(r: ReportRow, step: Step, zone: ZoneId): String {
 }
 
 /** "374", "12k": the columns are narrow. */
-private fun short(n: Int): String = if (n < 10_000) number(n) else "${number(n / 1000)}k"
+internal fun short(n: Int): String = if (n < 10_000) number(n) else "${number(n / 1000)}k"
 
 private fun tapsAndSwipes(r: ReportRow) = "${short(r.touches.taps + r.touches.longPresses)} / ${short(r.touches.swipes)}"
 
