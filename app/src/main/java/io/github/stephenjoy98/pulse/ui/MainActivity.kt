@@ -178,7 +178,7 @@ private fun TestPage() {
                             String.format(Locale.getDefault(), "%.2f m travelled", counts.getDouble(TouchReader.METRES)),
                         )
                     }
-                    tile { SettingRow(R.drawable.ic_lock, "${counts.getInt(TouchReader.LEFT_OUT)} left out", "Touches on the lock screen aren't counted") }
+                    tile { SettingRow(R.drawable.ic_lock, "${counts.getInt(TouchReader.LEFT_OUT)} left out", if (counts.getInt(TouchReader.LOCK_UNKNOWN) > 0) "Pulse can't tell whether the phone is locked, so it doesn't count" else "Touches on the lock screen aren't counted") }
                 }
                 val grid = counts.getIntArray(TouchReader.GRID)
                 if (grid != null) Heatmap(grid, Modifier.padding(top = 24.dp).align(Alignment.CenterHorizontally))

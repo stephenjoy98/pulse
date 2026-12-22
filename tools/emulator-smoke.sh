@@ -162,6 +162,15 @@ if [ -n "$SHEVERY" ]; then
     adb shell input swipe 540 900 540 2000; sleep 1; adb shell input swipe 540 900 540 2000
     shot 08-counts 2
     [ -n "$(centre_of "3 taps")" ] || { note "SHEVERY: the page doesn't show 3 taps"; FAILED=1; }
+    # Touches on the lock screen must be left out: a PIN is typed there.
+    adb shell input keyevent KEYCODE_SLEEP; sleep 3
+    adb shell input keyevent KEYCODE_WAKEUP; sleep 3
+    shot 09-locked 1
+    adb shell dumpsys window | tr -d '\r' | grep -m1 -iE 'isKeyguardShowing|mShowingLockscreen|keyguardShowing' | tee -a "$NOTES"
+    for _ in 1 2; do press 540 1000 1; press 540 1000 0; sleep 1; done
+    adb shell wm dismiss-keyguard; sleep 3
+    shot 10-unlocked 1
+    [ -n "$(centre_of "3 taps")" ] && [ -n "$(centre_of "2 left out")" ] || { note "LOCK SCREEN: expected 3 taps and 2 left out"; FAILED=1; }
 fi
 
 adb logcat -d > "$OUT/logcat.txt"

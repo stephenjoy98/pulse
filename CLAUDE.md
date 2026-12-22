@@ -36,9 +36,10 @@ Expressive motion, app-common haptics and tiles, the shared About page and apps 
 ## Status
 
 0.1.x are test builds with one throwaway page, to see whether the reader works on the user's phones.
-- 0.1.0 on the user's phone (2026-12-22): allowed in Shevery, then stuck at "Starting the touch reader". The same build
-  worked through Shevery 15.0.r1151 on the Android 16 emulator (debug build). 0.1.1 gives up after 20 s and puts
-  Shevery's log of the start in Copy report.
+- 0.1.0 got stuck at "Starting the touch reader" on the user's phone (2026-12-22). Reproduced on the Android 17
+  emulator: `KeyguardManager` can't be made in the reader's process there, and Shevery doesn't report a reader that
+  crashes. 0.1.1 asks the window service (`touch/LockScreen.kt`), gives up after 20 s and puts Shevery's log of the
+  start in Copy report. In the reader's process, expect any system manager to fail on 17: wrap and test it there.
 - CI runs `tools/emulator-smoke.sh` on Android 16 and 17 with the real Shevery; pictures on the branches
   `ci-screenshots-36` and `ci-screenshots-37.2`.
 - Mockups: `docs/design/pulse-1.0-mockup.png` **approved** ("look amazing", 2026-12-22);

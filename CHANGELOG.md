@@ -7,8 +7,9 @@ number goes up when something you rely on stops working the same way, the second
 
 ### Fixed
 
-- "Starting the touch reader" could stay on screen forever. The reader now starts even if the phone won't say whether
-  it's locked, and if there's no answer in 20 seconds the page says so and lets you try again.
+- Pulse works on Android 17. "Starting the touch reader" stayed on screen forever there, because the way Pulse checked
+  for the lock screen stopped the reader as it started.
+- If the reader doesn't answer in 20 seconds for any other reason, the page says so and lets you try again.
 
 ### Added
 

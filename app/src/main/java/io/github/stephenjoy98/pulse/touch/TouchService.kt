@@ -1,6 +1,5 @@
 package io.github.stephenjoy98.pulse.touch
 
-import android.app.KeyguardManager
 import android.content.Context
 import android.os.Bundle
 import androidx.annotation.Keep
@@ -13,10 +12,8 @@ import kotlin.system.exitProcess
  */
 @Keep
 class TouchService(context: Context) : ITouchReader.Stub() {
-    // Looked up on first use, never while the object is made: an exception in here would end the process before the app
-    // hears from it, and Shevery doesn't report that. The context isn't a normal app's, so such lookups can fail.
-    private val keyguard by lazy { runCatching { context.getSystemService(KeyguardManager::class.java) }.getOrNull() }
-    private val reader = TouchReader { runCatching { keyguard?.isKeyguardLocked }.getOrNull() }
+    private val lockScreen = LockScreen(context)
+    private val reader = TouchReader { lockScreen.isUp() }
 
     override fun destroy() {
         reader.stop()
