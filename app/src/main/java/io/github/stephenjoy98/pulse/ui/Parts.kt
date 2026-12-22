@@ -38,10 +38,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.scale
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
@@ -150,13 +147,10 @@ fun AppIcon(info: AppNames.Info?, size: Dp, modifier: Modifier = Modifier) {
     ) { MaterialIcon(R.drawable.ic_grid_view, null, Modifier.size(size / 2), MaterialTheme.colorScheme.onSurfaceVariant) }
 }
 
-/** A thin bar, filled for [share] of its width; the longer, the more of the colours it shows. */
+/** A thin bar, filled for [share] of its width; a full one is the highest of its list. */
 @Composable
 fun Meter(share: Float) = Box(Modifier.padding(vertical = 6.dp).fillMaxWidth().height(5.dp).background(MaterialTheme.colorScheme.surfaceContainerHighest, CircleShape)) {
-    Box(Modifier.fillMaxWidth(share.coerceIn(0f, 1f)).fillMaxHeight().drawBehind {
-        val whole = size.width / share.coerceIn(0.001f, 1f)
-        drawRoundRect(Brush.horizontalGradient(GraphColours, endX = whole), cornerRadius = CornerRadius(size.height / 2))
-    })
+    Box(Modifier.fillMaxWidth(share.coerceIn(0f, 1f)).fillMaxHeight().background(if (share >= 1f) HighestColour else BarColour, CircleShape))
 }
 
 /** Whose counts a page shows, under its title, when they're another device's. */
@@ -166,11 +160,12 @@ fun DeviceLine(other: Device) = Text(
     color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
 )
 
-/** Touches over time as bars, the higher the more of the colours they show. [onClick]: opens more about it. */
+/** Touches over time as bars, the highest in its own colour. [onClick]: opens more about it. */
 @Composable
 fun BarChart(bars: Bars, onClick: (() -> Unit)? = null) = Card(Modifier.fillMaxWidth()) {
     val grey = MaterialTheme.colorScheme.onSurfaceVariant
     val most = bars.values.max()
+    val highest = if (most > 0) bars.values.indexOf(most) else -1
     Column((if (onClick != null) Modifier.clickable(onClickLabel = "Open the report", onClick = tapped(onClick = onClick)) else Modifier).padding(18.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(bars.title, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
@@ -183,10 +178,10 @@ fun BarChart(bars: Bars, onClick: (() -> Unit)? = null) = Card(Modifier.fillMaxW
                 .clearAndSetSemantics { contentDescription = "Touches, ${bars.title.lowercase()}. ${bars.note}, at most ${number(most)}" },
             horizontalArrangement = Arrangement.spacedBy(gap), verticalAlignment = Alignment.Bottom,
         ) {
-            for (n in bars.values) {
+            bars.values.forEachIndexed { i, n ->
                 Box(
                     Modifier.weight(1f).heightIn(min = 2.dp).fillMaxHeight(if (most > 0) n / most.toFloat() else 0f)
-                        .clip(RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp)).drawBehind { drawRect(barBrush(size.height, size.height - 96.dp.toPx())) },
+                        .background(if (i == highest) HighestColour else BarColour, RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp)),
                 )
             }
         }

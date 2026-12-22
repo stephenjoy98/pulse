@@ -126,7 +126,7 @@ private fun Board(counts: Map<String, Int>, most: Int) = Card(Modifier.fillMaxWi
             if (side > 0) Spacer(Modifier.weight(side))
             for (c in row) {
                 val n = counts["$c"] ?: 0
-                val colour = if (n == 0) none else colourAt(GraphColours, (n / most.toFloat()).pow(0.7f))
+                val colour = if (n == 0) none else colourAt(GridColours, (n / most.toFloat()).pow(0.7f))
                 val ink = if (colour.luminance() > 0.18f) Color(0xFF0E0E0E) else Color(0xFFE9E9E9)
                 Column(
                     Modifier.weight(1f).background(colour, RoundedCornerShape(8.dp)).padding(vertical = 7.dp)

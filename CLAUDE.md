@@ -62,10 +62,11 @@ Expressive motion, app-common haptics and tiles, the shared About page and apps 
   through the graph to display the time, app opened. Add another graph that displays the battery percentage."
   `docs/design/records-totals-mockup.png`, **approved** with the Insights icon in the dock. Which app was open when is kept
   by the minute, on the phone only unless "Include times and battery" is on.
-- **Colours (user, 2026-12-22):** the user sent a rainbow and a height map, saw both drawn, and chose: "Use height map
-  colors for graphs too". So the height map everywhere, no rainbow: `ui/Palette.kt`, `docs/design/colours-mockup.png`
-  (`mock_colours.py`). Graphs have its dark ends lighter; the battery goes the other way, red when empty.
-  Then: "Use #38B000 for charging on-off color, #0077B6 for screen on-off" (user, 2026-12-22); off stays grey.
+- **Colours (user, 2026-12-22):** all in `ui/Palette.kt`; `docs/design/colours-mockup.png` (`mock_colours.py`), chosen after
+  many sheets: "Use N". The height map (the user's picture) for heatmaps, the keyboard and the hourly report's squares; "Dont
+  use gradients for other graphs, just use a solid color and highlight the highest bar with a different color": bars and
+  screen on `#1565C0`, highest `#C62828`; charger and connected dot `#38B000`; off grey; battery the user's gradient
+  `#C40000` 0%, `#FF9900` 15%, `#DBD800` 30%, `#14CC00` 100%.
 - Planned: a Basic mode without Shevery (usage access + accessibility, approximate positions).
 
 ## Status

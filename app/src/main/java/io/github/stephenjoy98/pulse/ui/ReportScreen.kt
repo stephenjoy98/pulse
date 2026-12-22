@@ -296,7 +296,7 @@ private fun WeekGrid(title: String, first: LocalDate, grid: Array<IntArray>, onE
             ) {
                 Text(names[d], Modifier.width(36.dp), grey, style = MaterialTheme.typography.bodySmall, maxLines = 1)
                 for (n in hours) Box(Modifier.weight(1f).aspectRatio(0.62f).background(none, RoundedCornerShape(3.dp))) {
-                    if (n > 0) Box(Modifier.matchParentSize().background(colourAt(GraphColours, shade(n, most)), RoundedCornerShape(3.dp)))
+                    if (n > 0) Box(Modifier.matchParentSize().background(colourAt(GridColours, shade(n, most)), RoundedCornerShape(3.dp)))
                 }
             }
         }

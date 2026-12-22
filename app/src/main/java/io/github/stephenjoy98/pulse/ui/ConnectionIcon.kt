@@ -35,7 +35,7 @@ import kotlinx.coroutines.launch
 
 /** What the icon at the top of every page says about counting. */
 enum class CountingState(@DrawableRes val icon: Int, val dot: Color, val label: String) {
-    ACTIVE(R.drawable.ic_link, Color(0xFF63C96F), "Active"),
+    ACTIVE(R.drawable.ic_link, ChargerColour, "Active"),
     /** Connected but switched off: without its own colour the icon would look fine while nothing is counted. */
     OFF(R.drawable.ic_link, Color(0xFFF5A623), "Counting is off"),
     STARTING(R.drawable.ic_link, Color(0xFF8E918F), "Starting"),
