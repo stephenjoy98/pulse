@@ -106,11 +106,11 @@ private fun Total(today: Today, onClick: () -> Unit) = Card(Modifier.fillMaxWidt
             }
             Text("touches so far" + usual.orEmpty(), style = MaterialTheme.typography.bodyMedium, color = grey)
             Column(Modifier.padding(top = 12.dp)) {
-                for ((n, what) in listOf(today.touches.taps to "taps", today.touches.swipes to "swipes", today.touches.longPresses to "long presses")) {
+                for ((n, what) in listOf(today.touches.taps to "tap", today.touches.swipes to "swipe", today.touches.longPresses to "long press")) {
                     Text(
                         buildAnnotatedString {
                             withStyle(SpanStyle(MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold)) { append(number(n)) }
-                            append(" $what")
+                            append(" $what" + if (n == 1) "" else if (what.endsWith("s")) "es" else "s")
                         },
                         style = MaterialTheme.typography.bodyMedium, color = grey,
                     )

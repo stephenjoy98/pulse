@@ -48,6 +48,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.text.NumberFormat
 import java.util.Locale
+import kotlin.math.roundToInt
 
 /** The pages in the dock. */
 enum class Tab(val label: String, @DrawableRes val icon: Int) {
@@ -128,8 +129,9 @@ fun Heading(text: String) = Text(
 
 fun number(n: Int): String = NumberFormat.getIntegerInstance().format(n)
 
-/** "124 m", "3.1 km". */
+/** "24 cm", "124 m", "3.1 km". */
 fun distance(metres: Double): String = when {
+    metres < 1 -> "${(metres * 100).roundToInt()} cm"
     metres < 10 -> String.format(Locale.getDefault(), "%.1f m", metres)
     metres < 1000 -> "${metres.toInt()} m"
     else -> String.format(Locale.getDefault(), "%.1f km", metres / 1000)

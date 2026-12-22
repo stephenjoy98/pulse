@@ -135,6 +135,7 @@ adb shell input keyevent KEYCODE_BACK
 adb shell cmd uimode night no
 shot 09-today-light 5
 adb shell pm clear "$PKG" > /dev/null
+adb shell appops set "$PKG" GET_USAGE_STATS default
 
 # The reader against the real kernel. "adb emu event mouse" goes through the emulated touchscreen, unlike
 # "adb shell input tap", which Android injects further up where /dev/input never sees it.
@@ -217,14 +218,16 @@ if [ -n "$SHEVERY" ]; then
     # Screen time through the reader, without Android's settings page.
     shot 24-again 8
     [ -n "$(centre_of "5 taps")" ] || { note "CLOSED: expected 5 taps after opening it again"; FAILED=1; }
+    adb shell appops get "$PKG" GET_USAGE_STATS | tee -a "$NOTES" | grep -q allow && { note "USAGE: already allowed, so this tests nothing"; FAILED=1; }
     tap text "for screen time"
     shot 25-usage 4
     [ -n "$(centre_of "screen time")" ] || { note "USAGE: screen time isn't there"; FAILED=1; }
+    adb shell appops get "$PKG" GET_USAGE_STATS > "$OUT/.ops"; grep -q allow "$OUT/.ops" || { note "USAGE: not allowed"; FAILED=1; }
 fi
 
 adb logcat -d > "$OUT/logcat.txt"
 adb logcat -d -b crash > "$OUT/crash.txt"
-rm -f "$OUT/.window" "$OUT/.ui.xml" "$OUT/.reader"
+rm -f "$OUT/.window" "$OUT/.ops" "$OUT/.ui.xml" "$OUT/.reader"
 if grep -q "Process: $PKG" "$OUT/crash.txt"; then note "CRASH: see crash.txt"; exit 1; fi
 if ! adb shell pidof "$PKG" > /dev/null; then note "The app isn't running at the end of the test"; exit 1; fi
 [ "$FAILED" = 0 ] && note "Passed"
