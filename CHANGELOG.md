@@ -3,6 +3,13 @@
 Everything that changes in Pulse, newest first. Versions follow [Semantic Versioning](https://semver.org): the first
 number goes up when something you rely on stops working the same way, the second for new features, the third for fixes.
 
+## [0.8.0] - 2026-12-22
+
+### Added
+
+- Privacy, Delete counts: delete a day, an app or everything from this phone, after a question. The next backup deletes it
+  from your account too.
+
 ## [0.7.0] - 2026-12-22
 
 ### Added

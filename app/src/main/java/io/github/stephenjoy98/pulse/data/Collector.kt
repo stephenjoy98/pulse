@@ -54,6 +54,15 @@ class Collector(context: Context, params: WorkerParameters) : CoroutineWorker(co
             Connection.sendLetterChoice()
         }
 
+        /** Deletes with [what] from everything counted until now, also what the reader still holds. */
+        suspend fun delete(context: Context, what: Counts.(now: Long) -> Unit) = mutex.withLock {
+            fetch(context)
+            withContext(Dispatchers.IO) {
+                runCatching { Usage.store(context) }
+                Counts.get(context).what(System.currentTimeMillis())
+            }
+        }
+
         fun schedule(context: Context) {
             WorkManager.getInstance(context).enqueueUniquePeriodicWork(
                 "collect", ExistingPeriodicWorkPolicy.KEEP, PeriodicWorkRequestBuilder<Collector>(15, TimeUnit.MINUTES).build(),

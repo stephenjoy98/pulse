@@ -15,12 +15,17 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import java.io.File
+import java.time.LocalDate
+import java.time.ZoneId
 
 /** Touch totals of a period. */
 data class Touches(val taps: Int = 0, val longPresses: Int = 0, val swipes: Int = 0, val metres: Double = 0.0) {
     val all get() = taps + longPresses + swipes
     operator fun plus(o: Touches) = Touches(taps + o.taps, longPresses + o.longPresses, swipes + o.swipes, metres + o.metres)
 }
+
+/** What there is of a day: touches and time in apps. */
+class DayTotal(val day: LocalDate, val touches: Int, val ms: Long)
 
 /** Which touches a heatmap shows. */
 enum class HeatKind { ALL, TAPS, SWIPES }
@@ -206,6 +211,64 @@ class Counts private constructor(context: Context, file: String) : SQLiteOpenHel
         setMeta("use_until", until)
     }
 
+    // Deleting. Android still has its history, so from when on it may be read again is kept too.
+
+    /** From when on usage counts: of everything (null), and of single apps. */
+    fun floors(): Map<String?, Long> = readableDatabase.rawQuery("SELECT name, value FROM meta WHERE name = 'floor' OR name LIKE 'floor:%'", null)
+        .use { c -> buildMap { while (c.moveToNext()) put(c.getString(0).substringAfter(':', "").ifEmpty { null }, c.getLong(1)) } }
+
+    private fun raiseFloor(app: String?, to: Long) = (if (app == null) "floor" else "floor:$app").let { setMeta(it, maxOf(meta(it) ?: 0, to)) }
+
+    /** Deletes everything from [from] to [to], a day of the phone's time zone. */
+    fun deleteDay(from: Long, to: Long, now: Long) = inTransaction {
+        val range = range(from, to)
+        for (table in listOf("touches", "app_use", "unlocks")) delete(table, "hour >= ? AND hour < ?", range)
+        delete("letters", "day >= ? AND day < ?", range)
+        for (kind in Switched.entries) putStretches(kind, from, to, emptyList())
+        raiseFloor(null, minOf(to, now))
+        (DayCounts.dayOf(from)..DayCounts.dayOf(to - 1)).forEach { markChanged(it) }
+    }
+
+    /** Deletes the touches in [app] and the time in it. Letters and unlocks are kept without their app, so they stay. */
+    fun deleteApp(app: String, now: Long) = inTransaction {
+        val days = rawQuery("SELECT hour FROM touches WHERE app = ? UNION SELECT hour FROM app_use WHERE app = ?", arrayOf(app, app))
+            .use { c -> buildSet { while (c.moveToNext()) add(DayCounts.dayOf(c.getLong(0))) } }
+        for (table in listOf("touches", "app_use")) delete(table, "app = ?", arrayOf(app))
+        raiseFloor(app, now)
+        days.forEach { markChanged(it) }
+    }
+
+    /** Deletes all of this phone's counts. Days in the backup are marked as changed, so they're emptied there too. */
+    fun deleteEverything(now: Long) = inTransaction {
+        val uploaded = rawQuery("SELECT day FROM uploaded", null).use { c -> buildList { while (c.moveToNext()) add(c.getLong(0)) } }
+        markAllDays()
+        uploaded.forEach { markChanged(it) }
+        for (table in listOf("touches", "app_use", "unlocks", "letters", "stretches")) delete(table, null, null)
+        raiseFloor(null, now)
+    }
+
+    /** What there is of each day of [zone], newest first. */
+    fun days(zone: ZoneId): List<DayTotal> {
+        val touches = HashMap<LocalDate, Int>()
+        val ms = HashMap<LocalDate, Long>()
+        val db = readableDatabase
+        fun each(sql: String, use: (LocalDate, Cursor) -> Unit) = db.rawQuery(sql, null).use { c -> while (c.moveToNext()) use(Period.dayOf(c.getLong(0), zone), c) }
+        each("SELECT hour, SUM(taps + long_presses + swipes) FROM touches GROUP BY hour") { day, c -> touches.merge(day, c.getInt(1), Int::plus) }
+        each("SELECT hour, SUM(ms) FROM app_use GROUP BY hour") { day, c -> ms.merge(day, c.getLong(1), Long::plus) }
+        val others = HashSet<LocalDate>()
+        each("SELECT hour FROM unlocks UNION SELECT day FROM letters") { day, _ -> others += day }
+        db.rawQuery("SELECT start, until, is_on FROM stretches", null).use { it.stretches() }.forEach { s ->
+            var day = Period.dayOf(s.from, zone)
+            while (day <= Period.dayOf(s.to - 1, zone)) { others += day; day = day.plusDays(1) }
+        }
+        return (touches.keys + ms.keys + others).sortedDescending().map { DayTotal(it, touches[it] ?: 0, ms[it] ?: 0) }
+    }
+
+    /** Every app there is something of, with its touches; most first. */
+    fun apps(): List<Pair<String, Int>> = readableDatabase.rawQuery(
+        "SELECT app, SUM(n) AS n FROM (SELECT app, taps + long_presses + swipes AS n FROM touches UNION ALL SELECT app, 0 FROM app_use) GROUP BY app ORDER BY n DESC, app", null,
+    ).use { c -> buildList { while (c.moveToNext()) add(c.getString(0) to c.getInt(1)) } }
+
     // For the backup, which goes by days of UTC, so a day stays the same when the phone changes time zone.
 
     /** A new stamp each time, so a day that changes while it's being uploaded isn't taken for done. */
@@ -216,6 +279,10 @@ class Counts private constructor(context: Context, file: String) : SQLiteOpenHel
 
     private fun SQLiteDatabase.markAllChanged() {
         execSQL("DELETE FROM uploaded")
+        markAllDays()
+    }
+
+    private fun SQLiteDatabase.markAllDays() {
         rawQuery("SELECT hour FROM touches UNION SELECT hour FROM app_use UNION SELECT hour FROM unlocks UNION SELECT day FROM letters", null)
             .use { c -> buildSet { while (c.moveToNext()) add(DayCounts.dayOf(c.getLong(0))) } }.forEach { markChanged(it) }
         rawQuery("SELECT start, until, is_on FROM stretches", null).use { it.stretches() }.forEach { markChanged(it) }
@@ -233,6 +300,10 @@ class Counts private constructor(context: Context, file: String) : SQLiteOpenHel
         writableDatabase.delete("changed", "day = ? AND stamp = ?", arrayOf(day.toString(), stamp.toString()))
         writableDatabase.replaceOrThrow("uploaded", null, ContentValues().apply { put("day", day); put("bytes", bytes) })
     }
+
+    /** How large [day] was when it was last uploaded, null if that isn't known. */
+    fun uploadedBytes(day: Long): Long? = readableDatabase.rawQuery("SELECT bytes FROM uploaded WHERE day = ?", arrayOf(day.toString()))
+        .use { if (it.moveToFirst()) it.getLong(0) else null }
 
     val uploadedBytes: Long get() = readableDatabase.rawQuery("SELECT SUM(bytes) FROM uploaded", null).use { it.moveToFirst(); it.getLong(0) }
 

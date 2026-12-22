@@ -79,6 +79,7 @@ private val FEATURES = listOf(
     R.drawable.ic_description to "A report by the hour, day, week or month, to save or share as CSV or PDF",
     R.drawable.ic_text_fields to "How often you press each letter, per day, never in which order",
     R.drawable.ic_shield to "Keeps totals per hour, never the order of touches; the lock screen and password boxes are left out",
+    R.drawable.ic_delete to "Deletes a day, an app or everything when you want it gone, also from your backup",
     R.drawable.ic_backup to "Backs up to your Google account by itself, and brings your counts back after reinstalling",
     R.drawable.ic_devices to "Shows your other devices' counts too, one at a time or all added up",
     R.drawable.ic_link to "An icon on every page shows whether counting is active, and what to do when it isn't",

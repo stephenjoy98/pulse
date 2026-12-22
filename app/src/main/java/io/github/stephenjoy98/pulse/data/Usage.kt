@@ -28,7 +28,10 @@ object Usage {
         val counts = Counts.get(context)
         val now = System.currentTimeMillis()
         // The last two hours again (Android delivers some events late), at most a week back.
-        val from = hourOf(maxOf((counts.useStoredUntil ?: 0) - 2 * HOUR_MS, now - 7 * 24 * HOUR_MS))
+        // Nor further than what was deleted, or it would come back.
+        val floors = counts.floors()
+        val all = floors[null] ?: 0
+        val from = hourOf(maxOf(all, (counts.useStoredUntil ?: 0) - 2 * HOUR_MS, now - 7 * 24 * HOUR_MS))
         // Some hours earlier, to know which app was already open then.
         val events = context.getSystemService(UsageStatsManager::class.java).queryEvents(from - BEFORE_MS, now) ?: return
         val list = ArrayList<UseEvent>()
@@ -49,8 +52,8 @@ object Usage {
             }
             list += UseEvent(kind, e.packageName, e.timeStamp)
         }
-        counts.setUse(from, now, Use.of(list, now, ::hourOf), Prefs.notCounted.value)
-        if (screenKnown) counts.setScreen(from, now, screen, from - BEFORE_MS)
+        counts.setUse(from, now, Use.of(list, now, ::hourOf) { app -> maxOf(all, floors[app] ?: 0) }, Prefs.notCounted.value)
+        if (screenKnown) counts.setScreen(maxOf(from, all), now, screen, from - BEFORE_MS)
     }
 
     /** Android reports unlocks from version 9. */

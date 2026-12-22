@@ -7,6 +7,7 @@ import com.google.firebase.FirebaseApp
 import com.google.firebase.FirebaseOptions
 import com.google.firebase.firestore.FirebaseFirestoreSettings
 import com.google.firebase.firestore.MemoryCacheSettings
+import io.github.stephenjoy98.pulse.update.Updater
 import java.io.File
 
 /**
@@ -16,6 +17,8 @@ import java.io.File
 class TestFirebase : ContentProvider() {
     override fun onCreate(): Boolean {
         val context = context ?: return false
+        // And a GitHub made up by tools/fake_releases.py, for the updater.
+        if (File(context.filesDir, "test-updates").exists()) Updater.releases = "http://$HOST:8091/releases"
         if (!File(context.filesDir, "test-firebase").exists()) return true
         FirebaseGate.testApp = FirebaseApp.initializeApp(
             context, FirebaseOptions.Builder().setProjectId("demo-pulse").setApplicationId("1:1:android:1").setApiKey("made-up").build(), "test",

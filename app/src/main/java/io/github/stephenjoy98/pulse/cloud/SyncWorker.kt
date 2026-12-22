@@ -50,6 +50,14 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
             )
         }
 
+        /** Something was deleted, which the backup should soon follow. */
+        fun onDeleted(context: Context) {
+            if (Account.user.value == null || !Prefs.autoBackup.value) return
+            WorkManager.getInstance(context).enqueueUniqueWork(
+                "backup-now", ExistingWorkPolicy.APPEND_OR_REPLACE, OneTimeWorkRequestBuilder<SyncWorker>().setConstraints(constraints()).build(),
+            )
+        }
+
         /** Pulse was opened: not again within minutes, for someone going back and forth between apps. */
         fun onOpen(context: Context) {
             // Signed out there's nothing to do, and signing in must not have to wait.

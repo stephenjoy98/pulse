@@ -17,8 +17,10 @@ class Use(val apps: Map<Pair<Long, String>, AppUse>, val unlocks: Map<Long, Int>
          * Adds up [events] (oldest first) until [until]. One app is in front at a time: the last one opened, so two apps
          * side by side aren't counted twice. An app counts as opened when another was in front before it; moving between
          * its own pages, or unlocking back into it, isn't opening it.
+         *
+         * [floor]: from when on an app counts, or for null unlocks: what was before that was deleted.
          */
-        fun of(events: List<UseEvent>, until: Long, hourOf: (Long) -> Long): Use {
+        fun of(events: List<UseEvent>, until: Long, hourOf: (Long) -> Long, floor: (String?) -> Long = { 0 }): Use {
             val apps = HashMap<Pair<Long, String>, AppUse>()
             val unlocks = HashMap<Long, Int>()
             var front: String? = null
@@ -27,7 +29,7 @@ class Use(val apps: Map<Pair<Long, String>, AppUse>, val unlocks: Map<Long, Int>
 
             fun close(at: Long) {
                 val app = front ?: return
-                var from = since
+                var from = maxOf(since, floor(app))
                 while (from < at) {
                     val hour = hourOf(from)
                     val end = minOf(at, hour + HOUR_MS)
@@ -42,12 +44,12 @@ class Use(val apps: Map<Pair<Long, String>, AppUse>, val unlocks: Map<Long, Int>
                     close(e.time)
                     front = e.app
                     since = e.time
-                    if (before != e.app) apps.getOrPut(hourOf(e.time) to e.app) { AppUse() }.opens++
+                    if (before != e.app && e.time >= floor(e.app)) apps.getOrPut(hourOf(e.time) to e.app) { AppUse() }.opens++
                     before = e.app
                 }
                 UseEvent.Kind.LEFT -> if (e.app == front) close(e.time)
                 UseEvent.Kind.SCREEN_OFF -> close(e.time)
-                UseEvent.Kind.UNLOCKED -> unlocks.merge(hourOf(e.time), 1, Int::plus)
+                UseEvent.Kind.UNLOCKED -> if (e.time >= floor(null)) unlocks.merge(hourOf(e.time), 1, Int::plus)
             }
             close(until)
             return Use(apps, unlocks)

@@ -38,6 +38,7 @@ object Backup {
     private const val FORMAT = 1
     /** A document can hold 1 MiB. */
     private const val PART_BYTES = 900_000
+    private const val SPARE_PARTS = 2
     /** How much goes into one write, which can be 10 MiB. */
     private const val WRITE_BYTES = 4_000_000
     private const val PAGE = 60L
@@ -121,6 +122,9 @@ object Backup {
                         "day" to day, "part" to i, "parts" to parts.size, "u" to FieldValue.serverTimestamp(), "d" to Blob.fromBytes(part.toByteArray()),
                     ))
                 }
+                // It may have had more parts before, which would stay behind; how many isn't always known.
+                val had = counts.uploadedBytes(day)?.let { ((it + PART_BYTES - 1) / PART_BYTES).toInt() } ?: (parts.size + SPARE_PARTS)
+                for (i in parts.size until had) batch.delete(ref.collection("days").document("$day-$i"))
                 bytes += blob.size
                 written += Triple(day, stamp, blob.size)
             }

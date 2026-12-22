@@ -268,6 +268,7 @@ fun PrivacyScreen(open: (Page) -> Unit, onBack: () -> Unit) = SettingsPage("Priv
                 chevron = true, onClick = { open(Page.NOT_COUNTED) },
             )
         }
+        tile { SettingRow(R.drawable.ic_delete, "Delete counts", "A day, an app or everything", chevron = true, onClick = { open(Page.DELETE) }) }
         tile {
             SettingRow(
                 R.drawable.ic_storage, "Where counts are kept",

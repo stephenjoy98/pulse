@@ -36,8 +36,8 @@ import java.net.URL
  * installed itself, Android 12 and later let later updates install without asking.
  */
 object Updater {
-    private const val RELEASES = "https://api.github.com/repos/stephenjoy98/pulse/releases"
-    private const val LATEST = "$RELEASES/latest"
+    /** Only the emulator test, in a debug build, puts something else here. */
+    internal var releases = "https://api.github.com/repos/stephenjoy98/pulse/releases"
     const val CHANNEL_ID = "updates"
     private const val NOTIFICATION_ID = 7
     private const val DOWNLOAD_ATTEMPTS = 4
@@ -111,7 +111,7 @@ object Updater {
      */
     private fun fetchLatest(): Release? {
         val beta = Prefs.updateFrequency.value == UpdateFrequency.BETA
-        val text = get(if (beta) "$RELEASES?per_page=20" else LATEST) ?: return null
+        val text = get(if (beta) "$releases?per_page=20" else "$releases/latest") ?: return null
         if (!beta) return parse(JSONObject(text))
         val list = JSONArray(text)
         for (i in 0 until list.length()) {

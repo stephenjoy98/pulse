@@ -53,6 +53,12 @@ class CloudTestActivity : ComponentActivity() {
             Backup.eachDay(Backup.devices().document(Devices.self().id), null) { _, bytes -> n += DayCounts.fromBytes(bytes).letters.values.sum() }
             "$n"
         }
+        "uploaded-touches" -> {
+            var n = 0
+            Backup.eachDay(Backup.devices().document(Devices.self().id), null) { _, bytes -> n += DayCounts.fromBytes(bytes).touches.values.sumOf { it.taps + it.longPresses + it.swipes } }
+            "$n"
+        }
+        "touches" -> "${Counts.get(this).touches(0, Long.MAX_VALUE).all}"
         "uploaded-times" -> {
             var ms = 0L
             Backup.eachDay(Backup.devices().document(Devices.self().id), null) { _, bytes -> ms += DayCounts.fromBytes(bytes).stretches.values.flatten().sumOf { it.ms } }

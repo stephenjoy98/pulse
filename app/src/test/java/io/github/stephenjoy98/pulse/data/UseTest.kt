@@ -9,7 +9,7 @@ import java.time.ZoneOffset
 class UseTest {
     private val hour = 3_600_000L
     private val minute = 60_000L
-    private fun of(vararg events: UseEvent, until: Long) = Use.of(events.toList(), until) { it / hour * hour }
+    private fun of(vararg events: UseEvent, until: Long) = Use.of(events.toList(), until, { it / hour * hour })
 
     @Test fun timeIsSplitAtTheHour() {
         val use = of(UseEvent(UseEvent.Kind.OPENED, "a", 50 * minute), UseEvent(UseEvent.Kind.LEFT, "a", 75 * minute), until = 3 * hour)
@@ -27,6 +27,21 @@ class UseTest {
         assertEquals(1, use.apps.getValue(0L to "a").opens)
         assertEquals(AppUse(minute, 1), use.apps[0L to "b"])
         assertEquals(mapOf(0L to 1), use.unlocks)
+    }
+
+    @Test fun deletedTimeDoesntComeBack() {
+        val events = listOf(
+            UseEvent(UseEvent.Kind.UNLOCKED, null, 0), UseEvent(UseEvent.Kind.OPENED, "a", 0), UseEvent(UseEvent.Kind.LEFT, "a", 10 * minute),
+            UseEvent(UseEvent.Kind.OPENED, "b", 10 * minute), UseEvent(UseEvent.Kind.LEFT, "b", 20 * minute),
+        )
+        // Everything until 15 minutes past, while b was open.
+        val all = Use.of(events, 30 * minute, { it / hour * hour }) { 15 * minute }
+        assertEquals(mapOf((0L to "b") to AppUse(5 * minute, 0)), all.apps)
+        assertEquals(emptyMap<Long, Int>(), all.unlocks)
+        // Only app a.
+        val one = Use.of(events, 30 * minute, { it / hour * hour }) { if (it == "a") 15 * minute else 0 }
+        assertEquals(mapOf((0L to "b") to AppUse(10 * minute, 1)), one.apps)
+        assertEquals(1, one.unlocks.size)
     }
 
     @Test fun usualNeedsThreeDaysAndComparesTheHoursThatAreOver() {

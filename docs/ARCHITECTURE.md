@@ -119,6 +119,13 @@ Kept as `Stretch`es (from, to, on) of whole minutes, rounded to the nearest; tim
   `app/src/test/resources/input_method` are from Android 16 and 17 emulators.
 - Usage events are kept by Android for some days only and arrive late, so the last two hours are always read again.
 
+## Deleting counts
+
+`Collector.delete` first stores all that's waiting, then deletes in `Counts` (`deleteDay`, `deleteApp`, `deleteEverything`) and
+marks the days as changed, so the next backup replaces them, with an empty day if nothing is left. Other devices download
+that like any change. Android still has its usage history, so `meta` keeps from when on it may be read again (`floor`, and
+`floor:<app>`); without that, deleted screen time would be back within minutes.
+
 ## Storage and background jobs
 
 `counts.db` (see `Counts`): `touches` per hour, app and turned, with the grids as (square, count) pairs; `app_use` and

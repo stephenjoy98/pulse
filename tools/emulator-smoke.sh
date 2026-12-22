@@ -354,12 +354,54 @@ if curl -s -o /dev/null http://127.0.0.1:8080/; then
     [ "$N" -ge "$TIMES" ] 2> /dev/null || { note "RESTORE: screen and charger times are missing"; FAILED=1; }
     # Turned off again, they go from the backup too.
     tap text "Include letter counts"; sleep 2; tap text "Back up now"; uploaded 0
+    # Deleting an app, a day and everything, on the phone and then in the backup.
+    count() { cloud "$1" | sed 's/.*: //'; }
+    tap desc "Back"; sleep 1; tap desc "Back"; sleep 1
+    tap text "Privacy"; shot 19e-privacy 1; tap text "Delete counts"
+    shot 19f-delete-days 3
+    ALL=$(count touches)
+    tap text "Apps"; shot 19g-delete-apps 3
+    tap text "Chrome"; shot 19h-delete-ask 1; tap text "Delete"; sleep 3
+    NOAPP=$(count touches)
+    tap text "Days"; tap text "Yesterday"; sleep 1; tap text "Delete"; sleep 3
+    NODAY=$(count touches)
+    note "touches: $ALL, without Chrome $NOAPP, without yesterday $NODAY"
+    { [ "$NODAY" -gt 0 ] && [ "$NODAY" -lt "$NOAPP" ] && [ "$NOAPP" -lt "$ALL" ]; } 2> /dev/null || { note "DELETE: an app or a day didn't go"; FAILED=1; }
+    tap text "Delete everything"; sleep 1; tap text "Delete"; sleep 3
+    shot 19i-deleted 1
+    N=$(count touches); [ "$N" = 0 ] || { note "DELETE: $N touches left after deleting everything"; FAILED=1; }
+    tap desc "Back"; sleep 1; tap desc "Back"; sleep 1; tap text "Test Person"; sleep 2; tap text "Backup"; tap text "Back up now"
+    for _ in 1 2 3 4 5 6; do N=$(count uploaded-touches); [ "$N" = 0 ] && break; sleep 3; done
+    note "touches left in the backup: $N"; [ "$N" = 0 ] || FAILED=1
     # Someone else mustn't get at it.
     CODE=$(curl -s -o /dev/null -w '%{http_code}' 'http://127.0.0.1:8080/v1/projects/demo-pulse/databases/(default)/documents/users/someone/devices')
     note "backup asked for without signing in: $CODE"; [ "$CODE" = 403 ] || FAILED=1
 else
     note "CLOUD: the Firebase emulators aren't running, so the backup wasn't tested"; FAILED=1
 fi
+
+# Updating from within Pulse: a made-up GitHub offers this same APK as a newer version.
+python3 -I tools/fake_releases.py "$APK" 8091 > "$OUT/releases.txt" 2>&1 &
+RELEASES=$!
+updated() { adb shell dumpsys package "$PKG" | tr -d '\r' | sed -n 's/.*lastUpdateTime=//p' | head -n1; }
+adb shell am force-stop "$PKG"
+adb shell run-as "$PKG" sh -c "'mkdir -p files && touch files/test-updates'"
+adb shell appops set "$PKG" REQUEST_INSTALL_PACKAGES allow
+BEFORE=$(updated)
+adb shell am start -W -n "$PKG/.ui.MainActivity" > /dev/null
+shows "A new version is available" || { note "UPDATE: it wasn't offered"; FAILED=1; }
+shot 19j-update-offered 1
+tap text "Update now"
+shows "Update" # Android's own question, after the download
+shot 19k-update-android 4
+tap text "Update"
+for _ in $(seq 15); do sleep 2; AFTER=$(updated); [ "$AFTER" != "$BEFORE" ] && break; done
+note "installed $BEFORE, after updating $AFTER"
+[ -n "$AFTER" ] && [ "$AFTER" != "$BEFORE" ] || { note "UPDATE: Android didn't install it"; FAILED=1; }
+adb shell am start -W -n "$PKG/.ui.MainActivity" > /dev/null
+shot 19l-updated 4
+kill "$RELEASES"
+
 adb shell pm clear "$PKG" > /dev/null
 adb shell appops set "$PKG" GET_USAGE_STATS default
 

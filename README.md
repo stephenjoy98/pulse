@@ -37,6 +37,7 @@ of WhatPulse.
 - Screen time, opens and unlocks come from Android's usage history, if you allow it.
 - When the screen and the charger went on and off is kept by the minute, for the graphs in Records. It only goes into your
   backup if you turn that on.
+- You can delete a day, an app or everything in Settings, Privacy, Delete counts. The next backup removes it there too.
 - Counts stay in Pulse's private storage unless you sign in. Then the same totals, with the names of the apps, your
   devices' names and models, also go to a Firebase database, where only you can read them. You can delete them there, or
   sign out, at any time.

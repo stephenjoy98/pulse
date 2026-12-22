@@ -279,6 +279,7 @@ private fun App(requested: String?, onHandled: () -> Unit) {
                     Page.HOW -> HowScreen(::back, onDone = null)
                     Page.RECORDS -> RecordsScreen(records, through, other, viewed == Devices.ALL, corner)
                     Page.NOT_COUNTED -> NotCountedScreen(::back)
+                    Page.DELETE -> DeleteScreen(::back)
                     Page.SETTINGS -> SettingsScreen(connection, counting, icon, ::open)
                     Page.ACCOUNT -> AccountScreen(::open, ::back)
                     Page.BACKUP -> BackupScreen(::back)
