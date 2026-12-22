@@ -62,7 +62,7 @@ done early, in 0.3.0.
 - 0.6.0: letter counts, the Keyboard page (opened from a tile on Today; the mockup doesn't say where from), "How Pulse
   counts" (shown once before everything, then Settings, Privacy), and the switches in Counting and Backup. Checked with a
   probe on Android 16 and 17: Gboard names its keys; a one-letter suggestion looks like a key, so wide "keys" are ignored.
-- 0.2.0 was never sent to the user; 0.3.0 was.
+- Sent to the user: 0.3.0 and 0.6.0 (not 0.2.0, 0.4.0 or 0.5.0 on their own).
 - Not built yet of the approved mockups: Delete counts in Privacy.
 - Restore only offers backups of the same model: taking over another phone's id would mix two phones. An app-side test
   against the real Firebase needs a Google account, so sign-in itself is only tested by the user.
@@ -77,4 +77,4 @@ done early, in 0.3.0.
 - **No 1.0 until the user says the app is complete** (2026-12-22). Build it in 0.x versions.
 - Firebase: the user made the project and saved the `GOOGLE_SERVICES_JSON` secret (2026-12-22). CI writes the file and
   `tools/check_firebase.py` checks it (never prints values; the log is public). Rules: `firestore.rules`, which the
-  user pastes into the console (not confirmed yet). `firebase.json` is for the local emulators the test uses.
+  user has published; real Google sign-in works on their phone with 0.3.0 (user, 2026-12-22). `firebase.json` is for the local emulators the test uses.
