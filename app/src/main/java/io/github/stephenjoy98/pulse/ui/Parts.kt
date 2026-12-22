@@ -52,7 +52,7 @@ import kotlin.math.roundToInt
 
 /** The pages in the dock. */
 enum class Tab(val label: String, @DrawableRes val icon: Int) {
-    TODAY("Today", R.drawable.ic_home), HEATMAP("Heatmap", R.drawable.ic_touch_app)
+    TODAY("Today", R.drawable.ic_home), HEATMAP("Heatmap", R.drawable.ic_touch_app), SETTINGS("Settings", R.drawable.ic_settings)
 }
 
 private val DOCK_HEIGHT = 64.dp

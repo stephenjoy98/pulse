@@ -32,8 +32,7 @@ Expressive motion, app-common haptics and tiles, the shared About page and apps 
 - **Internet is wanted (user, 2026-12-22):** Firebase sign-in for backups and in-app updates, like the other apps. Until
   those are built the manifest still removes INTERNET; README and the test page say "no internet" and must change then.
 - **Several devices (user, 2026-12-22): "an option to switch devices being viewed", for people with Pulse on more than
-  one.** Built with Backup, since each device uploads its own counts to the same account (`docs/design/mock_devices.py`,
-  waiting for approval). Keep every device's counts apart: a random device id, a name and a kind (phone, tablet,
+  one.** **Approved** (2026-12-22). Built with Backup, since each device uploads its own counts to the same account (`docs/design/devices-mockup.png`). Keep every device's counts apart: a random device id, a name and a kind (phone, tablet,
   foldable, computer) with them in the backup, never merged when uploaded or restored. Only sums are added up over
   devices; heatmaps are shown per device, as screens differ.
 - **Someday (user, 2026-12-22): a Windows app that counts mouse clicks and keys**, seen in the same Pulse. So the backup
@@ -41,7 +40,11 @@ Expressive motion, app-common haptics and tiles, the shared About page and apps 
 - **Foldables and tablets, sometime (user, 2026-12-22), in all the apps**; the note is in app-common's CLAUDE.md. For
   Pulse: a foldable has two touchscreens with their own shape, so a heatmap belongs to a screen, not only to a device.
 - **Settings in the dock, and an icon instead of the Shevery tile (user, 2026-12-22):**
-  `docs/design/dock-and-connection-mockup.png`, waiting for approval.
+  `docs/design/dock-and-connection-mockup.png`, **approved**, incl. an amber dot when counting is off. Never a tile for
+  the connection: `ui/ConnectionIcon.kt` has the icon and its sheet, which opens by itself once on a new phone.
+- **Order of Settings (user, 2026-12-22):** the account first, as in the Pixel's settings, with backup and all that
+  belongs to it; "Look and feel" second; the rest in the middle; updates and About last.
+  `docs/design/settings-mockup.png`, sent, waiting for approval; 0.2.0 has the order without the account.
 - Planned: a Basic mode without Shevery (usage access + accessibility, approximate positions).
 
 ## Status
@@ -49,7 +52,7 @@ Expressive motion, app-common haptics and tiles, the shared About page and apps 
 0.1.x were test builds with one throwaway page. **0.1.1 works on the user's Pixel 9 Pro XL, Android 17** (2026-12-22):
 taps, swipes, no lost events. Order of the rest, all in 0.x: (1) 0.2.0 hourly counts, Today, Heatmap; (2) Apps, Records,
 hourly report; (3) letter counts and "How Pulse counts"; (4) Backup, updates, full Settings, About.
-- 0.2.0 has Settings with only what exists, and a two-tab dock (Apps and Records join when built).
+- 0.2.0 has Settings with only what exists, and a dock of Today, Heatmap, Settings (Apps and Records join when built).
 - 0.1.0 got stuck at "Starting the touch reader" on the user's phone (2026-12-22). Reproduced on the Android 17
   emulator: `KeyguardManager` can't be made in the reader's process there, and Shevery doesn't report a reader that
   crashes. 0.1.1 asks the window service (now `touch/Surroundings.kt`), gives up after 20 s and puts Shevery's log of the

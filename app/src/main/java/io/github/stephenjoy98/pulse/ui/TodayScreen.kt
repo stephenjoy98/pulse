@@ -40,9 +40,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import io.github.stephenjoy98.common.haptics.tapped
-import io.github.stephenjoy98.common.settings.SettingsGroup
 import io.github.stephenjoy98.common.settings.tileShape
-import io.github.stephenjoy98.pulse.Connection
 import io.github.stephenjoy98.pulse.R
 import io.github.stephenjoy98.pulse.data.Today
 import io.github.stephenjoy98.pulse.data.Usage
@@ -51,12 +49,11 @@ import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-/** Today so far: totals, a small heatmap, the hours, and the most touched apps. */
+/** Today so far: totals, a small heatmap, the hours, and the most touched apps. [corner]: what's at the top right. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TodayScreen(
-    today: Today?, connection: Connection.State, counting: Boolean, usageAllowed: Boolean,
-    onSettings: () -> Unit, onHeatmap: (app: String?) -> Unit, onUsage: () -> Unit,
+    today: Today?, usageAllowed: Boolean, corner: @Composable () -> Unit, onHeatmap: (app: String?) -> Unit, onUsage: () -> Unit,
 ) {
     val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     Scaffold(
@@ -64,15 +61,11 @@ fun TodayScreen(
         topBar = {
             LargeTopAppBar(
                 title = { Text("Today") }, scrollBehavior = scroll,
-                actions = { TipIconButton(R.drawable.ic_settings, "Settings", onSettings) },
+                actions = { corner() },
             )
         },
     ) { padding ->
         Column(Modifier.verticalScroll(rememberScrollState()).padding(padding).padding(bottom = dockInset())) {
-            // Only while something is needed; the rest of the time it's in Settings.
-            if (!counting || connection.step != Connection.Step.READY || connection.error != null) {
-                SettingsGroup(null, Modifier.padding(bottom = 8.dp)) { connectionTiles(connection, counting) }
-            }
             if (today == null) return@Column
             Column(Modifier.padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Total(today) { onHeatmap(null) }

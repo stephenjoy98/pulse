@@ -29,6 +29,10 @@ object Prefs {
         _expressive.value = prefs.getBoolean("expressive", true)
     }
 
+    /** Whether the connection sheet has opened by itself. Someone already counting doesn't need it. */
+    val introShown: Boolean get() = _counting.value || prefs.getBoolean("intro_shown", false)
+    fun setIntroShown() = prefs.edit().putBoolean("intro_shown", true).apply()
+
     fun setCounting(v: Boolean) { _counting.value = v; prefs.edit().putBoolean("counting", v).apply() }
     fun setTheme(v: ThemeMode) { _theme.value = v; prefs.edit().putString("theme", v.name).apply() }
     fun setDynamicColor(v: Boolean) { _dynamicColor.value = v; prefs.edit().putBoolean("dynamic_color", v).apply() }

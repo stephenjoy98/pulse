@@ -13,7 +13,8 @@ number goes up when something you rely on stops working the same way, the second
   touched apps.
 - Heatmap: for all apps or one, for today, the last 7 or 30 days or all time, held upright or sideways, and for taps or
   swipes alone.
-- Settings, with the theme and vibration choices of the other apps.
+- Settings, in the dock, with the theme and vibration choices of the other apps.
+- An icon at the top of every page shows whether counting is active. Tap it to see what's needed.
 
 ### Changed
 

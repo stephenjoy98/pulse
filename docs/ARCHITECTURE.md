@@ -22,7 +22,8 @@ app/src/main/
       Period        Today, This week…; Today: what that page shows
       Prefs, AppNames
     ui/
-      MainActivity  the two tabs, Settings on top, and refreshing while open
+      MainActivity  the pages of the dock, and refreshing while open
+      ConnectionIcon  the icon at the top of every page, and the sheet that says what's needed
       TodayScreen, HeatmapScreen, SettingsScreen, HeatPicture, Parts (dock, cards, numbers), Report
 app/src/debug/      ReaderMain runs TouchReader from an ADB shell; FieldsActivity and DemoActivity, for the emulator test
 app-common/                        shared theme, tiles, icons, vibration (git submodule)

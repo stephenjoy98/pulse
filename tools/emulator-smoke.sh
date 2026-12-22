@@ -110,6 +110,7 @@ adb shell am start -W -n "$PKG/.ui.MainActivity" | tee -a "$NOTES"
 sleep 5
 dismiss_system_dialogs
 shot 01-not-connected 2
+adb shell input keyevent KEYCODE_BACK
 # The pages with ten made-up days in them.
 adb shell appops set "$PKG" GET_USAGE_STATS allow
 adb shell am start -W -n "$PKG/.data.DemoActivity" > /dev/null
@@ -132,6 +133,10 @@ adb shell input swipe 540 700 540 1900 400
 tap desc "Settings"
 shot 08-settings 3
 adb shell input keyevent KEYCODE_BACK
+sleep 1
+tap desc "Connection: Not active"
+shot 08b-sheet 2
+adb shell input keyevent KEYCODE_BACK
 adb shell cmd uimode night no
 shot 09-today-light 5
 adb shell pm clear "$PKG" > /dev/null
@@ -151,7 +156,9 @@ press() { adb emu event mouse "$1" "$2" 0 "$3" > /dev/null; }
 taps() { for _ in $(seq "$1"); do press "$2" "$3" 1; press "$2" "$3" 0; sleep 0.8; done; }
 field() { adb shell am force-stop "$PKG"; adb shell am start -W -n "$PKG/.touch.FieldsActivity" --ez "$1" true > /dev/null; sleep 5; }
 adb shell am start -W -n "$PKG/.ui.MainActivity" > /dev/null; sleep 4
-taps 3 540 1200
+adb shell input keyevent KEYCODE_BACK; sleep 1 # the sheet that opens on a new phone
+# On the bars of "Hour by hour", which do nothing.
+taps 3 540 1700
 press 300 1800 1; for y in 1600 1400 1200 1000 800; do press 300 $y 1; done; press 300 800 0; sleep 1
 # Typing: two keys in an ordinary box count, in a password or PIN box they don't.
 field plain; shot 10-typing 1; taps 2 540 1900
@@ -196,14 +203,14 @@ if [ -n "$SHEVERY" ]; then
     adb install -r "$(find "$(dirname "$APK")/.." -name app-release.apk | head -n1)" | tee -a "$NOTES"
     adb shell am start -W -n "$PKG/.ui.MainActivity" > /dev/null
     shot 20-shevery-running 5
-    tap text "Allow Pulse to use Shevery"
+    tap text "Allow"
     shot 21-shevery-asks 3
     tap text "Allow all the time"
     sleep 12
-    tap text "Count touches"
+    tap text "Start counting"
     shot 22-counting 3
-    # On an empty part of the page.
-    taps 3 540 2150
+    # On the bars of "Hour by hour", which do nothing.
+    taps 3 540 1700
     press 300 2000 1; for y in 1900 1800 1700 1600; do press 300 $y 1; done; press 300 1600 0
     shot 23-counted 8
     adb shell ps -A -o USER,PID,NAME | grep -i 'shizuku\|shevery\|pulse' | tee -a "$NOTES"

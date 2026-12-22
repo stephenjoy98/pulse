@@ -20,7 +20,6 @@ import io.github.stephenjoy98.common.haptics.rememberHaptic
 import io.github.stephenjoy98.common.haptics.vibrationTile
 import io.github.stephenjoy98.common.settings.SettingRow
 import io.github.stephenjoy98.common.settings.SettingsGroup
-import io.github.stephenjoy98.common.settings.SettingsGroupScope
 import io.github.stephenjoy98.common.theme.dynamicColorSupported
 import io.github.stephenjoy98.common.ui.ConnectedButtonGroup
 import io.github.stephenjoy98.pulse.BuildConfig
@@ -30,15 +29,40 @@ import io.github.stephenjoy98.pulse.data.Prefs
 import io.github.stephenjoy98.pulse.data.ThemeMode
 import kotlinx.coroutines.launch
 
-/** What's counted, what's never kept, and how Pulse looks. */
+/** Look and feel first, what's counted and kept in the middle, the app itself last (the owner's order). */
 @Composable
-fun SettingsScreen(connection: Connection.State, counting: Boolean, usageAllowed: Boolean, onUsage: () -> Unit, onBack: () -> Unit) {
+fun SettingsScreen(connection: Connection.State, counting: Boolean, usageAllowed: Boolean, corner: @Composable () -> Unit, onUsage: () -> Unit) {
     val context = LocalContext.current
     val haptic = rememberHaptic()
-    PageScaffold("Settings", onBack) { padding ->
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(padding).padding(bottom = 32.dp)) {
+    val scope = rememberCoroutineScope()
+    PageScaffold("Settings", onBack = {}, navIcon = {}, actions = corner) { padding ->
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(padding).padding(bottom = dockInset())) {
+            SettingsGroup("Look and feel") {
+                tile { ThemeChoice() }
+                tile {
+                    val on by Prefs.dynamicColor.collectAsStateWithLifecycle()
+                    SettingRow(R.drawable.ic_palette, "Colours from wallpaper", if (dynamicColorSupported) null else "Needs Android 12",
+                        checked = on && dynamicColorSupported, enabled = dynamicColorSupported, onChecked = Prefs::setDynamicColor)
+                }
+                tile {
+                    val on by Prefs.expressive.collectAsStateWithLifecycle()
+                    SettingRow(R.drawable.ic_auto_awesome, "Material expressive", "Rounder shapes and livelier motion", checked = on, onChecked = Prefs::setExpressive)
+                }
+                vibrationTile()
+            }
             SettingsGroup("Counting") {
-                connectionTiles(connection, counting)
+                tile {
+                    SettingRow(
+                        R.drawable.ic_touch_app, "Count touches",
+                        when {
+                            !counting -> "Off"
+                            connection.step == Connection.Step.READY -> "On, also while Pulse is closed"
+                            else -> "On, but nothing is counted until the connection is back"
+                        },
+                        checked = counting, enabled = counting || connection.step == Connection.Step.READY,
+                        onChecked = { on -> scope.launch { if (!Connection.setCounting(on)) haptic(Haptic.REJECT) } },
+                    )
+                }
                 tile {
                     SettingRow(
                         R.drawable.ic_schedule, "Screen time and unlocks",
@@ -51,19 +75,6 @@ fun SettingsScreen(connection: Connection.State, counting: Boolean, usageAllowed
                 tile { SettingRow(R.drawable.ic_lock, "Always left out", "The lock screen, and typing in password and PIN boxes") }
                 tile { SettingRow(R.drawable.ic_storage, "Only on this phone", "This version can't use the internet") }
             }
-            SettingsGroup("Look") {
-                tile { ThemeChoice() }
-                tile {
-                    val on by Prefs.dynamicColor.collectAsStateWithLifecycle()
-                    SettingRow(R.drawable.ic_palette, "Colours from wallpaper", if (dynamicColorSupported) null else "Needs Android 12",
-                        checked = on && dynamicColorSupported, enabled = dynamicColorSupported, onChecked = Prefs::setDynamicColor)
-                }
-                tile {
-                    val on by Prefs.expressive.collectAsStateWithLifecycle()
-                    SettingRow(R.drawable.ic_auto_awesome, "Material expressive", "Rounder shapes and livelier motion", checked = on, onChecked = Prefs::setExpressive)
-                }
-            }
-            SettingsGroup("Feel") { vibrationTile() }
             SettingsGroup("App") {
                 tile {
                     SettingRow(R.drawable.ic_content_copy, "Copy report", "How the touch reader is doing, to paste when something is wrong", onClick = {
@@ -84,48 +95,4 @@ private fun ThemeChoice() {
         Text("Theme", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(bottom = 12.dp))
         ConnectedButtonGroup(listOf("Light", "Dark", "System"), theme.ordinal, { Prefs.setTheme(ThemeMode.entries[it]) })
     }
-}
-
-/** The switch for counting, and what stands in its way, if anything. On Today until it's all set, and in Settings. */
-fun SettingsGroupScope.connectionTiles(state: Connection.State, counting: Boolean) {
-    if (state.step == Connection.Step.READY || counting) tile {
-        val scope = rememberCoroutineScope()
-        val haptic = rememberHaptic()
-        SettingRow(
-            R.drawable.ic_touch_app, "Count touches",
-            when {
-                state.step != Connection.Step.READY -> "Waiting for the connection"
-                counting -> "On, also while Pulse is closed"
-                else -> "Off"
-            },
-            checked = counting,
-            onChecked = { on -> scope.launch { if (!Connection.setCounting(on)) haptic(Haptic.REJECT) } },
-        )
-    }
-    tile {
-        val context = LocalContext.current
-        when (state.step) {
-            Connection.Step.NO_SERVER -> {
-                val open = SERVERS.firstNotNullOfOrNull { context.packageManager.getLaunchIntentForPackage(it) }
-                SettingRow(
-                    R.drawable.ic_link_off, "Shevery isn't connected",
-                    if (open != null) "Tap to open it and check that it's running, then come back" else "Install Shevery (or Shizuku) and start it",
-                    onClick = open?.let { { context.startActivity(it) } },
-                )
-            }
-            Connection.Step.NO_PERMISSION -> SettingRow(
-                R.drawable.ic_shield, "Allow Pulse to use Shevery",
-                if (state.denied) "Not allowed. If tapping doesn't ask again, allow Pulse in Shevery's app list" else "Tap, then choose Allow",
-                onClick = { Connection.requestPermission() },
-            )
-            Connection.Step.STARTING -> SettingRow(R.drawable.ic_link, "Starting the touch reader", "This takes a few seconds")
-            Connection.Step.FAILED -> SettingRow(
-                R.drawable.ic_refresh, "The touch reader didn't start",
-                "Tap to try again. If it keeps failing, Copy report in Settings has the reason", onClick = { Connection.retry() },
-            )
-            Connection.Step.READY -> SettingRow(R.drawable.ic_check_circle, "Connected", "The touch reader is ready")
-        }
-    }
-    val error = state.error
-    if (error != null) tile { SettingRow(R.drawable.ic_info, "Something went wrong", error) }
 }

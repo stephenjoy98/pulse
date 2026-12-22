@@ -48,9 +48,12 @@ data class HeatChoice(val app: String? = null, val period: Period = Period.WEEK,
 
 /** The big heatmap: of any app, period, way of holding the phone, and of taps or swipes alone. [apps]: most touched first. */
 @Composable
-fun HeatmapScreen(choice: HeatChoice, grid: IntArray?, apps: List<String>, onChoice: (HeatChoice) -> Unit) {
+fun HeatmapScreen(choice: HeatChoice, grid: IntArray?, apps: List<String>, corner: @Composable () -> Unit, onChoice: (HeatChoice) -> Unit) {
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).statusBarsPadding().padding(bottom = dockInset())) {
-        Text("Heatmap", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onBackground, modifier = Modifier.padding(start = 24.dp, top = 20.dp, bottom = 12.dp))
+        Row(Modifier.padding(start = 24.dp, end = 4.dp, top = 8.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("Heatmap", Modifier.weight(1f), MaterialTheme.colorScheme.onBackground, style = MaterialTheme.typography.headlineMedium)
+            corner()
+        }
         Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             val name = choice.app?.let { appInfo(it).value?.name.orEmpty() } ?: "All apps"
             ChoiceChip(name, R.drawable.ic_grid_view, chosen = true) { close ->

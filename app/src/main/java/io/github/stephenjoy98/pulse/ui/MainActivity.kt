@@ -54,9 +54,6 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-/** What fills the screen: a tab, or Settings on top of it. */
-private enum class Page { TODAY, HEATMAP, SETTINGS }
-
 @Composable
 private fun App() {
     val context = LocalContext.current
@@ -67,7 +64,8 @@ private fun App() {
     val version by Counts.version.collectAsStateWithLifecycle()
     var usageAllowed by remember { mutableStateOf(Usage.allowed(context)) }
     var tab by rememberSaveable { mutableStateOf(Tab.TODAY) }
-    var settings by rememberSaveable { mutableStateOf(false) }
+    /** Opens by itself once, on a new phone: the icon alone wouldn't tell what to do first. */
+    var sheet by rememberSaveable { mutableStateOf(!Prefs.introShown) }
     var backwards by remember { mutableStateOf(false) }
     var choice by remember { mutableStateOf(HeatChoice()) }
     /** Changes at midnight and when Pulse is opened again, so "today" is today. */
@@ -110,28 +108,23 @@ private fun App() {
         }
     }
 
-    val page = if (settings) Page.SETTINGS else if (tab == Tab.HEATMAP) Page.HEATMAP else Page.TODAY
-    fun back() {
-        backwards = true
-        if (settings) settings = false else tab = Tab.TODAY
-    }
+    val corner: @Composable () -> Unit = { ConnectionIcon(CountingState.of(connection, counting)) { sheet = true } }
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         PredictiveBackPages(
-            current = page,
-            previous = if (settings && tab == Tab.HEATMAP) Page.HEATMAP else Page.TODAY,
-            canGoBack = page != Page.TODAY, backwards = backwards, onBack = ::back,
+            current = tab, previous = Tab.TODAY, canGoBack = tab != Tab.TODAY, backwards = backwards,
+            onBack = { backwards = true; tab = Tab.TODAY },
         ) { shown ->
             when (shown) {
-                Page.TODAY -> TodayScreen(
-                    today, connection, counting, usageAllowed,
-                    onSettings = { backwards = false; settings = true },
+                Tab.TODAY -> TodayScreen(
+                    today, usageAllowed, corner,
                     onHeatmap = { app -> backwards = false; choice = HeatChoice(app, Period.TODAY); tab = Tab.HEATMAP },
                     onUsage = allowUsage,
                 )
-                Page.HEATMAP -> HeatmapScreen(choice, grid, apps) { choice = it }
-                Page.SETTINGS -> SettingsScreen(connection, counting, usageAllowed, allowUsage, ::back)
+                Tab.HEATMAP -> HeatmapScreen(choice, grid, apps, corner) { choice = it }
+                Tab.SETTINGS -> SettingsScreen(connection, counting, usageAllowed, corner, allowUsage)
             }
         }
-        if (!settings) Dock(tab, { backwards = it.ordinal < tab.ordinal; tab = it }, Modifier.align(Alignment.BottomCenter))
+        Dock(tab, { backwards = it.ordinal < tab.ordinal; tab = it }, Modifier.align(Alignment.BottomCenter))
+        if (sheet) ConnectionSheet(connection, counting) { sheet = false; Prefs.setIntroShown() }
     }
 }
