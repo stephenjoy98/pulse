@@ -34,16 +34,16 @@ private fun heatColour(level: Float): Color {
     return lerp(ramp[i], ramp[i + 1], at - i)
 }
 
-/** [grid] as heat, filling the space given; [turned] draws it as seen with the phone sideways. */
+/** [grid] as heat, filling the space given; [turned] draws it as seen with the phone sideways. [label]: for screen readers. */
 @Composable
-fun HeatPicture(grid: IntArray, modifier: Modifier = Modifier, turned: Boolean = false) {
+fun HeatPicture(grid: IntArray, label: String, modifier: Modifier = Modifier, turned: Boolean = false) {
     val picture = remember(grid, turned) {
         val levels = HeatGrid.smooth(grid).let { if (turned) HeatGrid.sideways(it) else it }
         val pixels = IntArray(levels.size) { heatColour(levels[it]).toArgb() }
         val (w, h) = if (turned) HeatGrid.ROWS to HeatGrid.COLUMNS else HeatGrid.COLUMNS to HeatGrid.ROWS
         Bitmap.createBitmap(pixels, w, h, Bitmap.Config.ARGB_8888).asImageBitmap()
     }
-    Canvas(modifier.semantics { contentDescription = "Heatmap" }) {
+    Canvas(modifier.semantics { contentDescription = label }) {
         drawRect(HeatBackground)
         drawImage(picture, dstSize = IntSize(size.width.toInt(), size.height.toInt()), filterQuality = FilterQuality.High)
     }

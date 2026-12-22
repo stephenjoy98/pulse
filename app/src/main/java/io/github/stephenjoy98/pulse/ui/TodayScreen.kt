@@ -111,7 +111,7 @@ private fun Total(today: Today, onClick: () -> Unit) = Card(Modifier.fillMaxWidt
             }
         }
         HeatPicture(
-            today.heat,
+            today.heat, "Where you touched today",
             Modifier.padding(start = 12.dp).width(74.dp).aspectRatio(HeatGrid.COLUMNS / HeatGrid.ROWS.toFloat()).clip(RoundedCornerShape(12.dp)),
         )
     }

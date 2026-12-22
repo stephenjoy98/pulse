@@ -74,7 +74,7 @@ fun HeatmapScreen(choice: HeatChoice, grid: IntArray?, apps: List<String>, corne
             // As large as fits: high for an upright phone, wide for a sideways one.
             val frame = (if (choice.turned) Modifier.fillMaxWidth().aspectRatio(1 / ratio) else Modifier.aspectRatio(ratio, matchHeightConstraintsFirst = true))
                 .clip(shape).border(2.dp, MaterialTheme.colorScheme.outlineVariant, shape)
-            if (grid != null) HeatPicture(grid, frame, choice.turned)
+            if (grid != null) HeatPicture(grid, "Where you touched", frame, choice.turned)
             if (grid != null && grid.all { it == 0 }) Text(
                 "No touches here yet", style = MaterialTheme.typography.bodyLarge, color = HeatColours[0], textAlign = TextAlign.Center,
             )

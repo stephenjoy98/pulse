@@ -14,6 +14,8 @@ PKG=io.github.stephenjoy98.pulse
 mkdir -p "$OUT"
 NOTES="$OUT/steps.txt"
 : > "$NOTES"
+# Set to 1 by anything that isn't as it should be, a button that isn't there included.
+FAILED=0
 
 note() { echo "$*" | tee -a "$NOTES"; }
 
@@ -81,6 +83,7 @@ PY
         name="missing-$(echo "$label" | tr -c 'A-Za-z0-9' '-')"
         cp "$OUT/.ui.xml" "$OUT/$name.xml" 2>/dev/null
         note "MISSING $mode \"$label\" (UI tree saved as $name.xml)"
+        FAILED=1
     fi
 }
 
@@ -144,7 +147,6 @@ adb shell appops set "$PKG" GET_USAGE_STATS default
 
 # The reader against the real kernel. "adb emu event mouse" goes through the emulated touchscreen, unlike
 # "adb shell input tap", which Android injects further up where /dev/input never sees it.
-FAILED=0
 adb shell getevent -p > "$OUT/getevent.txt" 2>&1
 CP=$(adb shell pm path "$PKG" | tr -d '\r' | head -n1 | sed 's/^package://')
 adb shell rm -f /data/local/tmp/pulse-stop
