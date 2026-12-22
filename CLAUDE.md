@@ -42,9 +42,11 @@ Expressive motion, app-common haptics and tiles, the shared About page and apps 
 - **Settings in the dock, and an icon instead of the Shevery tile (user, 2026-12-22):**
   `docs/design/dock-and-connection-mockup.png`, **approved**, incl. an amber dot when counting is off. Never a tile for
   the connection: `ui/ConnectionIcon.kt` has the icon and its sheet, which opens by itself once on a new phone.
-- **Order of Settings (user, 2026-12-22):** the account first, as in the Pixel's settings, with backup and all that
-  belongs to it; "Look and feel" second; the rest in the middle; updates and About last.
-  `docs/design/settings-mockup.png`, sent, waiting for approval; 0.2.0 has the order without the account.
+- **Settings is a tree (user, 2026-12-22): "have the individual settings nested in each section … instead of having the
+  user scroll through the entire list".** One short page of sections, each opening its own page, in this order: account
+  first as in the Pixel's settings (inside it Backup and Devices), "Look and feel" second, the rest in the middle,
+  Updates and About last. `docs/design/settings-mockup.png`, sent, waiting for approval. **Later the layout goes into
+  app-common**, described as a tree (section → pages → tiles), so every app has the sections in the same order.
 - Planned: a Basic mode without Shevery (usage access + accessibility, approximate positions).
 
 ## Status
