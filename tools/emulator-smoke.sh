@@ -136,7 +136,7 @@ adb shell settings put secure stylus_handwriting_enabled 0
 adb shell cmd uimode night yes
 # Not the real GitHub: a published Pulse would be offered over the pages. This one has no releases until the update test.
 python3 -I tools/fake_releases.py "$APK" 8091 > "$OUT/releases.txt" 2>&1 &
-trap 'kill %1 2> /dev/null' EXIT
+trap 'kill %1 2> /dev/null; adb shell settings put global http_proxy :0' EXIT
 adb shell setprop debug.pulse.releases http://10.0.2.2:8091/none
 adb shell am start -W -n "$PKG/.ui.MainActivity" | tee -a "$NOTES"
 sleep 5
@@ -427,7 +427,7 @@ adb shell input keyevent KEYCODE_BACK; sleep 1 # the sheet that opens on a new p
 taps 3 180 1230
 press 300 1800 1; for y in 1600 1400 1200 1000 800; do press 300 $y 1; done; press 300 800 0; sleep 1
 # Typing: two keys in an ordinary box count, in a password or PIN box they don't.
-adb shell dumpsys battery unplug
+adb shell dumpsys battery unplug; UNPLUGGED=$SECONDS
 field plain; shot 10-typing 1; taps 2 540 1900
 field password; taps 2 540 1900
 field pin; taps 2 540 1900
@@ -445,6 +445,8 @@ taps 2 540 1000
 adb shell wm dismiss-keyguard; sleep 2
 adb shell input text 1234; adb shell input keyevent KEYCODE_ENTER; sleep 3
 adb shell locksettings clear --old 1234 | tee -a "$NOTES"
+# Charger times are whole minutes and it's looked at every 15 s: only this long off it is sure to show, whenever it began.
+while [ $((SECONDS - UNPLUGGED)) -lt 95 ]; do sleep 1; done
 adb shell touch /data/local/tmp/pulse-stop
 wait "$READER"
 adb shell dumpsys battery reset
@@ -471,6 +473,8 @@ if [ -n "$SHEVERY" ]; then
     ABI=$(adb shell ls "$LIB" | tr -d '\r' | head -n1)
     adb shell "$LIB/$ABI/libshizuku.so" 2>&1 | tail -n 15 | tee -a "$NOTES"
     # From here the release build, the one people install. Reinstalled so its request for Shevery's permission, unknown to Android until now, takes effect.
+    # It always asks the real GitHub for updates, and a published beta would be offered over the pages: a proxy that isn't there.
+    adb shell settings put global http_proxy 127.0.0.1:9
     adb shell am force-stop "$PKG"
     adb install -r "$(find "$(dirname "$APK")/.." -name app-release.apk | head -n1)" | tee -a "$NOTES"
     adb shell am start -W -n "$PKG/.ui.MainActivity" > /dev/null
