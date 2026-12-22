@@ -17,8 +17,10 @@ import java.io.File
 class TestFirebase : ContentProvider() {
     override fun onCreate(): Boolean {
         val context = context ?: return false
-        // And a GitHub made up by tools/fake_releases.py, for the updater.
-        if (File(context.filesDir, "test-updates").exists()) Updater.releases = "http://$HOST:8091/releases"
+        // And a GitHub made up by tools/fake_releases.py, so a real release never gets in the way of the test. A system
+        // property, since the test clears Pulse's own files along the way.
+        val releases = runCatching { Runtime.getRuntime().exec(arrayOf("getprop", "debug.pulse.releases")).inputStream.bufferedReader().use { it.readText().trim() } }
+        releases.getOrNull()?.ifEmpty { null }?.let { Updater.releases = it }
         if (!File(context.filesDir, "test-firebase").exists()) return true
         FirebaseGate.testApp = FirebaseApp.initializeApp(
             context, FirebaseOptions.Builder().setProjectId("demo-pulse").setApplicationId("1:1:android:1").setApiKey("made-up").build(), "test",

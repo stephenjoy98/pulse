@@ -134,6 +134,10 @@ adb shell settings put global device_name "Test-phone"
 # Else a page on writing with a stylus can cover the keyboard.
 adb shell settings put secure stylus_handwriting_enabled 0
 adb shell cmd uimode night yes
+# Not the real GitHub: a published Pulse would be offered over the pages. This one has no releases until the update test.
+python3 -I tools/fake_releases.py "$APK" 8091 > "$OUT/releases.txt" 2>&1 &
+trap 'kill %1 2> /dev/null; adb shell "svc wifi enable; svc data enable"' EXIT
+adb shell setprop debug.pulse.releases http://10.0.2.2:8091/none
 adb shell am start -W -n "$PKG/.ui.MainActivity" | tee -a "$NOTES"
 sleep 5
 dismiss_system_dialogs
@@ -380,12 +384,10 @@ else
     note "CLOUD: the Firebase emulators aren't running, so the backup wasn't tested"; FAILED=1
 fi
 
-# Updating from within Pulse: a made-up GitHub offers this same APK as a newer version.
-python3 -I tools/fake_releases.py "$APK" 8091 > "$OUT/releases.txt" 2>&1 &
-RELEASES=$!
+# Updating from within Pulse: the made-up GitHub offers this same APK as a newer version.
 updated() { adb shell dumpsys package "$PKG" | tr -d '\r' | sed -n 's/.*lastUpdateTime=//p' | head -n1; }
 adb shell am force-stop "$PKG"
-adb shell run-as "$PKG" sh -c "'mkdir -p files && touch files/test-updates'"
+adb shell setprop debug.pulse.releases http://10.0.2.2:8091/releases
 adb shell appops set "$PKG" REQUEST_INSTALL_PACKAGES allow
 BEFORE=$(updated)
 adb shell am start -W -n "$PKG/.ui.MainActivity" > /dev/null
@@ -400,7 +402,7 @@ note "installed $BEFORE, after updating $AFTER"
 [ -n "$AFTER" ] && [ "$AFTER" != "$BEFORE" ] || { note "UPDATE: Android didn't install it"; FAILED=1; }
 adb shell am start -W -n "$PKG/.ui.MainActivity" > /dev/null
 shot 19l-updated 4
-kill "$RELEASES"
+adb shell setprop debug.pulse.releases http://10.0.2.2:8091/none
 
 adb shell pm clear "$PKG" > /dev/null
 adb shell appops set "$PKG" GET_USAGE_STATS default
@@ -425,7 +427,7 @@ adb shell input keyevent KEYCODE_BACK; sleep 1 # the sheet that opens on a new p
 taps 3 180 1230
 press 300 1800 1; for y in 1600 1400 1200 1000 800; do press 300 $y 1; done; press 300 800 0; sleep 1
 # Typing: two keys in an ordinary box count, in a password or PIN box they don't.
-adb shell dumpsys battery unplug
+adb shell dumpsys battery unplug; UNPLUGGED=$SECONDS
 field plain; shot 10-typing 1; taps 2 540 1900
 field password; taps 2 540 1900
 field pin; taps 2 540 1900
@@ -443,6 +445,8 @@ taps 2 540 1000
 adb shell wm dismiss-keyguard; sleep 2
 adb shell input text 1234; adb shell input keyevent KEYCODE_ENTER; sleep 3
 adb shell locksettings clear --old 1234 | tee -a "$NOTES"
+# Charger times are whole minutes and it's looked at every 15 s: only this long off it is sure to show, whenever it began.
+while [ $((SECONDS - UNPLUGGED)) -lt 95 ]; do sleep 1; done
 adb shell touch /data/local/tmp/pulse-stop
 wait "$READER"
 adb shell dumpsys battery reset
@@ -469,6 +473,12 @@ if [ -n "$SHEVERY" ]; then
     ABI=$(adb shell ls "$LIB" | tr -d '\r' | head -n1)
     adb shell "$LIB/$ABI/libshizuku.so" 2>&1 | tail -n 15 | tee -a "$NOTES"
     # From here the release build, the one people install. Reinstalled so its request for Shevery's permission, unknown to Android until now, takes effect.
+    # It always asks the real GitHub for updates, and a published beta would be offered over the pages. So no network from
+    # here on; nothing below needs one. (A proxy that isn't there doesn't help: Android then connects without it.)
+    adb shell "svc wifi disable; svc data disable"
+    for _ in $(seq 20); do adb shell dumpsys connectivity > "$OUT/.net"; grep -q 'Active default network: none' "$OUT/.net" && break; sleep 1; done
+    grep -m1 'Active default network' "$OUT/.net" | tee -a "$NOTES"
+    grep -q 'Active default network: none' "$OUT/.net" || { note "NETWORK: it's still on, so a real update may cover the pages"; FAILED=1; }
     adb shell am force-stop "$PKG"
     adb install -r "$(find "$(dirname "$APK")/.." -name app-release.apk | head -n1)" | tee -a "$NOTES"
     adb shell am start -W -n "$PKG/.ui.MainActivity" > /dev/null
@@ -529,7 +539,7 @@ fi
 
 adb logcat -d > "$OUT/logcat.txt"
 adb logcat -d -b crash > "$OUT/crash.txt"
-rm -f "$OUT/.window" "$OUT/.ops" "$OUT/.ui.xml" "$OUT/.reader"
+rm -f "$OUT/.net" "$OUT/.window" "$OUT/.ops" "$OUT/.ui.xml" "$OUT/.reader"
 if grep -q "Process: $PKG" "$OUT/crash.txt"; then note "CRASH: see crash.txt"; exit 1; fi
 if ! adb shell pidof "$PKG" > /dev/null; then note "The app isn't running at the end of the test"; exit 1; fi
 [ "$FAILED" = 0 ] && note "Passed"

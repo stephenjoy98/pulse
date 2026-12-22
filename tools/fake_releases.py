@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Stands in for GitHub's releases in the emulator test: one beta, newer than any real version, with the given APK.
+"""Stands in for GitHub's releases in the emulator test: one beta, newer than any real version, with the given APK,
+at /releases, and no releases at all at /none.
 
     tools/fake_releases.py <apk> [port]
 
-A debug build asks it instead of GitHub when the file files/test-updates exists (see TestFirebase.kt).
+A debug build asks the address in the system property debug.pulse.releases instead of GitHub (see TestFirebase.kt).
 """
 import json
 import os
@@ -22,7 +23,7 @@ RELEASE = {
 class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         with open(APK, "rb") as f:
-            body = f.read() if self.path == "/apk" else json.dumps([RELEASE]).encode()
+            body = f.read() if self.path == "/apk" else json.dumps([] if self.path.startswith("/none") else [RELEASE]).encode()
         self.send_response(200)
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()

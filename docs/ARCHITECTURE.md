@@ -47,8 +47,9 @@ app-common/                        shared theme, tiles, icons, vibration (git su
 ## Pages
 
 `Page` (in Parts.kt) lists every page with its parent, which is where Back goes. To add one: an entry there, a line in
-`App`'s `when`, and a tile that opens it. `Page.APP` is the one page whose Back depends on where it was opened. Settings is a tree of short pages, in the same order as in the other apps to
-come: account (with Backup and Devices inside), look and feel, the app's own sections, updates, About.
+`App`'s `when`, and a tile that opens it. `Page.APP` is the one page whose Back depends on where it was opened. Settings is a tree
+of short pages. app-common's `SettingsTree` draws the first one and fixes the order: account (with Backup and Devices
+inside), look and feel, Pulse's own sections, updates, About. A new section of Pulse's goes into its `group`.
 A new feature also goes into CHANGELOG, README, `FEATURES` in AboutScreen and the emulator test.
 
 ## Two processes

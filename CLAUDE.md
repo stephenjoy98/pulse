@@ -46,8 +46,9 @@ Expressive motion, app-common haptics and tiles, the shared About page and apps 
   user scroll through the entire list".** One short page of sections, each opening its own page, in this order: account
   first as in the Pixel's settings (inside it Backup and Devices), "Look and feel" second, the rest in the middle,
   Updates and About last. `docs/design/settings-mockup.png`, **approved with the
-  plain grey icons** (2026-12-22), built in 0.3.0. **Later the layout goes into
-  app-common**, described as a tree (section → pages → tiles), so every app has the sections in the same order.
+  plain grey icons** (2026-12-22), built in 0.3.0. **Now in app-common**
+  (`SettingsTree`, `AccountRow`, `lookTiles`; user, 2026-12-22: "build the settings tree in app-common next"), so every
+  app gets the sections in the same order. Pulse is the first to use it.
 - **Records keeps only the bests (user, 2026-12-22): "Only keep the best section and get rid of the rest"**; instead a
   graph of when the screen was on and off, and a separate one for the charger. "Build both and add a toggle" (user,
   2026-12-22): **Overview** as in the Pixel's battery settings (big number, thick bar in pieces, no card, **no dot at the
@@ -75,7 +76,8 @@ done early, in 0.3.0.
   ask for its history, and the phone wakes when it's plugged in or out.
 - 0.8.0: Delete counts in Privacy (user, 2026-12-22: "build Delete counts in Privacy next with the updater section so the app
   can be updated from within the app"). The updater was there since 0.3.0 but had nothing to offer: releases are only made
-  from `main`, and nothing had been merged. The emulator test updates the app through `tools/fake_releases.py`.
+  from `main`, and nothing had been merged. The emulator test updates the app through
+  `tools/fake_releases.py`, and uses that instead of GitHub throughout: a published beta is offered over the pages.
 - Sent to the user: 0.3.0 and 0.6.0 (not 0.2.0, 0.4.0 or 0.5.0 on their own).
 - Restore only offers backups of the same model: taking over another phone's id would mix two phones. An app-side test
   against the real Firebase needs a Google account, so sign-in itself is only tested by the user.
