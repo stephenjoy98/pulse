@@ -78,7 +78,7 @@ enum class Page(val parent: Page?) {
 /** The pages in the dock. */
 enum class Tab(val page: Page, val label: String, @DrawableRes val icon: Int) {
     TODAY(Page.TODAY, "Today", R.drawable.ic_home), HEATMAP(Page.HEATMAP, "Heatmap", R.drawable.ic_touch_app),
-    APPS(Page.APPS, "Apps", R.drawable.ic_grid_view), RECORDS(Page.RECORDS, "Records", R.drawable.ic_emoji_events),
+    APPS(Page.APPS, "Apps", R.drawable.ic_grid_view), RECORDS(Page.RECORDS, "Records", R.drawable.ic_insights),
     SETTINGS(Page.SETTINGS, "Settings", R.drawable.ic_settings)
 }
 
@@ -147,10 +147,10 @@ fun AppIcon(info: AppNames.Info?, size: Dp, modifier: Modifier = Modifier) {
     ) { MaterialIcon(R.drawable.ic_grid_view, null, Modifier.size(size / 2), MaterialTheme.colorScheme.onSurfaceVariant) }
 }
 
-/** A thin bar, filled for [share] of its width. */
+/** A thin bar, filled for [share] of its width; a full one is the highest of its list. */
 @Composable
 fun Meter(share: Float) = Box(Modifier.padding(vertical = 6.dp).fillMaxWidth().height(5.dp).background(MaterialTheme.colorScheme.surfaceContainerHighest, CircleShape)) {
-    Box(Modifier.fillMaxWidth(share.coerceIn(0f, 1f)).fillMaxHeight().background(BarColour, CircleShape))
+    Box(Modifier.fillMaxWidth(share.coerceIn(0f, 1f)).fillMaxHeight().background(if (share >= 1f) HighestColour else BarColour, CircleShape))
 }
 
 /** Whose counts a page shows, under its title, when they're another device's. */
@@ -160,7 +160,7 @@ fun DeviceLine(other: Device) = Text(
     color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
 )
 
-/** Touches over time as bars, the highest in yellow. [onClick]: opens more about it. */
+/** Touches over time as bars, the highest in its own colour. [onClick]: opens more about it. */
 @Composable
 fun BarChart(bars: Bars, onClick: (() -> Unit)? = null) = Card(Modifier.fillMaxWidth()) {
     val grey = MaterialTheme.colorScheme.onSurfaceVariant
@@ -181,7 +181,7 @@ fun BarChart(bars: Bars, onClick: (() -> Unit)? = null) = Card(Modifier.fillMaxW
             bars.values.forEachIndexed { i, n ->
                 Box(
                     Modifier.weight(1f).heightIn(min = 2.dp).fillMaxHeight(if (most > 0) n / most.toFloat() else 0f)
-                        .background(if (i == highest) BarHighlight else BarColour, RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp)),
+                        .background(if (i == highest) HighestColour else BarColour, RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp)),
                 )
             }
         }

@@ -227,8 +227,8 @@ fun BackupScreen(onBack: () -> Unit) {
             tile {
                 val times by Prefs.backupTimes.collectAsStateWithLifecycle()
                 SettingRow(
-                    R.drawable.ic_schedule, "Include screen and charger times",
-                    if (times) "When they went on and off, by the minute" else "Off: they stay on this phone. The next backup leaves them out.",
+                    R.drawable.ic_schedule, "Include times and battery",
+                    if (times) "When the screen and the charger were on, which app was open, and the battery, by the minute" else "Off: they stay on this phone. The next backup leaves them out.",
                     checked = times, onChecked = { on ->
                         Prefs.setBackupTimes(on)
                         scope.launch(Dispatchers.IO) { Counts.get(context).markAllChanged() }

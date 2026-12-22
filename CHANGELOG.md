@@ -3,6 +3,25 @@
 Everything that changes in Pulse, newest first. Versions follow [Semantic Versioning](https://semver.org): the first
 number goes up when something you rely on stops working the same way, the second for new features, the third for fixes.
 
+## [0.9.0] - 2026-12-22
+
+### Added
+
+- Records, Totals: finger travel, screen time and unlocks by day, week, month, year and of all time. Drag the graphs
+  sideways for earlier days; hold and slide to read one bar in all three.
+- Records, Through the day, Detailed: one line of time for the screen, the charger and the battery. Drag it back past
+  midnight, pinch to look closer, and hold and slide to see the time, the app that was open and the battery's level.
+  Apps go back about a week, to what Android still remembers.
+- Records: the battery's level, also in Overview and by week. It's recorded from this version on, while Pulse is counting.
+- Which app was open when, and the battery's level, are kept by the minute and stay on this phone, unless you turn on
+  "Include times and battery" in Backup. This was "Include screen and charger times"; if you had it on, they're included.
+
+### Changed
+
+- New colours. Heatmaps, the keyboard and the hourly report go from purple and blue for few over green and yellow to red
+  for many. Bars are blue, with the highest in red. The battery is green when full and red when nearly empty.
+- Records has a new icon in the dock.
+
 ## [0.8.0] - 2026-12-22
 
 ### Added

@@ -31,9 +31,12 @@ object Usage {
         // Nor further than what was deleted, or it would come back.
         val floors = counts.floors()
         val all = floors[null] ?: 0
-        val from = hourOf(maxOf(all, (counts.useStoredUntil ?: 0) - 2 * HOUR_MS, now - 7 * 24 * HOUR_MS))
+        val week = now - 7 * 24 * HOUR_MS
+        val from = hourOf(maxOf(all, (counts.useStoredUntil ?: 0) - 2 * HOUR_MS, week))
+        // The first time with 0.9.0 the graphs take all Android still has. App use doesn't: it may have forgotten some of it.
+        val timesFrom = if (counts.hasAppTimes) from else hourOf(maxOf(all, week))
         // Some hours earlier, to know which app was already open then.
-        val events = context.getSystemService(UsageStatsManager::class.java).queryEvents(from - BEFORE_MS, now) ?: return
+        val events = context.getSystemService(UsageStatsManager::class.java).queryEvents(timesFrom - BEFORE_MS, now) ?: return
         val list = ArrayList<UseEvent>()
         val screen = ArrayList<Pair<Long, Boolean>>()
         val e = UsageEvents.Event()
@@ -52,8 +55,8 @@ object Usage {
             }
             list += UseEvent(kind, e.packageName, e.timeStamp)
         }
-        counts.setUse(from, now, Use.of(list, now, ::hourOf) { app -> maxOf(all, floors[app] ?: 0) }, Prefs.notCounted.value)
-        if (screenKnown) counts.setScreen(maxOf(from, all), now, screen, from - BEFORE_MS)
+        counts.setUse(from, now, Use.of(list, now, ::hourOf) { app -> maxOf(all, floors[app] ?: 0) }, Prefs.notCounted.value, timesFrom)
+        if (screenKnown) counts.setScreen(maxOf(timesFrom, all), now, screen, timesFrom - BEFORE_MS)
     }
 
     /** Android reports unlocks from version 9. */

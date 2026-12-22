@@ -19,8 +19,9 @@ import java.util.zip.InflaterInputStream
  *      "touches": [{"h": hour, "app": …, "turned": true, "taps": n, "long": n, "swipes": n, "m": metres, "held": ms,
  *                   "tapCells": [square, n, square, n, …], "swipeCells": […]}],
  *      "use": [{"h": hour, "app": …, "ms": n, "opens": n}], "unlocks": [{"h": hour, "n": n}], "names": {app: name},
- *      "letters": [{"d": when the day began there, "n": {letter: n}}],  (these two only if the person wants them in the backup)
- *      "times": {"screen": [from, to, 1 for on or 0 for off, from, to, …], "charger": […]}}
+ *      "letters": [{"d": when the day began there, "n": {letter: n}}],  (this and "times" only if the person wants them in the backup)
+ *      "times": {"screen": [from, to, 1 for on or 0 for off, from, to, …], "charger": […],
+ *                "apps": [{"app": …, "t": [from, to, …]}], "battery": [when it changed, percent, …]}}
  *
  * Hours are when they began, in ms since 1970. Plain Kotlin, unit-tested.
  */
@@ -31,11 +32,15 @@ class DayCounts(
     val letters: Map<LetterKey, Int> = emptyMap(),
     /** When the screen and the charger were on and off. */
     val stretches: Map<Switched, List<Stretch>> = emptyMap(),
+    /** When which app was in front. */
+    val appTimes: List<AppTime> = emptyList(),
+    /** The battery, each time its level changed. */
+    val battery: List<Level> = emptyList(),
 ) {
-    val isEmpty get() = touches.isEmpty() && use.isEmpty() && unlocks.isEmpty() && letters.isEmpty() && stretches.isEmpty()
-    val apps: Set<String> get() = touches.keys.mapTo(HashSet()) { it.app } + use.keys.map { it.second }
+    val isEmpty get() = touches.isEmpty() && use.isEmpty() && unlocks.isEmpty() && letters.isEmpty() && stretches.isEmpty() && appTimes.isEmpty() && battery.isEmpty()
+    val apps: Set<String> get() = touches.keys.mapTo(HashSet()) { it.app } + use.keys.map { it.second } + appTimes.map { it.app }
 
-    fun withNames(names: Map<String, String>) = DayCounts(touches, use, unlocks, names, letters, stretches)
+    fun withNames(names: Map<String, String>) = DayCounts(touches, use, unlocks, names, letters, stretches, appTimes, battery)
 
     fun toBytes(): ByteArray {
         val json = JSONObject()
@@ -50,8 +55,12 @@ class DayCounts(
         if (letters.isNotEmpty()) json.put("letters", JSONArray(letters.entries.groupBy { it.key.day }.toSortedMap().map { (day, of) ->
             JSONObject().put("d", day).put("n", JSONObject(of.sortedBy { it.key.letter }.associate { it.key.letter to it.value }))
         }))
-        if (stretches.isNotEmpty()) json.put("times", JSONObject().also { o ->
+        if (stretches.isNotEmpty() || appTimes.isNotEmpty() || battery.isNotEmpty()) json.put("times", JSONObject().also { o ->
             for ((kind, list) in stretches) o.put(kind.key, JSONArray(list.flatMap { listOf(it.from, it.to, if (it.on) 1 else 0) }))
+            if (appTimes.isNotEmpty()) o.put("apps", JSONArray(appTimes.groupBy { it.app }.map { (app, list) ->
+                JSONObject().put("app", app).put("t", JSONArray(list.flatMap { listOf(it.from, it.to) }))
+            }))
+            if (battery.isNotEmpty()) o.put("battery", JSONArray(battery.flatMap { listOf(it.time, it.percent) }))
         })
         return ByteArrayOutputStream().also { out -> DeflaterOutputStream(out).use { it.write(json.toString().toByteArray()) } }.toByteArray()
     }
@@ -73,6 +82,7 @@ class DayCounts(
                 if (sameGrid) read(from, to)
                 else if (oldGrid) HeatGrid.finer(IntArray(HeatGrid.OLD_COLUMNS * HeatGrid.OLD_ROWS).also { read(from, it) }, passes).copyInto(to)
             }
+            val times = json.optJSONObject("times")
             return DayCounts(
                 list("touches").associate { o ->
                     BucketKey(o.getLong("h"), o.getString("app"), o.optBoolean("turned")) to Bucket().apply {
@@ -87,11 +97,15 @@ class DayCounts(
                 list("letters").flatMap { o ->
                     o.getJSONObject("n").let { n -> n.keys().asSequence().map { LetterKey(o.getLong("d"), it) to n.getInt(it) }.toList() }
                 }.toMap(),
-                json.optJSONObject("times")?.let { o ->
+                times?.let { o ->
                     Switched.entries.associateWith { kind ->
                         o.optJSONArray(kind.key)?.let { a -> List(a.length() / 3) { Stretch(a.getLong(3 * it), a.getLong(3 * it + 1), a.getInt(3 * it + 2) != 0) } }.orEmpty()
                     }.filterValues { it.isNotEmpty() }
                 }.orEmpty(),
+                times?.optJSONArray("apps")?.let { a -> List(a.length()) { a.getJSONObject(it) } }.orEmpty().flatMap { o ->
+                    o.getJSONArray("t").let { t -> List(t.length() / 2) { AppTime(o.getString("app"), t.getLong(2 * it), t.getLong(2 * it + 1)) } }
+                }.sortedBy { it.from },
+                times?.optJSONArray("battery")?.let { a -> List(a.length() / 2) { Level(a.getLong(2 * it), a.getInt(2 * it + 1)) } }.orEmpty(),
             )
         }
 

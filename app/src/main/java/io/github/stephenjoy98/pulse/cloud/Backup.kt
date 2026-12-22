@@ -206,7 +206,7 @@ object Backup {
         eachDay(devices().document(device.id), null) { day, bytes -> days[day] = bytes }
         var letters = false
         var times = false
-        Counts.get(context).restore(days.values.asSequence().map(DayCounts::fromBytes).onEach { if (it.letters.isNotEmpty()) letters = true; if (it.stretches.isNotEmpty()) times = true }, add = device.id != old)
+        Counts.get(context).restore(days.values.asSequence().map(DayCounts::fromBytes).onEach { if (it.letters.isNotEmpty()) letters = true; if (it.stretches.isNotEmpty() || it.appTimes.isNotEmpty() || it.battery.isNotEmpty()) times = true }, add = device.id != old)
         // They chose to have these in the backup; without this the switches would say they aren't in it.
         if (letters) Prefs.setBackupLetters(true)
         if (times) Prefs.setBackupTimes(true)

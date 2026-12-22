@@ -39,12 +39,13 @@ enum class HeatKind { ALL, TAPS, SWIPES }
  * - `unlocks`: per hour
  * - `letters`: how often each letter was pressed on a day, without the app
  * - `stretches`: when the screen and the charger were on and off, by the minute; time in no row isn't known
+ * - `app_times`: when which app was in front, by the minute, and `battery`: its level each time that changed
  * - `names`: what the apps of another device are called, as they may not be installed here
  * - `changed`: the days not backed up yet, and `uploaded`: how large each day is in the backup
  *
  * There's no row for a single touch, and nothing about touches finer than an hour. Call from a background thread.
  */
-class Counts private constructor(context: Context, file: String) : SQLiteOpenHelper(context, file, null, 4) {
+class Counts private constructor(context: Context, file: String) : SQLiteOpenHelper(context, file, null, 5) {
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL(
             """CREATE TABLE touches (hour INTEGER NOT NULL, app TEXT NOT NULL, turned INTEGER NOT NULL,
@@ -57,6 +58,7 @@ class Counts private constructor(context: Context, file: String) : SQLiteOpenHel
         createBackupTables(db)
         createLetters(db)
         createStretches(db)
+        createTimes(db)
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
@@ -69,6 +71,7 @@ class Counts private constructor(context: Context, file: String) : SQLiteOpenHel
             createStretches(db)
             db.refineGrids()
         }
+        if (oldVersion < 5) createTimes(db)
     }
 
     /** To the squares half as wide and high of 0.7. A row at a time, as all grids together may not fit in memory. */
@@ -85,6 +88,11 @@ class Counts private constructor(context: Context, file: String) : SQLiteOpenHel
 
     private fun createStretches(db: SQLiteDatabase) =
         db.execSQL("CREATE TABLE stretches (kind TEXT NOT NULL, start INTEGER NOT NULL, until INTEGER NOT NULL, is_on INTEGER NOT NULL, PRIMARY KEY (kind, start)) WITHOUT ROWID")
+
+    private fun createTimes(db: SQLiteDatabase) {
+        db.execSQL("CREATE TABLE app_times (start INTEGER NOT NULL PRIMARY KEY, until INTEGER NOT NULL, app TEXT NOT NULL)")
+        db.execSQL("CREATE TABLE battery (time INTEGER NOT NULL PRIMARY KEY, percent INTEGER NOT NULL)")
+    }
 
     private fun createLetters(db: SQLiteDatabase) =
         db.execSQL("CREATE TABLE letters (day INTEGER NOT NULL, letter TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (day, letter)) WITHOUT ROWID")
@@ -128,6 +136,7 @@ class Counts private constructor(context: Context, file: String) : SQLiteOpenHel
                 putStretches(Switched.CHARGER, s.from, s.to, listOf(s))
                 markChanged(s)
             }
+            for (l in batch.battery) { putLevel(l); markChanged(DayCounts.dayOf(l.time)) }
             setMeta("batch", batch.id)
         }
     }
@@ -177,6 +186,41 @@ class Counts private constructor(context: Context, file: String) : SQLiteOpenHel
         }
     }
 
+    private fun SQLiteDatabase.putLevel(l: Level) {
+        replaceOrThrow("battery", null, ContentValues().apply { put("time", l.time); put("percent", l.percent) })
+    }
+
+    private fun SQLiteDatabase.putAppTimes(times: List<AppTime>) {
+        for (t in times) replaceOrThrow("app_times", null, ContentValues().apply { put("start", t.from); put("until", t.to); put("app", t.app) })
+    }
+
+    /** Takes the time from [from] to [to] out of the app times; what sticks out on either side stays. */
+    private fun SQLiteDatabase.clearAppTimes(from: Long, to: Long, leave: Set<String> = emptySet()) {
+        val near = rawQuery("SELECT app, start, until FROM app_times WHERE until > ? AND start < ?", range(from, to)).use { it.appTimes() }.filter { it.app !in leave }
+        for (t in near) delete("app_times", "start = ?", arrayOf(t.from.toString()))
+        putAppTimes(AppTimes.cut(near, Long.MIN_VALUE, from) + AppTimes.cut(near, to, Long.MAX_VALUE))
+    }
+
+    private fun Cursor.appTimes(): List<AppTime> = buildList { while (moveToNext()) add(AppTime(getString(0), getLong(1), getLong(2))) }
+
+    /** Which app was in front between [from] and [to], in order. */
+    fun appTimes(from: Long, to: Long): List<AppTime> = readableDatabase.rawQuery(
+        "SELECT app, start, until FROM app_times WHERE until > ? AND start < ? ORDER BY start", range(from, to),
+    ).use { AppTimes.tidy(AppTimes.cut(it.appTimes(), from, to)) }
+
+    /** The battery's levels between [from] and [to], in order. */
+    fun battery(from: Long, to: Long): List<Level> = readableDatabase.rawQuery("SELECT time, percent FROM battery WHERE time >= ? AND time < ? ORDER BY time", range(from, to))
+        .use { c -> buildList { while (c.moveToNext()) add(Level(c.getLong(0), c.getInt(1))) } }
+
+    /** The last level before [time], which may still hold then. */
+    fun batteryBefore(time: Long): Level? = readableDatabase.rawQuery("SELECT time, percent FROM battery WHERE time < ? ORDER BY time DESC LIMIT 1", arrayOf(time.toString()))
+        .use { if (it.moveToFirst()) Level(it.getLong(0), it.getInt(1)) else null }
+
+    /** When the first thing the graphs of the day show was recorded, or null. */
+    val timesSince: Long? get() = readableDatabase.rawQuery(
+        "SELECT MIN(t) FROM (SELECT MIN(start) AS t FROM stretches UNION ALL SELECT MIN(start) FROM app_times UNION ALL SELECT MIN(time) FROM battery)", null,
+    ).use { if (it.moveToFirst() && !it.isNull(0)) it.getLong(0) else null }
+
     private fun Cursor.stretches(): List<Stretch> = buildList { while (moveToNext()) add(Stretch(getLong(0), getLong(1), getInt(2) != 0)) }
 
     /** When [kind] was on and off between [from] and [to], in order. */
@@ -197,17 +241,26 @@ class Counts private constructor(context: Context, file: String) : SQLiteOpenHel
     /** Until when app use has been stored, or null. */
     val useStoredUntil: Long? get() = meta("use_until")
 
+    /** Whether [setUse] has stored when apps were in front before; versions before 0.9.0 didn't. */
+    val hasAppTimes: Boolean get() = meta("app_times") != null
+
     /**
      * Replaces the app use from [from] on (the start of an hour) with [use], which goes up to [until]. The apps in
-     * [leaveOut] are no longer counted: nothing is added for them, and what's there stays.
+     * [leaveOut] are no longer counted: nothing is added for them, and what's there stays. When apps were in front is replaced from
+     * [timesFrom] on.
      */
-    fun setUse(from: Long, until: Long, use: Use, leaveOut: Set<String> = emptySet()) = inTransaction {
+    fun setUse(from: Long, until: Long, use: Use, leaveOut: Set<String> = emptySet(), timesFrom: Long = from) = inTransaction {
         delete("app_use", "hour >= ? AND app NOT IN (${leaveOut.joinToString { "?" }})", arrayOf(from.toString(), *leaveOut.toTypedArray()))
         delete("unlocks", "hour >= ?", arrayOf(from.toString()))
         for ((key, v) in use.apps) if (key.first >= from && key.second !in leaveOut) putUse(key.first, key.second, v)
         for ((hour, n) in use.unlocks) if (hour >= from) putUnlocks(hour, n)
         // Only days with something in them: right after installing, [from] can be long ago.
         (use.apps.keys.map { it.first } + use.unlocks.keys).filter { it >= from }.map(DayCounts::dayOf).toSet().forEach { markChanged(it) }
+        val times = AppTimes.cut(use.times.filter { it.app !in leaveOut }, timesFrom, Long.MAX_VALUE)
+        clearAppTimes(timesFrom, Long.MAX_VALUE, leaveOut)
+        putAppTimes(times)
+        times.flatMap { listOf(DayCounts.dayOf(it.from), DayCounts.dayOf(it.to - 1)) }.toSet().forEach { markChanged(it) }
+        setMeta("app_times", 1)
         setMeta("use_until", until)
     }
 
@@ -225,6 +278,8 @@ class Counts private constructor(context: Context, file: String) : SQLiteOpenHel
         for (table in listOf("touches", "app_use", "unlocks")) delete(table, "hour >= ? AND hour < ?", range)
         delete("letters", "day >= ? AND day < ?", range)
         for (kind in Switched.entries) putStretches(kind, from, to, emptyList())
+        clearAppTimes(from, to)
+        delete("battery", "time >= ? AND time < ?", range)
         raiseFloor(null, minOf(to, now))
         (DayCounts.dayOf(from)..DayCounts.dayOf(to - 1)).forEach { markChanged(it) }
     }
@@ -233,7 +288,7 @@ class Counts private constructor(context: Context, file: String) : SQLiteOpenHel
     fun deleteApp(app: String, now: Long) = inTransaction {
         val days = rawQuery("SELECT hour FROM touches WHERE app = ? UNION SELECT hour FROM app_use WHERE app = ?", arrayOf(app, app))
             .use { c -> buildSet { while (c.moveToNext()) add(DayCounts.dayOf(c.getLong(0))) } }
-        for (table in listOf("touches", "app_use")) delete(table, "app = ?", arrayOf(app))
+        for (table in listOf("touches", "app_use", "app_times")) delete(table, "app = ?", arrayOf(app))
         raiseFloor(app, now)
         days.forEach { markChanged(it) }
     }
@@ -243,7 +298,7 @@ class Counts private constructor(context: Context, file: String) : SQLiteOpenHel
         val uploaded = rawQuery("SELECT day FROM uploaded", null).use { c -> buildList { while (c.moveToNext()) add(c.getLong(0)) } }
         markAllDays()
         uploaded.forEach { markChanged(it) }
-        for (table in listOf("touches", "app_use", "unlocks", "letters", "stretches")) delete(table, null, null)
+        for (table in listOf("touches", "app_use", "unlocks", "letters", "stretches", "app_times", "battery")) delete(table, null, null)
         raiseFloor(null, now)
     }
 
@@ -256,7 +311,7 @@ class Counts private constructor(context: Context, file: String) : SQLiteOpenHel
         each("SELECT hour, SUM(taps + long_presses + swipes) FROM touches GROUP BY hour") { day, c -> touches.merge(day, c.getInt(1), Int::plus) }
         each("SELECT hour, SUM(ms) FROM app_use GROUP BY hour") { day, c -> ms.merge(day, c.getLong(1), Long::plus) }
         val others = HashSet<LocalDate>()
-        each("SELECT hour FROM unlocks UNION SELECT day FROM letters") { day, _ -> others += day }
+        each("SELECT hour FROM unlocks UNION SELECT day FROM letters UNION SELECT time FROM battery") { day, _ -> others += day }
         db.rawQuery("SELECT start, until, is_on FROM stretches", null).use { it.stretches() }.forEach { s ->
             var day = Period.dayOf(s.from, zone)
             while (day <= Period.dayOf(s.to - 1, zone)) { others += day; day = day.plusDays(1) }
@@ -283,7 +338,7 @@ class Counts private constructor(context: Context, file: String) : SQLiteOpenHel
     }
 
     private fun SQLiteDatabase.markAllDays() {
-        rawQuery("SELECT hour FROM touches UNION SELECT hour FROM app_use UNION SELECT hour FROM unlocks UNION SELECT day FROM letters", null)
+        rawQuery("SELECT hour FROM touches UNION SELECT hour FROM app_use UNION SELECT hour FROM unlocks UNION SELECT day FROM letters UNION SELECT start FROM app_times UNION SELECT time FROM battery", null)
             .use { c -> buildSet { while (c.moveToNext()) add(DayCounts.dayOf(c.getLong(0))) } }.forEach { markChanged(it) }
         rawQuery("SELECT start, until, is_on FROM stretches", null).use { it.stretches() }.forEach { markChanged(it) }
     }
@@ -311,7 +366,7 @@ class Counts private constructor(context: Context, file: String) : SQLiteOpenHel
     val since: Long? get() = readableDatabase.rawQuery("SELECT MIN(hour) FROM touches", null)
         .use { if (it.moveToFirst() && !it.isNull(0)) it.getLong(0) else null }
 
-    /** All of one day; its letters only [withLetters], when the screen and charger were on only [withTimes]. */
+    /** All of one day; its letters only [withLetters]; the times of the screen, charger and apps and the battery only [withTimes]. */
     fun day(day: Long, withLetters: Boolean, withTimes: Boolean): DayCounts {
         val hours = range(day * DayCounts.DAY_MS, (day + 1) * DayCounts.DAY_MS)
         val db = readableDatabase
@@ -329,6 +384,8 @@ class Counts private constructor(context: Context, file: String) : SQLiteOpenHel
                 buildMap { while (c.moveToNext()) put(LetterKey(c.getLong(0), c.getString(1)), c.getInt(2)) }
             },
             stretches = if (!withTimes) emptyMap() else Switched.entries.associateWith { stretches(it, day * DayCounts.DAY_MS, (day + 1) * DayCounts.DAY_MS) }.filterValues { it.isNotEmpty() },
+            appTimes = if (withTimes) appTimes(day * DayCounts.DAY_MS, (day + 1) * DayCounts.DAY_MS) else emptyList(),
+            battery = if (withTimes) battery(day * DayCounts.DAY_MS, (day + 1) * DayCounts.DAY_MS) else emptyList(),
         )
     }
 
@@ -339,6 +396,10 @@ class Counts private constructor(context: Context, file: String) : SQLiteOpenHel
         delete("letters", "day >= ? AND day < ?", hours)
         for ((key, n) in counts.letters) putLetters(key, n)
         for (kind in Switched.entries) putStretches(kind, day * DayCounts.DAY_MS, (day + 1) * DayCounts.DAY_MS, counts.stretches[kind].orEmpty())
+        clearAppTimes(day * DayCounts.DAY_MS, (day + 1) * DayCounts.DAY_MS)
+        putAppTimes(counts.appTimes)
+        delete("battery", "time >= ? AND time < ?", hours)
+        counts.battery.forEach { putLevel(it) }
         for ((key, b) in counts.touches) put(key, b)
         for ((key, v) in counts.use) putUse(key.first, key.second, v)
         for ((hour, n) in counts.unlocks) putUnlocks(hour, n)
@@ -370,6 +431,14 @@ class Counts private constructor(context: Context, file: String) : SQLiteOpenHel
                 val here = rawQuery("SELECT start, until, is_on FROM stretches WHERE kind = ? AND until > ? AND start < ? ORDER BY start", arrayOf(kind.key, *range(from, to)))
                     .use { Stretches.cut(it.stretches(), from, to) }
                 putStretches(kind, from, to, Stretches.fill(here, there))
+            }
+            if (day.appTimes.isNotEmpty()) {
+                val near = range(day.appTimes.minOf { it.from }, day.appTimes.maxOf { it.to })
+                val here = rawQuery("SELECT app, start, until FROM app_times WHERE until > ? AND start < ?", near).use { it.appTimes() }
+                putAppTimes(AppTimes.missing(here, day.appTimes))
+            }
+            for (l in day.battery) {
+                insertWithOnConflict("battery", null, ContentValues().apply { put("time", l.time); put("percent", l.percent) }, SQLiteDatabase.CONFLICT_IGNORE)
             }
             for ((hour, n) in day.unlocks) {
                 val here = rawQuery("SELECT n FROM unlocks WHERE hour = ?", arrayOf(hour.toString())).use { if (it.moveToFirst()) it.getInt(0) else -1 }
@@ -405,6 +474,10 @@ class Counts private constructor(context: Context, file: String) : SQLiteOpenHel
     /** Touches and finger travel of every hour there is, by when it began. */
     fun hourTotals(): Map<Long, HourTotal> = readableDatabase.rawQuery("SELECT hour, SUM(taps + long_presses + swipes), SUM(metres) FROM touches GROUP BY hour", null)
         .use { c -> buildMap { while (c.moveToNext()) put(c.getLong(0), HourTotal(c.getInt(1), c.getDouble(2))) } }
+
+    /** Time in apps in every hour there is, by when it began. */
+    fun useByHour(): Map<Long, Long> = readableDatabase.rawQuery("SELECT hour, SUM(ms) FROM app_use GROUP BY hour", null)
+        .use { c -> buildMap { while (c.moveToNext()) put(c.getLong(0), c.getLong(1)) } }
 
     /** Each app in each hour: its touches and its time come as separate entries. */
     fun appHours(from: Long, to: Long): List<AppHour> = buildList {

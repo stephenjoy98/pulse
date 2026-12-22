@@ -1,5 +1,6 @@
 package io.github.stephenjoy98.pulse.touch
 
+import io.github.stephenjoy98.pulse.data.Level
 import io.github.stephenjoy98.pulse.data.Stretch
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
@@ -58,6 +59,8 @@ class Batch(
     val id: Long, val buckets: Map<BucketKey, Bucket>, val letters: Map<LetterKey, Int> = emptyMap(),
     /** When the phone was on and off the charger. */
     val charger: List<Stretch> = emptyList(),
+    /** The battery, each time its level changed. */
+    val battery: List<Level> = emptyList(),
 ) {
     fun toBytes(): ByteArray = ByteArrayOutputStream().also { bytes ->
         DataOutputStream(bytes).run {
@@ -73,6 +76,8 @@ class Batch(
             for ((key, n) in letters.entries.sortedWith(compareBy({ it.key.day }, { it.key.letter }))) { writeLong(key.day); writeUTF(key.letter); writeInt(n) }
             writeInt(charger.size)
             for (s in charger) { writeLong(s.from); writeLong(s.to); writeBoolean(s.on) }
+            writeInt(battery.size)
+            for (l in battery) { writeLong(l.time); writeInt(l.percent) }
         }
     }.toByteArray()
 
@@ -87,7 +92,7 @@ class Batch(
                 key to b
             }.toMap()
             val letters = List(readInt()) { LetterKey(readLong(), readUTF()) to readInt() }.toMap()
-            Batch(id, buckets, letters, List(readInt()) { Stretch(readLong(), readLong(), readBoolean()) })
+            Batch(id, buckets, letters, List(readInt()) { Stretch(readLong(), readLong(), readBoolean()) }, List(readInt()) { Level(readLong(), readInt()) })
         }
     }
 }

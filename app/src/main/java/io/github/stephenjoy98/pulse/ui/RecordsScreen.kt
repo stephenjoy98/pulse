@@ -21,18 +21,24 @@ import io.github.stephenjoy98.pulse.R
 import io.github.stephenjoy98.pulse.data.Device
 import io.github.stephenjoy98.pulse.data.Records
 import io.github.stephenjoy98.pulse.data.Through
+import io.github.stephenjoy98.pulse.data.Totals
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 
-/** Bests over all time, and when the screen and the charger were on. [records], [through]: null while loading. [several]: all devices are shown together. */
+/**
+ * Bests over all time, totals per day to year, and what happened through the day. [records], [totals], [through]: null
+ * while loading. [several]: all devices are shown together. [onDays]: this many days of [through] are needed.
+ */
 @Composable
-fun RecordsScreen(records: Records?, through: Through?, other: Device?, several: Boolean, corner: @Composable () -> Unit) {
+fun RecordsScreen(
+    records: Records?, totals: Totals?, through: Through?, other: Device?, several: Boolean, corner: @Composable () -> Unit, onDays: (Int) -> Unit,
+) {
     PageScaffold("Records", onBack = {}, navIcon = {}, actions = corner) { padding ->
         Column(Modifier.verticalScroll(rememberScrollState()).padding(padding).padding(bottom = dockInset())) {
             if (other != null) DeviceLine(other)
-            if (records == null || through == null) return@Column
+            if (records == null || totals == null || through == null) return@Column
             Column(Modifier.padding(horizontal = 12.dp)) {
                 val bests = buildList<@Composable () -> Unit> {
                     records.busiestDay?.let { add { RecordRow(R.drawable.ic_bar_chart, "Busiest day", day(it.at), number(it.value.toInt())) } }
@@ -45,21 +51,25 @@ fun RecordsScreen(records: Records?, through: Through?, other: Device?, several:
                     records.longestDay?.let { add { RecordRow(R.drawable.ic_route, "Longest day of scrolling", day(it.at), distance(it.value)) } }
                 }
                 if (bests.isNotEmpty()) { Heading("Bests"); Tiles(bests) }
+                Heading("Totals")
+                TotalsSection(totals)
                 // Two phones' screens can't share one bar.
                 Heading(if (several) "Through the day, on this device" else "Through the day")
-                ThroughTheDay(through, other != null)
+                ThroughTheDay(through, other != null, onDays)
             }
         }
     }
 }
 
+/** [rows] as one group of tiles. */
 @Composable
-private fun Tiles(rows: List<@Composable () -> Unit>) = Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+fun Tiles(rows: List<@Composable () -> Unit>) = Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
     rows.forEachIndexed { i, row -> Surface(shape = tileShape(i, rows.size, cardCorner()), color = MaterialTheme.colorScheme.surfaceContainer, content = row) }
 }
 
+/** A tile with an icon, two lines and a number at the end. */
 @Composable
-private fun RecordRow(icon: Int, title: String, text: String, value: String) = Line(icon, MaterialTheme.colorScheme.onSurfaceVariant, title, text) {
+fun RecordRow(icon: Int, title: String, text: String, value: String) = Line(icon, MaterialTheme.colorScheme.onSurfaceVariant, title, text) {
     Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
 }
 

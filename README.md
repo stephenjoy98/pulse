@@ -3,7 +3,7 @@
 An Android app that counts your taps and swipes in every app and draws them as a heatmap of your screen, in the spirit
 of WhatPulse.
 
-**0.8 is a test version.**
+**0.9 is a test version.**
 
 ## What it does now
 
@@ -17,8 +17,9 @@ of WhatPulse.
   swipes.
 - **Apps**: by touches, time, touches a minute or how often you opened them, with a page for each: its own heatmap, how
   much is swiping, finger travel, day by day. You can leave apps out of the counts.
-- **Records**: your busiest day and hour and longest day of scrolling, and when the screen was on and off and the phone on
-  and off the charger, today or over the week, as an overview or in detail.
+- **Records**: your busiest day and hour and longest day of scrolling; finger travel, screen time and unlocks by day, week,
+  month, year and of all time; and the screen, the charger and the battery through the day, as an overview or as a line of
+  time you can scroll back, pinch, and hold to see which app was open.
 - **Report** by the hour, day, week or month, to save as CSV or PDF or to share.
 - **Keyboard**: how often you press each letter, added up per day. Never the order, the words or the app. Works with
   keyboards that tell a screen reader where their letters are.
@@ -35,8 +36,8 @@ of WhatPulse.
 - Touches on the lock screen are left out, and so are those in the lower part of the screen (all of it when it's turned)
   while a password or PIN box is open.
 - Screen time, opens and unlocks come from Android's usage history, if you allow it.
-- When the screen and the charger went on and off is kept by the minute, for the graphs in Records. It only goes into your
-  backup if you turn that on.
+- When the screen and the charger went on and off, which app was open and the battery's level are kept by the minute, for
+  the graphs in Records. They only go into your backup if you turn that on.
 - You can delete a day, an app or everything in Settings, Privacy, Delete counts. The next backup removes it there too.
 - Counts stay in Pulse's private storage unless you sign in. Then the same totals, with the names of the apps, your
   devices' names and models, also go to a Firebase database, where only you can read them. You can delete them there, or

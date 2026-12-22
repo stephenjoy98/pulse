@@ -81,7 +81,7 @@ object ReportPdf {
         grid.forEachIndexed { d, hours ->
             c.drawText(days[d], MARGIN, top + d * height + 10f, grey)
             hours.forEachIndexed { h, n ->
-                fill.color = if (n == 0) 0xFFEEEEEE.toInt() else BarColour.copy(alpha = shade(n, most)).toArgb()
+                fill.color = if (n == 0) 0xFFEEEEEE.toInt() else colourAt(GridColours, shade(n, most)).toArgb()
                 c.drawRect(left + h * cell, top + d * height, left + (h + 1) * cell - 2f, top + (d + 1) * height - 2f, fill)
             }
         }

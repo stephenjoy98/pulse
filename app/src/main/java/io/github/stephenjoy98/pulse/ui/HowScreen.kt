@@ -39,7 +39,7 @@ fun HowScreen(onBack: (() -> Unit)?, onDone: (() -> Unit)?) = PageScaffold("How 
                         "Pulse asks your keyboard, as a screen reader would. You can turn this off in Settings, Counting.")
                 }
                 tile { SettingRow(R.drawable.ic_schedule, "Time in each app", "And how often you open it and unlock the phone") }
-                tile { SettingRow(R.drawable.ic_battery_charging_full, "When the screen and the charger were on", "By the minute, for the graphs in Records") }
+                tile { SettingRow(R.drawable.ic_battery_charging_full, "What was on, and when", "When the screen and the charger were on, which app was open and how full the battery was, by the minute, for the graphs in Records") }
             }
             SettingsGroup("What it never keeps") {
                 tile { SettingRow(R.drawable.ic_block, "The order or time of a tap", "For touches the smallest step is one hour, for letters one day") }
@@ -47,7 +47,7 @@ fun HowScreen(onBack: (() -> Unit)?, onDone: (() -> Unit)?) = PageScaffold("How 
                 tile { SettingRow(R.drawable.ic_block, "The lock screen and password boxes", "Not even counted. A password in a box that doesn't say it's one can't be recognised.") }
             }
             SettingsGroup("Where it stays") {
-                tile { SettingRow(R.drawable.ic_shield, "On this phone", "If you sign in, also in a backup only you can read. Letters and the times of the screen and charger are left out of it unless you turn them on.") }
+                tile { SettingRow(R.drawable.ic_shield, "On this phone", "If you sign in, also in a backup only you can read. Letters, and anything kept by the minute, are left out of it unless you turn them on.") }
             }
         }
         if (onDone != null) Button(tapped(Haptic.CONFIRM, onDone), Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp).height(52.dp)) { Text("Got it") }

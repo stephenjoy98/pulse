@@ -51,26 +51,37 @@ for m in re.finditer(r'text=\"(Wait|Close app|OK)\"[^>]*bounds=\"\[(\d+),(\d+)\]
     fi
 }
 
+# The emulator itself sometimes goes away on GitHub's machines. Nothing here can go on then, and adb would wait for it
+# forever, so this ends the test at once as failed: the second try needs the time.
+alive() {
+    [ "$(timeout 20 adb get-state 2> /dev/null)" = device ] && return
+    sleep 10
+    [ "$(timeout 20 adb get-state 2> /dev/null)" = device ] && return
+    note "Gave up: the emulator is gone"; exit 1
+}
+
 # Taps the centre of the first on-screen element whose text (mode text) or content description (mode desc)
-# is exactly $2. Saves the UI tree and notes it if there's no such element.
+# is exactly $2; mode last takes the last one with that text. Saves the UI tree and notes it if there's no such element.
 # A slow emulator can still be drawing (or showing the launcher) at the first look, so it looks again for ~15 s.
 tap() {
     local mode=$1 label=$2 xy="" try
+    alive
     for try in 1 2 3 4 5 6; do
     dismiss_system_dialogs
     # A failed dump would leave the previous tree behind; start from none.
-    adb shell rm -f /sdcard/ui.xml
+    adb shell rm -f /sdcard/ui.xml; rm -f "$OUT/.ui.xml"
     adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1
     adb pull /sdcard/ui.xml "$OUT/.ui.xml" > /dev/null 2>&1
     xy=$(python3 -I - "$OUT/.ui.xml" "$mode" "$label" <<'PY'
 import re, sys, xml.etree.ElementTree as ET
 path, mode, label = sys.argv[1:4]
-attr = "text" if mode == "text" else "content-desc"
+attr = "content-desc" if mode == "desc" else "text"
 try:
     root = ET.parse(path).getroot()
 except Exception:
     sys.exit(0)
-for node in root.iter("node"):
+nodes = list(root.iter("node"))
+for node in reversed(nodes) if mode == "last" else nodes:
     if node.get(attr) == label:
         x1, y1, x2, y2 = map(int, re.findall(r"\d+", node.get("bounds", "")))
         print((x1 + x2) // 2, (y1 + y2) // 2)
@@ -92,7 +103,7 @@ PY
         FAILED=1
         # Then something is in the way for good: leave the time to the second try.
         MISSED=$((MISSED + 1))
-        if [ "$MISSED" -ge 6 ]; then note "Gave up: too much is missing"; adb logcat -d > "$OUT/logcat.txt"; exit 1; fi
+        if [ "$MISSED" -ge 6 ]; then note "Gave up: too much is missing"; timeout 60 adb logcat -d > "$OUT/logcat.txt"; exit 1; fi
     fi
 }
 
@@ -124,6 +135,51 @@ for node in root.iter("node"):
         print((x1 + x2) // 2, (y1 + y2) // 2)
         break
 PY
+}
+
+# Moves the page down until $1 is clear of the top bar: a tap on what's under the bar does nothing.
+clear_of_bar() {
+    local y try
+    for try in 1 2 3; do
+        y=$(centre_of "$1" | cut -d' ' -f2)
+        [ -n "$y" ] && [ "$y" -ge 380 ] && return
+        adb shell input swipe 540 1000 540 1300 800; sleep 1
+    done
+}
+
+# Prints "x y" for the centre of the graphs, which are one element that says in words what they show: $1 is part of that.
+graph() {
+    adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1
+    adb shell cat /sdcard/ui.xml | python3 -I -c '
+import re, sys
+for d, x1, y1, x2, y2 in re.findall(r"content-desc=\"([^\"]*)\"[^>]*bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", sys.stdin.read()):
+    if sys.argv[1] in d:
+        print((int(x1) + int(x2)) // 2, (int(y1) + int(y2)) // 2)
+        break
+' "$1"
+}
+
+# Holds a finger on the graphs with $1 in them, slides it, and takes picture $2 before lifting it.
+hold() {
+    local y; y=$(graph "$1" | cut -d' ' -f2)
+    [ -n "$y" ] || { note "GRAPHS: no $1 to hold"; FAILED=1; return; }
+    adb shell input motionevent DOWN 600 "$y"; sleep 1
+    adb shell input motionevent MOVE 540 "$y"; adb shell input motionevent MOVE 480 "$y"
+    shot "$2" 1
+    adb shell input motionevent UP 480 "$y"; sleep 1
+}
+
+# Drags the graphs with $1 in them to the right, to earlier times: what they say must change. Then takes picture $2.
+drag_back() {
+    local y before after
+    y=$(graph "$1" | cut -d' ' -f2)
+    [ -n "$y" ] || { note "GRAPHS: no $1 to drag"; FAILED=1; return; }
+    said() { adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1; adb shell cat /sdcard/ui.xml | grep -o "content-desc=\"[^\"]*$1[^\"]*\"" | head -1; }
+    before=$(said "$1")
+    adb shell input swipe 300 "$y" 700 "$y" 500; sleep 2
+    after=$(said "$1"); note "graphs before $before after $after"
+    [ -n "$after" ] && [ "$before" != "$after" ] || { note "GRAPHS: dragging $1 did nothing"; FAILED=1; }
+    shot "$2" 0
 }
 
 note "Pulse $VERSION on Android $(adb shell getprop ro.build.version.release | tr -d '\r')"
@@ -235,12 +291,23 @@ shot 07g-app-month 4
 tap desc "Back"; sleep 1
 tap desc "Records"
 shot 07h-records 3
-adb shell input swipe 540 1900 540 500 400
+# Totals: per day, held, dragged back, and the other spans.
+[ -n "$(centre_of "Longest day of scrolling")" ] || { note "RECORDS: no bests"; FAILED=1; }
+adb shell input swipe 540 1700 540 900 400; sleep 1
+shot 07h2-totals 1
+hold "Unlocks " 07h4-totals-held
+drag_back "Unlocks " 07h3-totals-back
+tap text "Month"; shot 07h5-totals-month 2
+tap text "Year"; shot 07h6-totals-year 2
+tap text "All"; shot 07h7-totals-all 2
+shows "Since " || { note "TOTALS: no average of all time"; FAILED=1; }
+adb shell input swipe 540 1900 540 500 400; sleep 1; clear_of_bar "Overview"
 shot 07i-overview-day 2
-tap text "Week"; shot 07j-overview-week 2
+tap last "Week"; shot 07j-overview-week 2
 tap text "Detailed"; shot 07k-detailed-week 2
-tap text "Day"; shot 07l-detailed-day 2
-shows "Off charger" || { note "GRAPHS: Detailed doesn't show the charger"; FAILED=1; }
+tap last "Day"; shot 07l-detailed-day 2
+hold "Charger " 07l3-detailed-held
+drag_back "Charger " 07l2-detailed-back
 tap text "Overview"; sleep 1
 # An app's page opens from Today too, and Back returns there.
 tap desc "Today"; adb shell input swipe 540 1900 540 700 400; sleep 1
@@ -311,13 +378,18 @@ if curl -s -o /dev/null http://127.0.0.1:8080/; then
     TIMES=$(cloud times | sed 's/.*: //')
     [ "${TIMES:-0}" -gt 0 ] 2> /dev/null || { note "TIMES: none on the phone, so this tests nothing"; FAILED=1; }
     N=$(cloud uploaded-times | sed 's/.*: //'); [ "$N" = 0 ] || { note "TIMES: $N ms in the backup without being asked for"; FAILED=1; }
+    MORE=$(cloud apps-battery | sed 's/.*: //')
+    [ "${MORE:-0}" -gt 0 ] 2> /dev/null || { note "TIMES: no app times or battery on the phone"; FAILED=1; }
+    N=$(cloud uploaded-apps-battery | sed 's/.*: //'); [ "$N" = 0 ] || { note "TIMES: app times or battery in the backup without being asked for"; FAILED=1; }
     adb shell input swipe 540 1700 540 1100 400; sleep 1
-    tap text "Include screen and charger times"; sleep 2
+    tap text "Include times and battery"; sleep 2
     shot 14b-backup-more 1
     adb shell input swipe 540 700 540 1900 400; sleep 1
     tap text "Back up now"
     for _ in 1 2 3 4 5 6; do N=$(cloud uploaded-times | sed 's/.*: //'); [ "$N" -gt 0 ] 2> /dev/null && break; sleep 3; done
     note "screen and charger times: $TIMES ms on the phone, $N ms in the backup"
+    [ "$N" -gt 0 ] 2> /dev/null || FAILED=1
+    N=$(cloud uploaded-apps-battery | sed 's/.*: //'); note "app times and battery: $MORE on the phone, $N in the backup"
     [ "$N" -gt 0 ] 2> /dev/null || FAILED=1
     adb shell input swipe 540 700 540 1900 400; sleep 1
     tap desc "Back"; tap text "Devices"
@@ -356,6 +428,8 @@ if curl -s -o /dev/null http://127.0.0.1:8080/; then
     N=$(cloud times | sed 's/.*: //'); note "screen and charger times after restoring: $N ms, before $TIMES ms"
     # The screen's go on, so there may be a few minutes more.
     [ "$N" -ge "$TIMES" ] 2> /dev/null || { note "RESTORE: screen and charger times are missing"; FAILED=1; }
+    N=$(cloud apps-battery | sed 's/.*: //'); note "app times and battery after restoring: $N, before $MORE"
+    [ "$N" -ge "$MORE" ] 2> /dev/null || { note "RESTORE: app times or battery are missing"; FAILED=1; }
     # Turned off again, they go from the backup too.
     tap text "Include letter counts"; sleep 2; tap text "Back up now"; uploaded 0
     # Deleting an app, a day and everything, on the phone and then in the backup.

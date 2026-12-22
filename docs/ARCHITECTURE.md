@@ -27,7 +27,9 @@ app/src/main/
       Apps          AppTotals, AppDetail, Bars: what the Apps page and an app's own page show
       Report        lines by hour, day, week or month, and the CSV         (plain Kotlin)
       Records       bests, worked out from all hours each time
-      Stretch       times something was on or off: joining, cutting, a week of days   (plain Kotlin)
+      Totals        finger travel, screen time and unlocks per day, week, month, year   (plain Kotlin)
+      Stretch       times something was on or off: joining, cutting, a week of days, the Timeline and the Window on it (plain Kotlin)
+      Battery       the battery's levels as lines, and what was used of it         (plain Kotlin)
       Prefs, AppNames
     cloud/          FirebaseGate (is there a project?), Account (sign-in), Backup, SyncWorker (daily and on opening)
     update/         Updater, UpdateWorker, InstallReceiver: new versions from GitHub's releases
@@ -37,7 +39,7 @@ app/src/main/
       DevicePicker  the pill with the device's name, and its sheet; only there with two or more devices
       SettingsScreen (the list, look, counting, privacy), AccountScreens (account, backup, devices)
       TodayScreen, HeatmapScreen, AppsScreen (list, one app, apps not counted), RecordsScreen,
-      ReportScreen (page, saving, sharing), ReportPdf (draws the PDF), UpdatesScreen, AboutScreen, HeatPicture, Parts (Page, dock, cards, numbers),
+      ReportScreen (page, saving, sharing), ReportPdf (draws the PDF), UpdatesScreen, AboutScreen, HeatPicture, Palette (the colours of heatmaps and graphs), Parts (Page, dock, cards, numbers),
       Report (what Copy report copies about the connection)
 app/src/debug/      ReaderMain runs TouchReader from an ADB shell; FieldsActivity, DemoActivity, CloudTestActivity and
                     TestFirebase, for the emulator test
@@ -98,7 +100,7 @@ than one character, and is open for well under a second each time.
 Shevery needs `com.hamondev.shevery.permission.PRIVILEGED_API` in the manifest: it serves apps that only ask for
 Shizuku's permission just when its compatibility stub is installed.
 
-## When the screen and the charger were on
+## What is kept by the minute
 
 Kept as `Stretch`es (from, to, on) of whole minutes, rounded to the nearest; time without one isn't known.
 
@@ -106,7 +108,14 @@ Kept as `Stretch`es (from, to, on) of whole minutes, rounded to the nearest; tim
 - Charger: Android keeps no history apps can read, and doesn't start an app when it's plugged in. So the reader asks
   `dumpsys battery` every 15 seconds (`ChargerLog`) and hands the minutes over with the next batch. It sleeps with the phone,
   which wakes when it's plugged in or out. Nothing is known while the reader isn't running.
-- In the backup only with `Prefs.backupTimes`, which works like the letters' switch. Restoring only fills what isn't known here.
+- Battery: the same look tells its level, kept each time it changes (`BatteryLog`, `Level`). A line is only drawn where the
+  charger is known too, as nobody looked elsewhere.
+- Apps: `Use` gives the times each app was in front along with the hours (`AppTime`). The first read after 0.9.0 goes back as
+  far as Android's history, about a week.
+- All of it in the backup only with `Prefs.backupTimes`, which works like the letters' switch. Restoring only fills what isn't known here.
+- `ui/DayTimeline.kt` draws a day in detail: `Window` is the part that's seen. `Through` holds seven days, and more once
+  someone scrolls there (`throughDays` in `App`). `ui/TotalsGraphs.kt` draws the totals. Both get drags, holds and pinches from
+  `graphTouch`, which leaves up and down to the page. A screen reader gets one element with words and actions instead.
 - `ui/StretchGraphs.kt` draws them as an overview or in detail (`Prefs.detailedGraphs`). The overview widens what would be too
   narrow to see and joins what's too close together (`BarPieces`); the times beside it come from the stretches themselves.
 
@@ -130,7 +139,7 @@ that like any change. Android still has its usage history, so `meta` keeps from 
 ## Storage and background jobs
 
 `counts.db` (see `Counts`): `touches` per hour, app and turned, with the grids as (square, count) pairs; `app_use` and
-`unlocks` per hour; `letters` per day; `stretches` for the screen and charger; `meta` for the last batch and how far usage was read; `changed` and `uploaded` for the backup.
+`unlocks` per hour; `letters` per day; `stretches` for the screen and charger, `app_times` and `battery`, by the minute; `meta` for the last batch and how far usage was read; `changed` and `uploaded` for the backup.
 Grids from before 0.7.0 had squares twice as wide and high; the database and `DayCounts` convert them (`HeatGrid.finer`).
 Every other device in the account has a file of its own with the same tables, `device-<id>.db`. Settings and the list of
 devices are in the `pulse` preferences. WorkManager jobs: `collect` every 15 minutes, `backup` every day, `update-check`

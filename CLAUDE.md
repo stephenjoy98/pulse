@@ -17,7 +17,7 @@ Expressive motion, app-common haptics and tiles, the shared About page and apps 
   `tools/make_launcher_icon.py`.
 - Signing: `app/signing/dev.keystore` (pkcs12, alias `dev`, password `pulsedev`), debug and release. SHA-1
   `D0:86:FC:42:E6:D9:3E:EC:F1:B8:F2:0C:24:4F:DA:17:7A:D0:7A:40`.
-- Version only in `gradle.properties` → `appVersion` (currently **0.8.0**), with a CHANGELOG entry.
+- Version only in `gradle.properties` → `appVersion` (currently **0.9.0**), with a CHANGELOG entry.
 
 ## Decisions
 
@@ -57,6 +57,16 @@ Expressive motion, app-common haptics and tiles, the shared About page and apps 
   to the minute and left out of the backup unless turned on: proposed twice, the user didn't object.
 - **Sharper heatmap (user, 2026-12-22: "make this graph a bit higher resolution"):** since 0.7.0 72 x 156 squares
   instead of 36 x 78. Older databases and backups are converted (`HeatGrid.finer`).
+- **Totals, scrolling and reading the graphs, battery (user, 2026-12-22):** "add a section in records to display distance
+  travelled, unlocks, screen time by days, weeks, months, years, all time; make the graph scrollable … Ability to scrub
+  through the graph to display the time, app opened. Add another graph that displays the battery percentage."
+  `docs/design/records-totals-mockup.png`, **approved** with the Insights icon in the dock. Which app was open when is kept
+  by the minute, on the phone only unless "Include times and battery" is on.
+- **Colours (user, 2026-12-22):** all in `ui/Palette.kt`; `docs/design/colours-mockup.png` (`mock_colours.py`), chosen after
+  many sheets: "Use N". The height map (the user's picture) for heatmaps, the keyboard and the hourly report's squares; "Dont
+  use gradients for other graphs, just use a solid color and highlight the highest bar with a different color": bars and
+  screen on `#1565C0`, highest `#C62828`; charger and connected dot `#38B000`; off grey; battery the user's gradient
+  `#C40000` 0%, `#FF9900` 15%, `#DBD800` 30%, `#14CC00` 100%.
 - Planned: a Basic mode without Shevery (usage access + accessibility, approximate positions).
 
 ## Status
@@ -78,6 +88,7 @@ done early, in 0.3.0.
   can be updated from within the app"). The updater was there since 0.3.0 but had nothing to offer: releases are only made
   from `main`, and nothing had been merged. The emulator test updates the app through
   `tools/fake_releases.py`, and uses that instead of GitHub throughout: a published beta is offered over the pages.
+- 0.9.0: Totals, `DayTimeline`, battery, app times. Database version 5; the reader's batches have the battery too.
 - Sent to the user: 0.3.0 and 0.6.0 (not 0.2.0, 0.4.0 or 0.5.0 on their own).
 - Restore only offers backups of the same model: taking over another phone's id would mix two phones. An app-side test
   against the real Firebase needs a Google account, so sign-in itself is only tested by the user.
@@ -87,6 +98,9 @@ done early, in 0.3.0.
   start in Copy report. In the reader's process, expect any system manager to fail on 17: wrap and test it there.
 - CI runs `tools/emulator-smoke.sh` on Android 16 and 17 with the real Shevery; pictures on the branches
   `ci-screenshots-36` and `ci-screenshots-37.2`.
+- **No multi-colour gradients in graphs:** the battery's one made the Android 16 emulator hang and vanish when Records,
+  Detailed opened (2026-12-22; 4 of 4 runs, 0 of 4 with the same colours from a picture). `levelBrush` uses a picture. If an
+  emulator vanishes twice at the same step, suspect the page, not GitHub.
 - Mockups: `docs/design/pulse-1.0-mockup.png` **approved** ("look amazing", 2026-12-22);
   `pulse-1.0-additions-mockup.png` (`mock_additions.py`) **approved** with its three limits (2026-12-22).
 - **No 1.0 until the user says the app is complete** (2026-12-22). Build it in 0.x versions.
