@@ -27,7 +27,7 @@ Expressive motion, app-common haptics and tiles, the shared About page and apps 
 - **What is counted (user, 2026-12-22):** totals only, never the order; **one hour is the smallest step**. Keyboard taps
   stay in the heatmap ("you don't have to show the order"), and count which letters were pressed, not the sequence. A
   passage must explain this to people ("How Pulse counts"). The lock screen is left out.
-  Proposed in the mockup, waiting for the user: password boxes not counted at all (a password typed alone in an hour
+  Approved with the mockup: password boxes not counted at all (a password typed alone in an hour
   would give away its letters), letters added up per day without the app, letters left out of backups unless turned on.
 - **Internet is wanted (user, 2026-12-22):** Firebase sign-in for backups and in-app updates, like the other apps. Until
   those are built the manifest still removes INTERNET; README and the test page say "no internet" and must change then.
@@ -43,6 +43,8 @@ Expressive motion, app-common haptics and tiles, the shared About page and apps 
 - CI runs `tools/emulator-smoke.sh` on Android 16 and 17 with the real Shevery; pictures on the branches
   `ci-screenshots-36` and `ci-screenshots-37.2`.
 - Mockups: `docs/design/pulse-1.0-mockup.png` **approved** ("look amazing", 2026-12-22);
-  `pulse-1.0-additions-mockup.png` (`mock_additions.py`) sent the same day, **not approved yet**.
-- Next: the reader working on the phone, then 1.0. The user has to create the Firebase project (see waypoint's CLAUDE.md,
-  "Firebase"; package and SHA-1 above) and save `GOOGLE_SERVICES_JSON` as a repo secret.
+  `pulse-1.0-additions-mockup.png` (`mock_additions.py`) **approved** with its three limits (2026-12-22).
+- **No 1.0 until the user says the app is complete** (2026-12-22). Build it in 0.x versions.
+- Firebase: the user made the project and saved the `GOOGLE_SERVICES_JSON` secret (2026-12-22). CI writes the file and
+  `tools/check_firebase.py` checks it (never prints values; the log is public). Rules: `firestore.rules`, which the
+  user pastes into the console. The app doesn't use Firebase yet.

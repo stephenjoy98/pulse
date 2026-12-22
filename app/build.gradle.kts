@@ -4,6 +4,12 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+// Firebase (Google sign-in and backup) is only wired up when its config file is present, so the app still builds
+// and runs without a Firebase project. CI writes it from the GOOGLE_SERVICES_JSON secret.
+if (file("google-services.json").exists()) {
+    apply(plugin = "com.google.gms.google-services")
+}
+
 // Semantic Versioning (https://semver.org). The version lives in gradle.properties; versionCode is derived
 // from it (1.2.3 -> 10203) so it always increases with the version, as Android requires for updates.
 val appVersion: String = providers.gradleProperty("appVersion").get()
