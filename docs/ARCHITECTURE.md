@@ -44,5 +44,6 @@ None yet: counts live in the reader's memory.
 
 ## Checks
 
-`./gradlew assembleDebug testDebugUnitTest`. CI also runs `tools/emulator-smoke.sh`, which taps the emulator's
-touchscreen and checks the reader's counts. Shevery itself isn't on the emulator, so that link needs a real phone.
+`./gradlew assembleDebug testDebugUnitTest`. CI also runs `tools/emulator-smoke.sh` on Android 16
+and 17: it taps the emulator's touchscreen and checks the counts, first with the reader alone, then through the real
+Shevery with the release build.

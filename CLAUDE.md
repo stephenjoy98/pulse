@@ -17,22 +17,31 @@ Expressive motion, app-common haptics and tiles, the shared About page and apps 
   `tools/make_launcher_icon.py`.
 - Signing: `app/signing/dev.keystore` (pkcs12, alias `dev`, password `pulsedev`), debug and release. SHA-1
   `D0:86:FC:42:E6:D9:3E:EC:F1:B8:F2:0C:24:4F:DA:17:7A:D0:7A:40`.
-- Version only in `gradle.properties` → `appVersion` (currently **0.1.0**), with a CHANGELOG entry.
+- Version only in `gradle.properties` → `appVersion` (currently **0.1.1**), with a CHANGELOG entry.
 
 ## Decisions
 
 - **Exact touches through Shevery** (user, 2026-12-22: uses Shevery, a Shizuku fork that stays connected to wireless
   debugging after a reboot). It needs its own permission in the manifest; see docs/ARCHITECTURE.md. Its source was read
   to check this; it isn't in this repo.
-- **Privacy, as promised to the user:** totals per grid square, app and hour only, never the order of taps; the lock
-  screen left out; keyboard taps counted without positions (**not done yet**: 0.1.0 counts them in the in-memory
-  grid); no internet permission.
+- **What is counted (user, 2026-12-22):** totals only, never the order; **one hour is the smallest step**. Keyboard taps
+  stay in the heatmap ("you don't have to show the order"), and count which letters were pressed, not the sequence. A
+  passage must explain this to people ("How Pulse counts"). The lock screen is left out.
+  Proposed in the mockup, waiting for the user: password boxes not counted at all (a password typed alone in an hour
+  would give away its letters), letters added up per day without the app, letters left out of backups unless turned on.
+- **Internet is wanted (user, 2026-12-22):** Firebase sign-in for backups and in-app updates, like the other apps. Until
+  those are built the manifest still removes INTERNET; README and the test page say "no internet" and must change then.
 - Planned: a Basic mode without Shevery (usage access + accessibility, approximate positions).
 
 ## Status
 
-0.1.0 is a test build with one throwaway page, built before any mockup as agreed: it answers whether the reader works
-on the user's phones (Pixel 9 Pro XL, S22 Ultra). The emulator test passes. Mockup of the real
-app: `docs/design/pulse-1.0-mockup.png` (`mock.py`, `mock.js`), sent 2026-12-22, **not approved yet**. Next: the
-copied reports from the phones and the user's word on the mockup. Missing until then: Settings, About, apps list entry, update checks (they need internet, which clashes with
-"no internet permission": ask the user).
+0.1.x are test builds with one throwaway page, to see whether the reader works on the user's phones.
+- 0.1.0 on the user's phone (2026-12-22): allowed in Shevery, then stuck at "Starting the touch reader". The same build
+  worked through Shevery 15.0.r1151 on the Android 16 emulator (debug build). 0.1.1 gives up after 20 s and puts
+  Shevery's log of the start in Copy report.
+- CI runs `tools/emulator-smoke.sh` on Android 16 and 17 with the real Shevery; pictures on the branches
+  `ci-screenshots-36` and `ci-screenshots-37.2`.
+- Mockups: `docs/design/pulse-1.0-mockup.png` **approved** ("look amazing", 2026-12-22);
+  `pulse-1.0-additions-mockup.png` (`mock_additions.py`) sent the same day, **not approved yet**.
+- Next: the reader working on the phone, then 1.0. The user has to create the Firebase project (see waypoint's CLAUDE.md,
+  "Firebase"; package and SHA-1 above) and save `GOOGLE_SERVICES_JSON` as a repo secret.
