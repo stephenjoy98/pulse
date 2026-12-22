@@ -3,7 +3,7 @@
 An Android app that counts your taps and swipes in every app and draws them as a heatmap of your screen, in the spirit
 of WhatPulse.
 
-**0.6 is a test version.**
+**0.8 is a test version.**
 
 ## What it does now
 

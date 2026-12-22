@@ -46,8 +46,9 @@ Expressive motion, app-common haptics and tiles, the shared About page and apps 
   user scroll through the entire list".** One short page of sections, each opening its own page, in this order: account
   first as in the Pixel's settings (inside it Backup and Devices), "Look and feel" second, the rest in the middle,
   Updates and About last. `docs/design/settings-mockup.png`, **approved with the
-  plain grey icons** (2026-12-22), built in 0.3.0. **Later the layout goes into
-  app-common**, described as a tree (section → pages → tiles), so every app has the sections in the same order.
+  plain grey icons** (2026-12-22), built in 0.3.0. **Now in app-common**
+  (`SettingsTree`, `AccountRow`, `lookTiles`; user, 2026-12-22: "build the settings tree in app-common next"), so every
+  app gets the sections in the same order. Pulse is the first to use it.
 - **Records keeps only the bests (user, 2026-12-22): "Only keep the best section and get rid of the rest"**; instead a
   graph of when the screen was on and off, and a separate one for the charger. "Build both and add a toggle" (user,
   2026-12-22): **Overview** as in the Pixel's battery settings (big number, thick bar in pieces, no card, **no dot at the

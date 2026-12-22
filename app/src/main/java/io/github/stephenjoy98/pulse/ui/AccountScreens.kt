@@ -39,6 +39,7 @@ import io.github.stephenjoy98.common.haptics.Haptic
 import io.github.stephenjoy98.common.haptics.IndeterminateHaptics
 import io.github.stephenjoy98.common.haptics.rememberHaptic
 import io.github.stephenjoy98.common.haptics.tapped
+import io.github.stephenjoy98.common.settings.AccountPicture
 import io.github.stephenjoy98.common.settings.SettingRow
 import io.github.stephenjoy98.common.settings.SettingsGroup
 import io.github.stephenjoy98.pulse.R
@@ -124,7 +125,7 @@ fun AccountScreen(open: (Page) -> Unit, onBack: () -> Unit) {
     PageScaffold("", onBack, snackbar) { padding ->
         Column(Modifier.padding(padding)) {
             if (user != null) Column(Modifier.fillMaxWidth().padding(bottom = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                AccountPicture(user, 76.dp)
+                AccountPicture(accountPicture(user), accountInitial(user), 76.dp)
                 Text(accountName(user), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(top = 12.dp))
                 user.email?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
