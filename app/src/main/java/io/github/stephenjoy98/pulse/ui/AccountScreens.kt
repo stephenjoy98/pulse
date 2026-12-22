@@ -116,7 +116,7 @@ fun AccountScreen(open: (Page) -> Unit, onBack: () -> Unit) {
     LaunchedEffect(user == null) { if (user == null) onBack() }
     LaunchedEffect(Unit) {
         // First time with this account. A reinstalled Pulse goes on from its old backup rather than beside it.
-        if (user != null && Prefs.backupAccount != user.uid) {
+        if (user != null && Backup.isNewHere) {
             val old = runCatching { Backup.restorable() }.getOrDefault(emptyList())
             if (old.any { it.id != Devices.self().id }) open(Page.BACKUP) else SyncWorker.onOpen(context)
         }
@@ -178,7 +178,7 @@ fun BackupScreen(onBack: () -> Unit) {
             if (asked || found.any { it.id != Devices.self().id }) { haptic(Haptic.WARNING); restorable = found }
         }
     }
-    LaunchedEffect(Unit) { if (last == 0L) findOld(false) }
+    LaunchedEffect(Unit) { if (Backup.isNewHere) findOld(false) }
 
     SettingsPage("Backup", onBack, snackbar) {
         Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
@@ -227,7 +227,14 @@ fun BackupScreen(onBack: () -> Unit) {
     }
 
     restorable?.let { found ->
-        RestoreDialog(found, onDismiss = { restorable = null }) { device ->
+        RestoreDialog(
+            found, onDismiss = { restorable = null },
+            onNotNow = {
+                restorable = null
+                // Answered, so this phone goes on as a device of its own and backing up by itself can begin.
+                if (auto && Backup.isNewHere) work.start("Backing up", "Backed up") { Backup.backUp(context) }
+            },
+        ) { device ->
             restorable = null
             work.start("Restoring", "Restored") { Backup.restore(context, device) }
         }
@@ -248,7 +255,7 @@ fun BackupScreen(onBack: () -> Unit) {
 
 /** Picks what to go on from. Only backups of this model are offered; other devices' counts are seen under Devices. */
 @Composable
-private fun RestoreDialog(found: List<Device>, onDismiss: () -> Unit, onRestore: (Device) -> Unit) {
+private fun RestoreDialog(found: List<Device>, onDismiss: () -> Unit, onNotNow: () -> Unit, onRestore: (Device) -> Unit) {
     val context = LocalContext.current
     val own = Devices.self().id
     var picked by remember { mutableStateOf(found.firstOrNull { it.id != own } ?: found.firstOrNull()) }
@@ -278,7 +285,7 @@ private fun RestoreDialog(found: List<Device>, onDismiss: () -> Unit, onRestore:
             val d = picked
             if (d == null) TextButton(tapped(onClick = onDismiss)) { Text("OK") } else TextButton(tapped { onRestore(d) }) { Text("Restore") }
         },
-        dismiss = if (picked == null) null else ({ TextButton(tapped(onClick = onDismiss)) { Text("Not now") } }),
+        dismiss = if (picked == null) null else ({ TextButton(tapped(onClick = onNotNow)) { Text("Not now") } }),
     )
 }
 

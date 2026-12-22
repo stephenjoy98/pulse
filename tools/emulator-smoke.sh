@@ -181,6 +181,8 @@ if curl -s -o /dev/null http://127.0.0.1:8080/; then
     }
     test_firebase() { adb shell am force-stop "$PKG"; adb shell run-as "$PKG" sh -c "'mkdir -p files && touch files/test-firebase'"; }
     step() { local a; a=$(cloud "$1"); note "cloud $a"; case "$a" in *": ok"*) ;; *) FAILED=1 ;; esac; }
+    # Nothing left of an earlier try, which would show up as more devices.
+    curl -s -o /dev/null -X DELETE 'http://127.0.0.1:8080/emulator/v1/projects/demo-pulse/databases/(default)/documents'
     test_firebase
     step signin
     step devices

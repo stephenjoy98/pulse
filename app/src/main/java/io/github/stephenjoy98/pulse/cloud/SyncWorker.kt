@@ -25,7 +25,7 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
         return try {
             if (Prefs.autoBackup.value) {
                 Collector.collect(context)
-                Backup.backUp(context)
+                Backup.backUpByItself(context)
             } else {
                 Backup.refresh(context)
             }

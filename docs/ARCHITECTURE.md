@@ -99,7 +99,8 @@ under it `days/{day}-{part}`, one day of UTC as `DayCounts` writes it. A device'
   the days other devices wrote since last time, by the server's clock.
 - Each device writes only under its own id and nothing is merged. Sums over devices are made when a page asks for them
   (`Today.load`), and a heatmap is always of one device.
-- After reinstalling, the phone has a new id. Restore offers the backups of the same model; the phone takes that id
+- After reinstalling, the phone has a new id. Until the Backup page has asked about the old backup, nothing is uploaded by
+  itself (`Backup.backUpByItself`). Restore offers the backups of the same model; the phone takes that id
   over, adds what it counted since, and deletes what it uploaded under the new id. Everything is downloaded before
   anything changes, and stored in one transaction.
 - Changing the format: new parts of `DayCounts` can simply be added, older versions skip them. Anything older versions

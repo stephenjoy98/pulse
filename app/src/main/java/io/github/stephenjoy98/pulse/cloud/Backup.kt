@@ -49,11 +49,25 @@ object Backup {
     private fun devices(): CollectionReference = FirebaseGate.store.collection("users").document(uid()).collection("devices")
 
     /** Uploads what changed on this phone, and downloads what changed on the others. */
-    suspend fun backUp(context: Context) = run {
+    suspend fun backUp(context: Context) = run { uploadThenDownload(context) }
+
+    /**
+     * [backUp] for the background. On a phone new to the account that may have been backed up before Pulse was
+     * reinstalled, it only downloads: a backup now would start a second device beside the old one, and the Backup page
+     * first has to ask which it is.
+     */
+    suspend fun backUpByItself(context: Context) = run {
+        if (isNewHere && ownBackups().any { it.id != Devices.self().id }) downloadOthers(context) else uploadThenDownload(context)
+    }
+
+    /** Whether this phone has yet to be backed up to, or restored from, the account that's signed in. */
+    val isNewHere: Boolean get() = FirebaseGate.auth.currentUser?.let { it.uid != Prefs.backupAccount } ?: false
+
+    private suspend fun uploadThenDownload(context: Context) {
         val self = Devices.self()
         val counts = Counts.get(context)
         // Another account has none of this phone's counts yet.
-        if (Prefs.backupAccount != uid()) {
+        if (isNewHere) {
             counts.markAllChanged()
             Prefs.backupAccount = uid()
         }
@@ -173,9 +187,11 @@ object Backup {
     }
 
     /** What this phone can go on from: its own backup, or that of the same model from before Pulse was reinstalled. */
-    suspend fun restorable(): List<Device> = run {
+    suspend fun restorable(): List<Device> = run { ownBackups() }
+
+    private suspend fun ownBackups(): List<Device> {
         val self = Devices.self()
-        list().filter { it.touches > 0 && (it.id == self.id || it.model == self.model) }.sortedByDescending { it.upTo }
+        return list().filter { it.touches > 0 && (it.id == self.id || it.model == self.model) }.sortedByDescending { it.upTo }
     }
 
     /** Brings [device]'s counts back to this phone, which goes on as that device. */
