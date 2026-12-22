@@ -1,14 +1,15 @@
 #!/usr/bin/env bash
 # Emulator smoke test, run by CI on a booted emulator: installs the debug APK, takes screenshots of the test page, then
 # runs the touch reader itself from an ADB shell (the same rights Shevery gives it) while the emulator's touchscreen is
-# tapped and swiped, and checks what it counted. Shevery isn't installed, so connecting to it isn't covered.
+# tapped and swiped, and checks what it counted. Then the same through the real Shevery: start it over ADB, allow Pulse, count.
 #
-#   tools/emulator-smoke.sh <debug.apk> <version> [output dir]
+#   tools/emulator-smoke.sh <debug.apk> <version> [output dir] [shevery.apk]
 set -uo pipefail
 
 APK=$1
 VERSION=$2
 OUT=${3:-emulator-output}
+SHEVERY=${4:-}
 PKG=io.github.stephenjoy98.pulse
 mkdir -p "$OUT"
 NOTES="$OUT/steps.txt"
@@ -83,6 +84,24 @@ PY
     fi
 }
 
+# Prints "x y" for the centre of the first element whose text is exactly $1 (nothing if there's none).
+centre_of() {
+    adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1
+    adb pull /sdcard/ui.xml "$OUT/.ui.xml" > /dev/null 2>&1
+    python3 -I - "$OUT/.ui.xml" "$1" <<'PY'
+import re, sys, xml.etree.ElementTree as ET
+try:
+    root = ET.parse(sys.argv[1]).getroot()
+except Exception:
+    sys.exit(0)
+for node in root.iter("node"):
+    if node.get("text") == sys.argv[2]:
+        x1, y1, x2, y2 = map(int, re.findall(r"\d+", node.get("bounds", "")))
+        print((x1 + x2) // 2, (y1 + y2) // 2)
+        break
+PY
+}
+
 note "Pulse $VERSION on Android $(adb shell getprop ro.build.version.release | tr -d '\r')"
 adb install -r "$APK" | tee -a "$NOTES"
 adb logcat -c
@@ -111,6 +130,35 @@ wait "$READER"
 sed 's/^/reader: /' "$OUT/reader.txt" | tee -a "$NOTES"
 tr -d '\r' < "$OUT/reader.txt" > "$OUT/.reader"
 grep -qx "taps: 3" "$OUT/.reader" && grep -qx "swipes: 1" "$OUT/.reader" || { note "WRONG COUNT: expected 3 taps and 1 swipe"; FAILED=1; }
+
+# The whole way through Shevery.
+if [ -n "$SHEVERY" ]; then
+    adb shell cmd uimode night yes
+    adb install -r -g "$SHEVERY" | tee -a "$NOTES"
+    # What its "start by computer" step runs.
+    LIB=$(adb shell dumpsys package com.hamondev.shevery | tr -d '\r' | sed -n 's/.*legacyNativeLibraryDir=//p' | head -n1)
+    ABI=$(adb shell ls "$LIB" | tr -d '\r' | head -n1)
+    adb shell "$LIB/$ABI/libshizuku.so" 2>&1 | tail -n 15 | tee -a "$NOTES"
+    # Reinstalled so its request for Shevery's permission, unknown to Android until now, takes effect.
+    adb shell am force-stop "$PKG"
+    adb install -r "$APK" > /dev/null
+    adb shell am start -W -n "$PKG/.ui.MainActivity" > /dev/null
+    shot 04-shevery-running 5
+    tap text "Allow Pulse to use Shevery"
+    shot 05-shevery-asks 3
+    tap text "Allow all the time"
+    sleep 12
+    shot 06-allowed 1
+    tap text "Start counting"
+    sleep 2
+    for _ in 1 2 3; do press 540 1700 1; press 540 1700 0; sleep 0.3; done
+    press 300 2000 1; for y in 1900 1800 1700 1600; do press 300 $y 1; done; press 300 1600 0
+    shot 07-counted 2
+    adb shell ps -A -o USER,PID,NAME | grep -i 'shizuku\|shevery\|pulse' | tee -a "$NOTES"
+    adb logcat -d | grep -iE 'shizuku|shevery|UserService|TouchService' | tail -n 400 > "$OUT/shevery-log.txt"
+    # The counts are on the page: 3 taps (and the tap on Stop doesn't happen).
+    [ -n "$(centre_of "3 taps")" ] || { note "SHEVERY: the page doesn't show 3 taps"; FAILED=1; }
+fi
 
 adb logcat -d > "$OUT/logcat.txt"
 adb logcat -d -b crash > "$OUT/crash.txt"

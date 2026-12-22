@@ -120,6 +120,15 @@ jobs:
           name: pulse-${{ needs.build.outputs.version }}-apk
           path: apk
 
+      # The real Shevery, so the test covers the whole way: connect, allow, start the reader, count.
+      - name: Download Shevery
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view -R HmnDev-Tech/shevery --json tagName,assets -q '.tagName, .assets[].name'
+          gh release download -R HmnDev-Tech/shevery --pattern '*.apk' --dir shevery
+          ls -la shevery
+
       # The emulator needs hardware acceleration, which GitHub's Linux runners allow once KVM is opened up.
       - name: Enable KVM
         run: |
@@ -134,25 +143,25 @@ jobs:
         continue-on-error: true
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 34
+          api-level: 36
           target: google_apis
           arch: x86_64
           profile: pixel_6
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: bash tools/emulator-smoke.sh "$(find apk -name app-debug.apk | head -n1)" "${{ needs.build.outputs.version }}" emulator-output
+          script: bash tools/emulator-smoke.sh "$(find apk -name app-debug.apk | head -n1)" "${{ needs.build.outputs.version }}" emulator-output "$(ls shevery/*.apk | grep -v debug | head -n1)"
 
       - name: Run on the emulator (second try)
         if: steps.emu.outcome == 'failure'
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 34
+          api-level: 36
           target: google_apis
           arch: x86_64
           profile: pixel_6
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: rm -rf emulator-output && bash tools/emulator-smoke.sh "$(find apk -name app-debug.apk | head -n1)" "${{ needs.build.outputs.version }}" emulator-output
+          script: rm -rf emulator-output && bash tools/emulator-smoke.sh "$(find apk -name app-debug.apk | head -n1)" "${{ needs.build.outputs.version }}" emulator-output "$(ls shevery/*.apk | grep -v debug | head -n1)"
 
       - uses: actions/upload-artifact@v4
         if: always()
