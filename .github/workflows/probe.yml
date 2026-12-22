@@ -1,0 +1,37 @@
+name: Probe
+on:
+  push:
+    branches: [claude/eager-goldberg-oxyt9t]
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        what: [asis-1, asis-2, plain, noclip, noarea]
+    steps:
+      - uses: actions/checkout@v5
+        with: { submodules: recursive }
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v5
+      - run: |
+          B=app/src/main/java/io/github/stephenjoy98/pulse/ui
+          case "${{ matrix.what }}" in
+            plain) sed -i 's/^fun levelBrush.*/fun levelBrush(low: Float, high: Float) = androidx.compose.ui.graphics.SolidColor(if (low > high) ChargerColour else BarColour)/' $B/Palette.kt ;;
+            noclip) sed -i 's/clipPath(capsule) {/clipRect {/' $B/DayTimeline.kt ;;
+            noarea) sed -i '/drawPath(area, colours/d' $B/DayTimeline.kt ;;
+          esac
+          git diff --stat; ./gradlew --no-daemon -q assembleDebug
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: bash tools/probe-day.sh app/build/outputs/apk/debug/app-debug.apk
