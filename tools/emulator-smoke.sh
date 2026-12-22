@@ -191,7 +191,11 @@ note "report: the CSV has $SUM touches, Pulse has $ALL"
 [ -n "$ALL" ] && [ "$SUM" = "$ALL" ] || { note "REPORT: they should be the same"; FAILED=1; }
 [ "$(head -c 4 "$OUT/report-hour.pdf")" = "%PDF" ] || { note "REPORT: that's no PDF"; FAILED=1; }
 adb shell am start -W -n "$PKG/.ui.MainActivity" > /dev/null; sleep 2
-for _ in 1 2 3 4 5 6 7 8; do adb shell input swipe 540 500 540 1900 150; done; sleep 1
+# A week of hours is a long list.
+for _ in 1 2 3 4 5 6 7 8 9 10; do
+    for _ in 1 2 3 4; do adb shell input swipe 540 600 540 2000 100; done; sleep 1
+    [ -n "$(centre_of "Month")" ] && break
+done
 tap text "Day"; shot 07n-report-day 3
 tap text "Month"; shot 07o-report-month 3
 tap desc "Back"; sleep 1
