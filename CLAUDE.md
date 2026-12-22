@@ -32,6 +32,7 @@ Expressive motion, app-common haptics and tiles, the shared About page and apps 
 ## Status
 
 0.1.0 is a test build with one throwaway page, built before any mockup as agreed: it answers whether the reader works
-on the user's phones (Pixel 9 Pro XL, S22 Ultra). Next: read the copied reports, then draw the real app's mockups for
-approval. Missing until then: Settings, About, apps list entry, update checks (they need internet, which clashes with
+on the user's phones (Pixel 9 Pro XL, S22 Ultra). The emulator test passes. Mockup of the real
+app: `docs/design/pulse-1.0-mockup.png` (`mock.py`, `mock.js`), sent 2026-12-22, **not approved yet**. Next: the
+copied reports from the phones and the user's word on the mockup. Missing until then: Settings, About, apps list entry, update checks (they need internet, which clashes with
 "no internet permission": ask the user).
