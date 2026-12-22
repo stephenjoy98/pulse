@@ -51,15 +51,25 @@ for m in re.finditer(r'text=\"(Wait|Close app|OK)\"[^>]*bounds=\"\[(\d+),(\d+)\]
     fi
 }
 
+# The emulator itself sometimes goes away on GitHub's machines. Nothing here can go on then, and adb would wait for it
+# forever, so this ends the test at once as failed: the second try needs the time.
+alive() {
+    [ "$(timeout 20 adb get-state 2> /dev/null)" = device ] && return
+    sleep 10
+    [ "$(timeout 20 adb get-state 2> /dev/null)" = device ] && return
+    note "Gave up: the emulator is gone"; exit 1
+}
+
 # Taps the centre of the first on-screen element whose text (mode text) or content description (mode desc)
 # is exactly $2; mode last takes the last one with that text. Saves the UI tree and notes it if there's no such element.
 # A slow emulator can still be drawing (or showing the launcher) at the first look, so it looks again for ~15 s.
 tap() {
     local mode=$1 label=$2 xy="" try
+    alive
     for try in 1 2 3 4 5 6; do
     dismiss_system_dialogs
     # A failed dump would leave the previous tree behind; start from none.
-    adb shell rm -f /sdcard/ui.xml
+    adb shell rm -f /sdcard/ui.xml; rm -f "$OUT/.ui.xml"
     adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1
     adb pull /sdcard/ui.xml "$OUT/.ui.xml" > /dev/null 2>&1
     xy=$(python3 -I - "$OUT/.ui.xml" "$mode" "$label" <<'PY'
@@ -93,7 +103,7 @@ PY
         FAILED=1
         # Then something is in the way for good: leave the time to the second try.
         MISSED=$((MISSED + 1))
-        if [ "$MISSED" -ge 6 ]; then note "Gave up: too much is missing"; adb logcat -d > "$OUT/logcat.txt"; exit 1; fi
+        if [ "$MISSED" -ge 6 ]; then note "Gave up: too much is missing"; timeout 60 adb logcat -d > "$OUT/logcat.txt"; exit 1; fi
     fi
 }
 
@@ -125,6 +135,16 @@ for node in root.iter("node"):
         print((x1 + x2) // 2, (y1 + y2) // 2)
         break
 PY
+}
+
+# Moves the page down until $1 is clear of the top bar: a tap on what's under the bar does nothing.
+clear_of_bar() {
+    local y try
+    for try in 1 2 3; do
+        y=$(centre_of "$1" | cut -d' ' -f2)
+        [ -n "$y" ] && [ "$y" -ge 380 ] && return
+        adb shell input swipe 540 1000 540 1300 800; sleep 1
+    done
 }
 
 # Prints "x y" for the centre of the graphs, which are one element that says in words what they show: $1 is part of that.
@@ -281,7 +301,7 @@ tap text "Month"; shot 07h5-totals-month 2
 tap text "Year"; shot 07h6-totals-year 2
 tap text "All"; shot 07h7-totals-all 2
 shows "Since " || { note "TOTALS: no average of all time"; FAILED=1; }
-adb shell input swipe 540 1900 540 500 400
+adb shell input swipe 540 1900 540 500 400; sleep 1; clear_of_bar "Overview"
 shot 07i-overview-day 2
 tap last "Week"; shot 07j-overview-week 2
 tap text "Detailed"; shot 07k-detailed-week 2
