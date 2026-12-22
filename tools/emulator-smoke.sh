@@ -168,7 +168,9 @@ if [ -n "$SHEVERY" ]; then
     adb shell input keyevent KEYCODE_SLEEP; sleep 3
     adb shell input keyevent KEYCODE_WAKEUP; sleep 3
     shot 09-locked 1
-    adb shell dumpsys window | tr -d '\r' | grep -q 'isKeyguardShowing=true' || { note "LOCK SCREEN: it isn't up, so this tests nothing"; FAILED=1; }
+    # To a file first: with pipefail, grep -q ending early would make the pipe fail although it found the line.
+    adb shell dumpsys window > "$OUT/.window"
+    grep -q 'isKeyguardShowing=true' "$OUT/.window" || { note "LOCK SCREEN: it isn't up, so this tests nothing"; FAILED=1; }
     for _ in 1 2; do press 540 1000 1; press 540 1000 0; sleep 1; done
     adb shell wm dismiss-keyguard; sleep 2
     adb shell input text 1234; adb shell input keyevent KEYCODE_ENTER; sleep 3
@@ -179,7 +181,7 @@ fi
 
 adb logcat -d > "$OUT/logcat.txt"
 adb logcat -d -b crash > "$OUT/crash.txt"
-rm -f "$OUT/.ui.xml" "$OUT/.reader"
+rm -f "$OUT/.window" "$OUT/.ui.xml" "$OUT/.reader"
 if grep -q "Process: $PKG" "$OUT/crash.txt"; then note "CRASH: see crash.txt"; exit 1; fi
 if ! adb shell pidof "$PKG" > /dev/null; then note "The app isn't running at the end of the test"; exit 1; fi
 [ "$FAILED" = 0 ] && note "Passed"
