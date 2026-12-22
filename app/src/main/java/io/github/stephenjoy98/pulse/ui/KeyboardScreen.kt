@@ -99,7 +99,8 @@ fun KeyboardScreen(viewed: String?, other: Device?, day: LocalDate, connection: 
                     }
                 }
             }
-            val silent = connection.status?.let { it.getInt(TouchReader.KEYS_SILENT) > 0 && it.getInt(TouchReader.LETTERS) == 0 } == true
+            // More than once, as something else can be over the keyboard for a moment.
+            val silent = connection.status?.let { it.getInt(TouchReader.KEYS_SILENT) > 2 && it.getInt(TouchReader.LETTERS) == 0 } == true
             val note = when {
                 viewed == null && !counting -> "Counting letters is off. You can turn it on in Settings, Counting."
                 viewed != null && counts.isEmpty() -> "No letters here. They're only in the backup of a device where “Include letter counts” is on."

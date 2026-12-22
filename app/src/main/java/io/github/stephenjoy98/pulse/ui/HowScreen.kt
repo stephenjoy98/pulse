@@ -3,7 +3,6 @@ package io.github.stephenjoy98.pulse.ui
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -25,8 +24,10 @@ import io.github.stephenjoy98.pulse.R
  */
 @Composable
 fun HowScreen(onBack: (() -> Unit)?, onDone: (() -> Unit)?) = PageScaffold("How Pulse counts", onBack ?: {}, navIcon = { if (onBack != null) BackButton(onBack) }) { padding ->
-    Column(Modifier.padding(padding).navigationBarsPadding()) {
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
+    // The button stays above the navigation bar; without it the page goes on behind the bar, like the others.
+    val bar = padding.calculateBottomPadding()
+    Column(Modifier.padding(top = padding.calculateTopPadding(), bottom = if (onDone != null) bar else 0.dp)) {
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 16.dp + if (onDone != null) 0.dp else bar)) {
             Text(
                 "Pulse adds up touches. It can tell how often you pressed E this week, but not what you wrote.",
                 Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.bodyLarge,

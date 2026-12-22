@@ -131,11 +131,13 @@ adb install -r "$APK" | tee -a "$NOTES"
 adb logcat -c
 # What the device is called in Pulse, so the pictures and the taps below know it.
 adb shell settings put global device_name "Test-phone"
+# Else a page on writing with a stylus can cover the keyboard.
+adb shell settings put secure stylus_handwriting_enabled 0
 adb shell cmd uimode night yes
 adb shell am start -W -n "$PKG/.ui.MainActivity" | tee -a "$NOTES"
 sleep 5
 dismiss_system_dialogs
-shot 00-how 2
+shows "How Pulse counts"; shot 00-how 2
 adb shell input swipe 540 1900 540 700 400; shot 00-how-lower 1
 tap text "Got it"
 shot 01-not-connected 2
@@ -173,7 +175,7 @@ save_as() { # Saves the page shown as $1 through Android's own file picker, and 
     # The buttons are at the end of the list.
     for try in 1 2 3 4 5 6 7 8 9 10 11 12; do
         [ -n "$(centre_of "Save as $1")" ] && break
-        adb shell input swipe 540 1900 540 300 150; sleep 1
+        for _ in 1 2 3; do adb shell input swipe 540 1900 540 500 100; done; sleep 1
     done
     tap text "Save as $1"; sleep 4
     [ -n "$(centre_of "SAVE")" ] && tap text "SAVE" || tap text "Save"
