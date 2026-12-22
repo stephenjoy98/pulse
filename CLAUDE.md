@@ -48,6 +48,9 @@ Expressive motion, app-common haptics and tiles, the shared About page and apps 
   Updates and About last. `docs/design/settings-mockup.png`, **approved with the
   plain grey icons** (2026-12-22), built in 0.3.0. **Later the layout goes into
   app-common**, described as a tree (section → pages → tiles), so every app has the sections in the same order.
+- **Records keeps only the bests (user, 2026-12-22): "Only keep the best section and get rid of the rest"**; instead a
+  horizontal ideogram (as chromosomes are drawn: a rounded bar with stripes) of when the screen was on and off, and a
+  separate one for on and off the charger. `docs/design/screen-and-charger-mockup.png`, **sent, not approved yet**.
 - Planned: a Basic mode without Shevery (usage access + accessibility, approximate positions).
 
 ## Status
