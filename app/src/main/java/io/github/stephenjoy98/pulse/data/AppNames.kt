@@ -13,7 +13,10 @@ object AppNames {
 
     private val cache = LruCache<String, Info>(200)
 
-    fun of(context: Context, app: String): Info = cache.get(app) ?: load(context, app).also { cache.put(app, it) }
+    fun of(context: Context, app: String): Info = cache.get(app) ?: load(context, app).also {
+        // A name can still arrive with another device's counts.
+        if (it.name != app) cache.put(app, it)
+    }
 
     private fun load(context: Context, app: String): Info {
         if (app == TouchReader.UNKNOWN_APP) return Info("Unknown app", null)
@@ -22,7 +25,8 @@ object AppNames {
             val info = pm.getApplicationInfo(app, 0)
             Info(info.loadLabel(pm).toString(), runCatching { info.loadIcon(pm).toBitmap(144, 144).asImageBitmap() }.getOrNull())
         } catch (e: Exception) {
-            Info(app, null) // uninstalled since
+            // Uninstalled since, or only on another device, which sent its name along.
+            Info(Devices.nameOf(context, app) ?: app, null)
         }
     }
 }

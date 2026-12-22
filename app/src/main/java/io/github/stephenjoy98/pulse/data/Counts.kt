@@ -2,15 +2,18 @@ package io.github.stephenjoy98.pulse.data
 
 import android.content.ContentValues
 import android.content.Context
+import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 import io.github.stephenjoy98.pulse.touch.Batch
 import io.github.stephenjoy98.pulse.touch.Bucket
+import io.github.stephenjoy98.pulse.touch.BucketKey
 import io.github.stephenjoy98.pulse.touch.Cells
 import io.github.stephenjoy98.pulse.touch.HeatGrid
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
+import java.io.File
 
 /** Touch totals of a period. */
 data class Touches(val taps: Int = 0, val longPresses: Int = 0, val swipes: Int = 0, val metres: Double = 0.0) {
@@ -21,15 +24,18 @@ data class Touches(val taps: Int = 0, val longPresses: Int = 0, val swipes: Int 
 enum class HeatKind { ALL, TAPS, SWIPES }
 
 /**
- * All that Pulse keeps, in the app's private database `counts.db`:
+ * All that Pulse keeps of one device. This phone's counts are in the app's private database `counts.db`; what was
+ * downloaded of another device is in a file of its own with the same tables ([other]), so counts never mix:
  *
  * - `touches`: one row per hour, app and way of holding the phone, with the totals and the two grids ([Cells])
  * - `app_use`: per hour and app, how long it was in front and how often it was opened
  * - `unlocks`: per hour
+ * - `names`: what the apps of another device are called, as they may not be installed here
+ * - `changed`: the days not backed up yet, and `uploaded`: how large each day is in the backup
  *
  * There's no row for a single touch, and nothing finer than an hour. Call from a background thread.
  */
-class Counts private constructor(context: Context) : SQLiteOpenHelper(context, "counts.db", null, 1) {
+class Counts private constructor(context: Context, file: String) : SQLiteOpenHelper(context, file, null, 2) {
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL(
             """CREATE TABLE touches (hour INTEGER NOT NULL, app TEXT NOT NULL, turned INTEGER NOT NULL,
@@ -39,9 +45,21 @@ class Counts private constructor(context: Context) : SQLiteOpenHelper(context, "
         db.execSQL("CREATE TABLE app_use (hour INTEGER NOT NULL, app TEXT NOT NULL, ms INTEGER NOT NULL, opens INTEGER NOT NULL, PRIMARY KEY (hour, app))")
         db.execSQL("CREATE TABLE unlocks (hour INTEGER NOT NULL PRIMARY KEY, n INTEGER NOT NULL)")
         db.execSQL("CREATE TABLE meta (name TEXT NOT NULL PRIMARY KEY, value INTEGER NOT NULL)")
+        createBackupTables(db)
     }
 
-    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        if (oldVersion < 2) {
+            createBackupTables(db)
+            db.markAllChanged()
+        }
+    }
+
+    private fun createBackupTables(db: SQLiteDatabase) {
+        db.execSQL("CREATE TABLE names (app TEXT NOT NULL PRIMARY KEY, name TEXT NOT NULL)")
+        db.execSQL("CREATE TABLE changed (day INTEGER NOT NULL PRIMARY KEY, stamp INTEGER NOT NULL)")
+        db.execSQL("CREATE TABLE uploaded (day INTEGER NOT NULL PRIMARY KEY, bytes INTEGER NOT NULL)")
+    }
 
     private fun meta(name: String): Long? = readableDatabase.rawQuery("SELECT value FROM meta WHERE name = ?", arrayOf(name))
         .use { if (it.moveToFirst()) it.getLong(0) else null }
@@ -67,27 +85,38 @@ class Counts private constructor(context: Context) : SQLiteOpenHelper(context, "
         if (meta("batch") == batch.id) return
         inTransaction {
             for ((key, b) in batch.buckets) {
-                val sum = Bucket()
-                rawQuery(
-                    "SELECT taps, long_presses, swipes, metres, held_ms, tap_cells, swipe_cells FROM touches WHERE hour = ? AND app = ? AND turned = ?",
-                    arrayOf(key.hour.toString(), key.app, if (key.turned) "1" else "0"),
-                ).use {
-                    if (it.moveToFirst()) {
-                        sum.taps = it.getInt(0); sum.longPresses = it.getInt(1); sum.swipes = it.getInt(2)
-                        sum.metres = it.getDouble(3); sum.heldMs = it.getLong(4)
-                        Cells.addTo(sum.tapCells, it.getBlob(5)); Cells.addTo(sum.swipeCells, it.getBlob(6))
-                    }
-                }
-                sum.add(b)
-                replaceOrThrow("touches", null, ContentValues().apply {
-                    put("hour", key.hour); put("app", key.app); put("turned", if (key.turned) 1 else 0)
-                    put("taps", sum.taps); put("long_presses", sum.longPresses); put("swipes", sum.swipes)
-                    put("metres", sum.metres); put("held_ms", sum.heldMs)
-                    put("tap_cells", Cells.encode(sum.tapCells)); put("swipe_cells", Cells.encode(sum.swipeCells))
-                })
+                put(key, stored(key)?.apply { add(b) } ?: b)
+                markChanged(DayCounts.dayOf(key.hour))
             }
             setMeta("batch", batch.id)
         }
+    }
+
+    private fun SQLiteDatabase.stored(key: BucketKey): Bucket? = rawQuery(
+        "SELECT $BUCKET FROM touches WHERE hour = ? AND app = ? AND turned = ?", arrayOf(key.hour.toString(), key.app, if (key.turned) "1" else "0"),
+    ).use { if (it.moveToFirst()) it.bucket() else null }
+
+    /** The bucket in a row of [BUCKET]. */
+    private fun Cursor.bucket() = Bucket().also { b ->
+        b.taps = getInt(0); b.longPresses = getInt(1); b.swipes = getInt(2); b.metres = getDouble(3); b.heldMs = getLong(4)
+        Cells.addTo(b.tapCells, getBlob(5)); Cells.addTo(b.swipeCells, getBlob(6))
+    }
+
+    private fun SQLiteDatabase.put(key: BucketKey, b: Bucket) {
+        replaceOrThrow("touches", null, ContentValues().apply {
+            put("hour", key.hour); put("app", key.app); put("turned", if (key.turned) 1 else 0)
+            put("taps", b.taps); put("long_presses", b.longPresses); put("swipes", b.swipes)
+            put("metres", b.metres); put("held_ms", b.heldMs)
+            put("tap_cells", Cells.encode(b.tapCells)); put("swipe_cells", Cells.encode(b.swipeCells))
+        })
+    }
+
+    private fun SQLiteDatabase.putUse(hour: Long, app: String, v: AppUse) {
+        replaceOrThrow("app_use", null, ContentValues().apply { put("hour", hour); put("app", app); put("ms", v.ms); put("opens", v.opens) })
+    }
+
+    private fun SQLiteDatabase.putUnlocks(hour: Long, n: Int) {
+        replaceOrThrow("unlocks", null, ContentValues().apply { put("hour", hour); put("n", n) })
     }
 
     /** Until when app use has been stored, or null. */
@@ -97,12 +126,100 @@ class Counts private constructor(context: Context) : SQLiteOpenHelper(context, "
     fun setUse(from: Long, until: Long, use: Use) = inTransaction {
         delete("app_use", "hour >= ?", arrayOf(from.toString()))
         delete("unlocks", "hour >= ?", arrayOf(from.toString()))
-        for ((key, v) in use.apps) if (key.first >= from) insertOrThrow("app_use", null, ContentValues().apply {
-            put("hour", key.first); put("app", key.second); put("ms", v.ms); put("opens", v.opens)
-        })
-        for ((hour, n) in use.unlocks) if (hour >= from) insertOrThrow("unlocks", null, ContentValues().apply { put("hour", hour); put("n", n) })
+        for ((key, v) in use.apps) if (key.first >= from) putUse(key.first, key.second, v)
+        for ((hour, n) in use.unlocks) if (hour >= from) putUnlocks(hour, n)
+        // Only days with something in them: right after installing, [from] can be long ago.
+        (use.apps.keys.map { it.first } + use.unlocks.keys).filter { it >= from }.map(DayCounts::dayOf).toSet().forEach { markChanged(it) }
         setMeta("use_until", until)
     }
+
+    // For the backup, which goes by days of UTC, so a day stays the same when the phone changes time zone.
+
+    /** A new stamp each time, so a day that changes while it's being uploaded isn't taken for done. */
+    private fun SQLiteDatabase.markChanged(day: Long) =
+        execSQL("INSERT OR REPLACE INTO changed VALUES (?, 1 + IFNULL((SELECT stamp FROM changed WHERE day = ?), 0))", arrayOf<Any>(day, day))
+
+    private fun SQLiteDatabase.markAllChanged() {
+        execSQL("DELETE FROM uploaded")
+        rawQuery("SELECT hour FROM touches UNION SELECT hour FROM app_use UNION SELECT hour FROM unlocks", null)
+            .use { c -> buildSet { while (c.moveToNext()) add(DayCounts.dayOf(c.getLong(0))) } }.forEach { markChanged(it) }
+    }
+
+    /** Everything has to be uploaded again: to another account, or because the backup was deleted. */
+    fun markAllChanged() = inTransaction { markAllChanged() }
+
+    /** Days to back up, with the stamp to give to [setUploaded]. */
+    fun changedDays(): List<Pair<Long, Long>> = readableDatabase.rawQuery("SELECT day, stamp FROM changed ORDER BY day", null)
+        .use { c -> buildList { while (c.moveToNext()) add(c.getLong(0) to c.getLong(1)) } }
+
+    /** [day] is in the backup, taking [bytes] there, unless it changed since [stamp]. */
+    fun setUploaded(day: Long, stamp: Long, bytes: Int) {
+        writableDatabase.delete("changed", "day = ? AND stamp = ?", arrayOf(day.toString(), stamp.toString()))
+        writableDatabase.replaceOrThrow("uploaded", null, ContentValues().apply { put("day", day); put("bytes", bytes) })
+    }
+
+    val uploadedBytes: Long get() = readableDatabase.rawQuery("SELECT SUM(bytes) FROM uploaded", null).use { it.moveToFirst(); it.getLong(0) }
+
+    /** When the first hour with touches began, or null. */
+    val since: Long? get() = readableDatabase.rawQuery("SELECT MIN(hour) FROM touches", null)
+        .use { if (it.moveToFirst() && !it.isNull(0)) it.getLong(0) else null }
+
+    /** All of one day. */
+    fun day(day: Long): DayCounts {
+        val hours = range(day * DayCounts.DAY_MS, (day + 1) * DayCounts.DAY_MS)
+        val db = readableDatabase
+        return DayCounts(
+            db.rawQuery("SELECT $BUCKET, hour, app, turned FROM touches WHERE hour >= ? AND hour < ?", hours).use { c ->
+                buildMap { while (c.moveToNext()) put(BucketKey(c.getLong(7), c.getString(8), c.getInt(9) != 0), c.bucket()) }
+            },
+            db.rawQuery("SELECT hour, app, ms, opens FROM app_use WHERE hour >= ? AND hour < ?", hours).use { c ->
+                buildMap { while (c.moveToNext()) put(c.getLong(0) to c.getString(1), AppUse(c.getLong(2), c.getInt(3))) }
+            },
+            db.rawQuery("SELECT hour, n FROM unlocks WHERE hour >= ? AND hour < ?", hours).use { c ->
+                buildMap { while (c.moveToNext()) put(c.getLong(0), c.getInt(1)) }
+            },
+        )
+    }
+
+    /** Replaces [day] with what another device uploaded. */
+    fun setDay(day: Long, counts: DayCounts) = inTransaction {
+        val hours = range(day * DayCounts.DAY_MS, (day + 1) * DayCounts.DAY_MS)
+        for (table in listOf("touches", "app_use", "unlocks")) delete(table, "hour >= ? AND hour < ?", hours)
+        for ((key, b) in counts.touches) put(key, b)
+        for ((key, v) in counts.use) putUse(key.first, key.second, v)
+        for ((hour, n) in counts.unlocks) putUnlocks(hour, n)
+        for ((app, name) in counts.names) replaceOrThrow("names", null, ContentValues().apply { put("app", app); put("name", name) })
+    }
+
+    /**
+     * Brings this phone's own backup back, in one go so it can't end up half done. With [add], the backup is from
+     * before Pulse was reinstalled, so its touches are others than the ones here; without, they're the same touches and
+     * the larger count is kept. App use and unlocks come from Android's history, which a reinstalled Pulse reads again.
+     */
+    fun restore(days: Sequence<DayCounts>, add: Boolean) = inTransaction {
+        for (day in days) {
+            for ((key, b) in day.touches) {
+                val here = stored(key)
+                if (here == null) put(key, b)
+                else if (add) put(key, here.apply { add(b) })
+                else if (b.taps + b.longPresses + b.swipes > here.taps + here.longPresses + here.swipes) put(key, b)
+            }
+            for ((key, v) in day.use) {
+                val here = rawQuery("SELECT ms FROM app_use WHERE hour = ? AND app = ?", arrayOf(key.first.toString(), key.second))
+                    .use { if (it.moveToFirst()) it.getLong(0) else -1 }
+                if (v.ms > here) putUse(key.first, key.second, v)
+            }
+            for ((hour, n) in day.unlocks) {
+                val here = rawQuery("SELECT n FROM unlocks WHERE hour = ?", arrayOf(hour.toString())).use { if (it.moveToFirst()) it.getInt(0) else -1 }
+                if (n > here) putUnlocks(hour, n)
+            }
+        }
+        markAllChanged()
+    }
+
+    /** What the device calls [app], or null. */
+    fun nameOf(app: String): String? = readableDatabase.rawQuery("SELECT name FROM names WHERE app = ?", arrayOf(app))
+        .use { if (it.moveToFirst()) it.getString(0) else null }
 
     // What the pages ask. Periods are from [from] up to, not including, [to].
 
@@ -147,13 +264,36 @@ class Counts private constructor(context: Context) : SQLiteOpenHelper(context, "
     }
 
     companion object {
+        private const val BUCKET = "taps, long_presses, swipes, metres, held_ms, tap_cells, swipe_cells"
+        private const val FILE = "counts.db"
+        private fun fileOf(device: String) = "device-$device.db"
+
         private val _version = MutableStateFlow(0)
         /** Goes up with every change, so pages know to look again. */
         val version: StateFlow<Int> = _version
 
-        @Volatile private var instance: Counts? = null
-        fun get(context: Context): Counts = instance ?: synchronized(this) {
-            instance ?: Counts(context.applicationContext).also { instance = it }
+        private val open = HashMap<String, Counts>()
+
+        private fun open(context: Context, file: String): Counts = synchronized(open) {
+            open.getOrPut(file) { Counts(context.applicationContext, file) }
         }
+
+        /** This phone's own counts. */
+        fun get(context: Context): Counts = open(context, FILE)
+
+        /** What was downloaded of another device. */
+        fun other(context: Context, device: String): Counts = open(context, fileOf(device))
+
+        fun forget(context: Context, device: String) {
+            synchronized(open) {
+                open.remove(fileOf(device))?.close()
+                context.deleteDatabase(fileOf(device))
+            }
+            _version.update { it + 1 }
+        }
+
+        /** The room all counts take on this phone, those of other devices included. */
+        fun bytesOnPhone(context: Context): Long =
+            context.databaseList().filter { it.startsWith(FILE) || it.startsWith("device-") }.sumOf { File(context.getDatabasePath(it).path).length() }
     }
 }

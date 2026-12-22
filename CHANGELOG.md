@@ -3,6 +3,24 @@
 Everything that changes in Pulse, newest first. Versions follow [Semantic Versioning](https://semver.org): the first
 number goes up when something you rely on stops working the same way, the second for new features, the third for fixes.
 
+## [0.3.0] - 2026-12-22
+
+### Added
+
+- Sign in with Google to back up your counts: by itself every day and when you open Pulse, or by hand. Only you can read
+  the backup. After reinstalling, Restore brings your counts back.
+- Several devices: with Pulse on more than one, pick at the top of Today and Heatmap whose counts you see, or see all of
+  them added up with each device's share. Give each device a name, hide it from the others, or remove it.
+- Updates: Pulse looks for new versions on GitHub, shows what's new and installs them if you like.
+- About, with everything Pulse does, the changelog and my other apps.
+
+### Changed
+
+- Settings is a short list. Each section has its own page: your account first, then look and feel, counting, privacy,
+  updates and About.
+- Pulse now uses the internet, for the backup, updates and the list of my other apps. Signed out, your counts still
+  don't leave the phone.
+
 ## [0.2.0] - 2026-12-22
 
 ### Added

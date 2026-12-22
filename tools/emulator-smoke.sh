@@ -3,6 +3,9 @@
 # made-up counts, then runs the touch reader itself from an ADB shell (the same rights Shevery gives it) while the emulator's touchscreen is
 # tapped and swiped, and checks what it counted. Then the same through the real Shevery: start it over ADB, allow Pulse, count.
 #
+# The backup is tested against Firebase's own emulators, which have to run on this computer (see the workflow):
+#   npx firebase-tools emulators:start --only auth,firestore --project demo-pulse
+#
 #   tools/emulator-smoke.sh <debug.apk> <version> [output dir] [shevery.apk]
 set -uo pipefail
 
@@ -87,6 +90,18 @@ PY
     fi
 }
 
+# Whether the screen shows a text that begins with $1; waits up to ~20 s for it.
+shows() {
+    local try
+    for try in 1 2 3 4 5 6 7 8; do
+        adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1
+        adb shell cat /sdcard/ui.xml > "$OUT/.ui.xml"
+        grep -q "text=\"$1" "$OUT/.ui.xml" && return 0
+        sleep 2
+    done
+    return 1
+}
+
 # Prints "x y" for the centre of the first element whose text is exactly $1 (nothing if there's none).
 centre_of() {
     adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1
@@ -108,6 +123,8 @@ PY
 note "Pulse $VERSION on Android $(adb shell getprop ro.build.version.release | tr -d '\r')"
 adb install -r "$APK" | tee -a "$NOTES"
 adb logcat -c
+# What the device is called in Pulse, so the pictures and the taps below know it.
+adb shell settings put global device_name "Test-phone"
 adb shell cmd uimode night yes
 adb shell am start -W -n "$PKG/.ui.MainActivity" | tee -a "$NOTES"
 sleep 5
@@ -135,6 +152,12 @@ tap desc "Today"
 adb shell input swipe 540 700 540 1900 400
 tap desc "Settings"
 shot 08-settings 3
+for page in "Look and feel" Counting Privacy Updates "About Pulse"; do
+    tap text "$page"
+    shot "08-$(echo "$page" | tr 'A-Z ' 'a-z-')" 3
+    tap desc "Back"
+    sleep 1
+done
 adb shell input keyevent KEYCODE_BACK
 sleep 1
 tap desc "Connection: Not active"
@@ -142,6 +165,71 @@ shot 08b-sheet 2
 adb shell input keyevent KEYCODE_BACK
 adb shell cmd uimode night no
 shot 09-today-light 5
+
+# Backup, other devices and restoring, with a made-up person in the Firebase emulators.
+if curl -s -o /dev/null http://127.0.0.1:8080/; then
+    adb shell cmd uimode night yes
+    cloud() { # Runs a step of CloudTestActivity and prints its answer.
+        adb logcat -c
+        adb shell am start -W -n "$PKG/.cloud.CloudTestActivity" --es do "$1" > /dev/null
+        local try
+        for try in $(seq 20); do
+            sleep 2
+            adb logcat -d -s CloudTest:I | grep -o "$1: .*" | tr -d '\r' && return
+        done
+        echo "$1: no answer"
+    }
+    test_firebase() { adb shell am force-stop "$PKG"; adb shell run-as "$PKG" sh -c "'mkdir -p files && touch files/test-firebase'"; }
+    step() { local a; a=$(cloud "$1"); note "cloud $a"; case "$a" in *": ok"*) ;; *) FAILED=1 ;; esac; }
+    test_firebase
+    step signin
+    step devices
+    adb shell am start -W -n "$PKG/.ui.MainActivity" > /dev/null; sleep 5
+    tap desc "Settings"; sleep 1
+    shot 12-signed-in 2
+    tap text "Test Person"; sleep 3
+    shot 13-account 2
+    tap text "Backup"
+    tap text "Back up now"
+    shows "Backed up: " || { note "BACKUP: it didn't finish"; FAILED=1; }
+    shot 14-backup 2
+    tap desc "Back"; tap text "Devices"
+    shot 15-devices 2
+    tap desc "Back"; sleep 1; tap desc "Back"; sleep 1; tap desc "Today"
+    tap desc "Showing Test-phone. Change"
+    shot 16-pick-device 2
+    tap text "All devices"; sleep 3
+    shot 17-all-devices 1
+    adb shell input swipe 540 1900 540 700 400
+    shot 18-all-devices-lower 2
+    adb shell input swipe 540 700 540 1900 400
+    tap desc "Showing All devices. Change"; tap text "Galaxy S22 Ultra"; sleep 3
+    shot 19-other-device 1
+    tap desc "Heatmap"
+    shot 19b-other-heatmap 3
+    BEFORE=$(cloud totals); note "cloud $BEFORE"
+    case "$BEFORE" in *"others 2") ;; *) note "DEVICES: expected 2 others"; FAILED=1 ;; esac
+    # As after reinstalling: nothing on the phone, and a new device id. The old backup is offered by itself.
+    adb shell pm clear "$PKG" > /dev/null
+    adb shell settings put global device_name "Test-phone"
+    test_firebase
+    step signin
+    adb shell am start -W -n "$PKG/.ui.MainActivity" > /dev/null; sleep 4
+    adb shell input keyevent KEYCODE_BACK; sleep 1 # the sheet that opens on a new phone
+    tap desc "Settings"; tap text "Test Person"
+    shows "Restore from your backup" || { note "RESTORE: it wasn't offered"; FAILED=1; }
+    shot 19c-restore 1
+    tap text "Restore"
+    shows "Backed up: " || { note "RESTORE: it didn't finish"; FAILED=1; }
+    shot 19d-restored 2
+    AFTER=$(cloud totals); note "cloud after restoring: $AFTER"
+    [ "$BEFORE" = "$AFTER" ] || { note "RESTORE: not what was backed up"; FAILED=1; }
+    # Someone else mustn't get at it.
+    CODE=$(curl -s -o /dev/null -w '%{http_code}' 'http://127.0.0.1:8080/v1/projects/demo-pulse/databases/(default)/documents/users/someone/devices')
+    note "backup asked for without signing in: $CODE"; [ "$CODE" = 403 ] || FAILED=1
+else
+    note "CLOUD: the Firebase emulators aren't running, so the backup wasn't tested"; FAILED=1
+fi
 adb shell pm clear "$PKG" > /dev/null
 adb shell appops set "$PKG" GET_USAGE_STATS default
 
@@ -205,6 +293,9 @@ if [ -n "$SHEVERY" ]; then
     adb install -r "$(find "$(dirname "$APK")/.." -name app-release.apk | head -n1)" | tee -a "$NOTES"
     adb shell am start -W -n "$PKG/.ui.MainActivity" > /dev/null
     shot 20-shevery-running 5
+    # Today has an "Allow" of its own, for screen time; the one for Shevery is in the icon's sheet.
+    tap desc "Connection: Not active"
+    sleep 2
     tap text "Allow"
     shot 21-shevery-asks 3
     tap text "Allow all the time"

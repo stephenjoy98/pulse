@@ -3,7 +3,7 @@
 An Android app that counts your taps and swipes in every app and draws them as a heatmap of your screen, in the spirit
 of WhatPulse.
 
-**0.2 is a test version.** Records, reports, letter counts, backup and updates are still to come.
+**0.3 is a test version.** Records, reports and letter counts are still to come.
 
 ## What it does now
 
@@ -15,6 +15,11 @@ of WhatPulse.
   the day and your most touched apps.
 - **Heatmap** of where you touch: all apps or one, today, the last 7 or 30 days or all time, upright or sideways, taps or
   swipes.
+- **Backup**, if you sign in with Google: every day and when you open Pulse, or by hand. After reinstalling, Restore
+  brings your counts back.
+- **Several devices** in one account: look at each device's counts, or at all of them added up. Heatmaps are shown per
+  device, since screens differ.
+- **Updates** from this page's releases, by hand or automatically.
 
 ## Privacy
 
@@ -23,7 +28,11 @@ of WhatPulse.
 - Touches on the lock screen are left out, and so are those in the lower part of the screen (all of it when it's turned)
   while a password or PIN box is open.
 - Screen time, opens and unlocks come from Android's usage history, if you allow it.
-- Everything stays in Pulse's private storage. Pulse has no internet permission, so nothing can leave the phone.
+- Counts stay in Pulse's private storage unless you sign in. Then the same totals, with the names of the apps, your
+  devices' names and models, also go to a Firebase database, where only you can read them. You can delete them there, or
+  sign out, at any time.
+- Besides the backup, Pulse uses the internet to ask GitHub for updates and for the list of my other apps. There are no
+  ads and no tracking.
 
 ## Install
 
@@ -35,6 +44,10 @@ Android 8.0 or newer. Get `pulse-X.Y.Z.apk` from the releases, start Shevery, op
 git clone --recurse-submodules https://github.com/stephenjoy98/pulse
 ./gradlew assembleDebug testDebugUnitTest
 ```
+
+Backup needs a Firebase project of your own: add an Android app `io.github.stephenjoy98.pulse` with your signing key's
+SHA-1, turn on Google sign-in, make a Firestore database, publish [firestore.rules](firestore.rules), and put
+`google-services.json` in `app/`. Without it Pulse builds and works, only without backup.
 
 More: [how the code is laid out](docs/ARCHITECTURE.md), [contributing](CONTRIBUTING.md),
 [changes](CHANGELOG.md), [other people's work in Pulse](THIRD_PARTY_NOTICES.md).

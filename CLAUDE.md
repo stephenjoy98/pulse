@@ -17,7 +17,7 @@ Expressive motion, app-common haptics and tiles, the shared About page and apps 
   `tools/make_launcher_icon.py`.
 - Signing: `app/signing/dev.keystore` (pkcs12, alias `dev`, password `pulsedev`), debug and release. SHA-1
   `D0:86:FC:42:E6:D9:3E:EC:F1:B8:F2:0C:24:4F:DA:17:7A:D0:7A:40`.
-- Version only in `gradle.properties` → `appVersion` (currently **0.2.0**), with a CHANGELOG entry.
+- Version only in `gradle.properties` → `appVersion` (currently **0.3.0**), with a CHANGELOG entry.
 
 ## Decisions
 
@@ -29,10 +29,10 @@ Expressive motion, app-common haptics and tiles, the shared About page and apps 
   passage must explain this to people ("How Pulse counts"). The lock screen is left out.
   Approved with the mockup: password boxes not counted at all (a password typed alone in an hour
   would give away its letters), letters added up per day without the app, letters left out of backups unless turned on.
-- **Internet is wanted (user, 2026-12-22):** Firebase sign-in for backups and in-app updates, like the other apps. Until
-  those are built the manifest still removes INTERNET; README and the test page say "no internet" and must change then.
+- **Internet (user, 2026-12-22):** Firebase sign-in for backups and in-app updates, like the other apps. Built in 0.3.0;
+  README and the Privacy page say what is sent.
 - **Several devices (user, 2026-12-22): "an option to switch devices being viewed", for people with Pulse on more than
-  one.** **Approved** (2026-12-22). Built with Backup, since each device uploads its own counts to the same account (`docs/design/devices-mockup.png`). Keep every device's counts apart: a random device id, a name and a kind (phone, tablet,
+  one.** **Approved** (2026-12-22). Built in 0.3.0 with Backup, since each device uploads its own counts to the same account (`docs/design/devices-mockup.png`). Keep every device's counts apart: a random device id, a name and a kind (phone, tablet,
   foldable, computer) with them in the backup, never merged when uploaded or restored. Only sums are added up over
   devices; heatmaps are shown per device, as screens differ.
 - **Someday (user, 2026-12-22): a Windows app that counts mouse clicks and keys**, seen in the same Pulse. So the backup
@@ -45,7 +45,8 @@ Expressive motion, app-common haptics and tiles, the shared About page and apps 
 - **Settings is a tree (user, 2026-12-22): "have the individual settings nested in each section … instead of having the
   user scroll through the entire list".** One short page of sections, each opening its own page, in this order: account
   first as in the Pixel's settings (inside it Backup and Devices), "Look and feel" second, the rest in the middle,
-  Updates and About last. `docs/design/settings-mockup.png`, sent, waiting for approval. **Later the layout goes into
+  Updates and About last. `docs/design/settings-mockup.png`, **approved with the
+  plain grey icons** (2026-12-22), built in 0.3.0. **Later the layout goes into
   app-common**, described as a tree (section → pages → tiles), so every app has the sections in the same order.
 - Planned: a Basic mode without Shevery (usage access + accessibility, approximate positions).
 
@@ -53,8 +54,13 @@ Expressive motion, app-common haptics and tiles, the shared About page and apps 
 
 0.1.x were test builds with one throwaway page. **0.1.1 works on the user's Pixel 9 Pro XL, Android 17** (2026-12-22):
 taps, swipes, no lost events. Order of the rest, all in 0.x: (1) 0.2.0 hourly counts, Today, Heatmap; (2) Apps, Records,
-hourly report; (3) letter counts and "How Pulse counts"; (4) Backup, updates, full Settings, About.
-- 0.2.0 has Settings with only what exists, and a dock of Today, Heatmap, Settings (Apps and Records join when built).
+hourly report; (3) letter counts and "How Pulse counts"; (4) Backup, updates, full Settings, About:
+done early, in 0.3.0.
+- The dock has Today, Heatmap, Settings (Apps and Records join when built). 0.2.0 was never sent to the user; 0.3.0 has it.
+- Not built yet of the approved mockups: "Include letter counts" on the Backup page and letters in Counting (with letter
+  counts), "How Pulse counts", apps left out and Delete counts in Privacy.
+- Restore only offers backups of the same model: taking over another phone's id would mix two phones. An app-side test
+  against the real Firebase needs a Google account, so sign-in itself is only tested by the user.
 - 0.1.0 got stuck at "Starting the touch reader" on the user's phone (2026-12-22). Reproduced on the Android 17
   emulator: `KeyguardManager` can't be made in the reader's process there, and Shevery doesn't report a reader that
   crashes. 0.1.1 asks the window service (now `touch/Surroundings.kt`), gives up after 20 s and puts Shevery's log of the
@@ -66,4 +72,4 @@ hourly report; (3) letter counts and "How Pulse counts"; (4) Backup, updates, fu
 - **No 1.0 until the user says the app is complete** (2026-12-22). Build it in 0.x versions.
 - Firebase: the user made the project and saved the `GOOGLE_SERVICES_JSON` secret (2026-12-22). CI writes the file and
   `tools/check_firebase.py` checks it (never prints values; the log is public). Rules: `firestore.rules`, which the
-  user pastes into the console. The app doesn't use Firebase yet.
+  user pastes into the console (not confirmed yet). `firebase.json` is for the local emulators the test uses.

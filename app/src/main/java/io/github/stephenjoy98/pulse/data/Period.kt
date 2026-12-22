@@ -29,14 +29,44 @@ class Today(
     val unlocks: Int,
     val apps: List<Pair<String, Int>>,
     val use: Map<String, Long>,
-    val heat: IntArray,
+    /** Null for several devices together: their screens differ. */
+    val heat: IntArray?,
+    /** Each device's touches and screen time, most touches first; empty for one device. */
+    val devices: List<Share> = emptyList(),
 ) {
+    /** Touches in the hours [moreThanUsual] compares. */
+    private var soFar = 0
+
+    class Share(val device: Device, val touches: Int, val screenMs: Long)
+
+    /** Counts to show, complete up to [upTo]. */
+    class Source(val device: Device, val counts: Counts, val upTo: Long)
+
     companion object {
         /** Days to compare with, and how many of them are needed before "usual" means anything. */
         private const val USUAL_DAYS = 14L
         private const val USUAL_NEEDS = 3
 
-        fun load(counts: Counts, now: Long = System.currentTimeMillis(), zone: ZoneId = ZoneId.systemDefault()): Today {
+        /** Today on one device, or on several added up. */
+        fun load(sources: List<Source>, now: Long = System.currentTimeMillis(), zone: ZoneId = ZoneId.systemDefault()): Today {
+            val each = sources.map { load(it.counts, minOf(now, it.upTo), now, zone) }
+            each.singleOrNull()?.let { return it }
+            val hours = IntArray(24) { h -> each.sumOf { it.hours[h] } }
+            // Against what was usual on the devices that have a usual, each up to when its counts end.
+            val compared = each.filter { it.moreThanUsual != null }
+            val usual = compared.sumOf { it.soFar / (1 + it.moreThanUsual!!) }
+            return Today(
+                Touches(each.sumOf { it.touches.taps }, each.sumOf { it.touches.longPresses }, each.sumOf { it.touches.swipes }, each.sumOf { it.touches.metres }),
+                hours, if (usual > 0) compared.sumOf { it.soFar } / usual - 1 else null,
+                each.sumOf { it.screenMs }, each.sumOf { it.unlocks },
+                each.flatMap { it.apps }.groupBy({ it.first }, { it.second }).map { it.key to it.value.sum() }.sortedByDescending { it.second },
+                each.flatMap { it.use.entries }.groupBy({ it.key }, { it.value }).mapValues { it.value.sum() },
+                heat = null,
+                sources.zip(each) { s, t -> Share(s.device, t.touches.all, t.screenMs) }.sortedByDescending { it.touches },
+            )
+        }
+
+        private fun load(counts: Counts, upTo: Long, now: Long, zone: ZoneId): Today {
             val today = Period.dayOf(now, zone)
             val from = Period.startOf(today, zone)
             val to = Period.startOf(today.plusDays(1), zone)
@@ -45,10 +75,11 @@ class Today(
             val before = counts.byHour(Period.startOf(today.minusDays(USUAL_DAYS), zone), from)
             val use = counts.useByApp(from, to)
             return Today(
-                counts.touches(from, to), hours, moreThanUsual(hours, before, Instant.ofEpochMilli(now).atZone(zone).hour, zone),
+                counts.touches(from, to), hours, 
+                if (upTo >= from) moreThanUsual(hours, before, Instant.ofEpochMilli(upTo).atZone(zone).hour, zone) else null,
                 use.values.sum(), counts.unlocks(from, to), counts.byApp(from, to), use,
                 counts.heat(from, to, null, turned = false, HeatKind.ALL),
-            )
+            ).also { it.soFar = hours.take(Instant.ofEpochMilli(maxOf(upTo, from)).atZone(zone).hour).sum() }
         }
 
         /** Compares the hours of today that are over with the same hours of earlier days that had any touches. */

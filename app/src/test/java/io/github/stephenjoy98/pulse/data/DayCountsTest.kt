@@ -1,0 +1,68 @@
+package io.github.stephenjoy98.pulse.data
+
+import io.github.stephenjoy98.pulse.touch.Bucket
+import io.github.stephenjoy98.pulse.touch.BucketKey
+import io.github.stephenjoy98.pulse.touch.GestureKind
+import io.github.stephenjoy98.pulse.touch.HeatGrid
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.ByteArrayOutputStream
+import java.util.zip.DeflaterOutputStream
+
+class DayCountsTest {
+    private val hour = 3_600_000L
+
+    private fun packed(json: String) = ByteArrayOutputStream().also { o -> DeflaterOutputStream(o).use { it.write(json.toByteArray()) } }.toByteArray()
+
+    @Test
+    fun comesBackAsItWas() {
+        val b = Bucket().apply {
+            add(GestureKind.TAP, 0.0, 70, intArrayOf(5))
+            add(GestureKind.LONG_PRESS, 0.0, 700, intArrayOf(HeatGrid.CELLS - 1))
+            add(GestureKind.SWIPE, 0.041, 200, intArrayOf(5, 6, 7))
+        }
+        val key = BucketKey(7 * hour, "app.one", true)
+        val day = DayCounts(mapOf(key to b), mapOf((7 * hour to "app.one") to AppUse(61_000, 2)), mapOf(7 * hour to 3), mapOf("app.one" to "Één \"app\""))
+        val back = DayCounts.fromBytes(day.toBytes())
+        val r = back.touches.getValue(key)
+        assertEquals(listOf(1, 1, 1), listOf(r.taps, r.longPresses, r.swipes))
+        assertEquals(b.metres, r.metres, 1e-9)
+        assertEquals(b.heldMs, r.heldMs)
+        assertArrayEquals(b.tapCells, r.tapCells)
+        assertArrayEquals(b.swipeCells, r.swipeCells)
+        assertEquals(day.use, back.use)
+        assertEquals(day.unlocks, back.unlocks)
+        assertEquals(day.names, back.names)
+    }
+
+    /** What a later Pulse, or one on a computer, may write. */
+    @Test
+    fun skipsWhatItDoesNotKnow() {
+        val day = DayCounts.fromBytes(packed("""{"mouse": [{"h": 0, "clicks": 4}], "use": [{"h": 0, "app": "x.exe", "ms": 5}]}"""))
+        assertTrue(day.touches.isEmpty())
+        assertEquals(5L, day.use.getValue(0L to "x.exe").ms)
+        val other = DayCounts.fromBytes(packed("""{"grid": [50, 50], "touches": [{"h": 0, "app": "a", "taps": 2, "tapCells": [3, 2]}]}""")).touches.values.single()
+        assertEquals(2, other.taps)
+        assertEquals("squares of another grid", 0, other.tapCells.sum())
+    }
+
+    @Test
+    fun daysAreOfUtc() {
+        assertEquals(0L, DayCounts.dayOf(23 * hour))
+        assertEquals(1L, DayCounts.dayOf(24 * hour))
+        assertEquals(-1L, DayCounts.dayOf(-1))
+    }
+
+    /** A full day must stay well within a Firestore document. */
+    @Test
+    fun aBusyDayIsSmall() {
+        val random = kotlin.random.Random(1)
+        val day = DayCounts((0 until 18).flatMap { h -> (0 until 10).map { a ->
+            BucketKey(h * hour, "com.example.app$a", false) to Bucket().apply { repeat(60) { add(GestureKind.TAP, 0.0, 70, intArrayOf(random.nextInt(HeatGrid.CELLS))) } }
+        } }.toMap(), emptyMap(), emptyMap())
+        val size = day.toBytes().size
+        assertTrue("$size bytes", size < 100_000)
+    }
+}

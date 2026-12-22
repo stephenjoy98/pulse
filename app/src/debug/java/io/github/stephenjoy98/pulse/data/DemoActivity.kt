@@ -10,11 +10,20 @@ import io.github.stephenjoy98.pulse.touch.HeatGrid
 import io.github.stephenjoy98.pulse.touch.TouchReader
 import kotlin.random.Random
 
-/** Fills the database with ten made-up days, so the emulator's pictures show pages in use. Debug builds only. */
+/** Fills this phone's counts with [Demo] days. */
 class DemoActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val random = Random(7)
+        Demo.fill(Counts.get(this), 7)
+        finish()
+    }
+}
+
+/** Ten made-up days, so the emulator's pictures show pages in use. Debug builds only. */
+object Demo {
+    /** Fills [counts]; [part] of the touches of the busiest device. */
+    fun fill(counts: Counts, seed: Int, part: Double = 1.0) {
+        val random = Random(seed)
         val now = System.currentTimeMillis()
         val hour = 3_600_000L
         val apps = listOf(
@@ -32,14 +41,12 @@ class DemoActivity : Activity() {
                 if (random.nextInt(6) > share) continue
                 val turned = app.endsWith("youtube") && back % 3 == 0
                 val b = buckets.getOrPut(BucketKey(at, app, turned)) { Bucket() }
-                repeat(random.nextInt(8, 14) * share) { b.touch(random) }
+                repeat((random.nextInt(8, 14) * share * part).toInt()) { b.touch(random) }
                 use[at to app] = AppUse(random.nextLong(1, 4) * share * 60_000, random.nextInt(1, 4))
             }
         }
-        val counts = Counts.get(this)
         counts.add(Batch(1, buckets))
         counts.setUse(0, now, Use(use, unlocks))
-        finish()
     }
 
     /** One touch where thumbs go: the keyboard, the navigation bar, a scroll on the right, or anywhere. */

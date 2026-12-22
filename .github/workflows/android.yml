@@ -149,6 +149,14 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
+      # A Firebase of its own for the backup test, with the real firestore.rules and nothing of the real project.
+      - name: Start the Firebase emulators
+        run: |
+          export JAVA_HOME="$JAVA_HOME_21_X64" PATH="$JAVA_HOME_21_X64/bin:$PATH"
+          nohup npx --yes firebase-tools@14 emulators:start --only auth,firestore --project demo-pulse > firebase.log 2>&1 &
+          for _ in $(seq 60); do curl -s -o /dev/null http://127.0.0.1:8080/ && curl -s -o /dev/null http://127.0.0.1:9099/ && exit 0; sleep 2; done
+          cat firebase.log; exit 1
+
       # Downloading the emulator sometimes fails on GitHub's side ("unknown archive"), so a failed run is tried
       # once more; a second failure (a crash both times, say) fails the job.
       - name: Run on the emulator

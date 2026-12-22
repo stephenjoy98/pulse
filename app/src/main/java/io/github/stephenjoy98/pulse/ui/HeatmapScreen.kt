@@ -46,9 +46,12 @@ import io.github.stephenjoy98.pulse.touch.HeatGrid
 /** What the heatmap is of. */
 data class HeatChoice(val app: String? = null, val period: Period = Period.WEEK, val turned: Boolean = false, val kind: HeatKind = HeatKind.ALL)
 
-/** The big heatmap: of any app, period, way of holding the phone, and of taps or swipes alone. [apps]: most touched first. */
+/**
+ * The big heatmap: of any app, period, way of holding the phone, and of taps or swipes alone. [apps]: most touched first,
+ * [screenRatio]: width / height of the device's screen.
+ */
 @Composable
-fun HeatmapScreen(choice: HeatChoice, grid: IntArray?, apps: List<String>, corner: @Composable () -> Unit, onChoice: (HeatChoice) -> Unit) {
+fun HeatmapScreen(choice: HeatChoice, grid: IntArray?, apps: List<String>, screenRatio: Float, corner: @Composable () -> Unit, onChoice: (HeatChoice) -> Unit) {
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).statusBarsPadding().padding(bottom = dockInset())) {
         Row(Modifier.padding(start = 24.dp, end = 4.dp, top = 8.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("Heatmap", Modifier.weight(1f), MaterialTheme.colorScheme.onBackground, style = MaterialTheme.typography.headlineMedium)
@@ -70,9 +73,9 @@ fun HeatmapScreen(choice: HeatChoice, grid: IntArray?, apps: List<String>, corne
         }
         Box(Modifier.weight(1f).fillMaxWidth().padding(vertical = 12.dp, horizontal = 12.dp), contentAlignment = Alignment.Center) {
             val shape = RoundedCornerShape(28.dp)
-            val ratio = HeatGrid.COLUMNS / HeatGrid.ROWS.toFloat()
+            val ratio = screenRatio.coerceIn(0.3f, 3f)
             // As large as fits: high for an upright phone, wide for a sideways one.
-            val frame = (if (choice.turned) Modifier.fillMaxWidth().aspectRatio(1 / ratio) else Modifier.aspectRatio(ratio, matchHeightConstraintsFirst = true))
+            val frame = Modifier.aspectRatio(if (choice.turned) 1 / ratio else ratio, matchHeightConstraintsFirst = !choice.turned)
                 .clip(shape).border(2.dp, MaterialTheme.colorScheme.outlineVariant, shape)
             if (grid != null) HeatPicture(grid, "Where you touched", frame, choice.turned)
             if (grid != null && grid.all { it == 0 }) Text(

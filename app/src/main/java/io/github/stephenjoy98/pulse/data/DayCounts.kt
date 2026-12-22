@@ -1,0 +1,79 @@
+package io.github.stephenjoy98.pulse.data
+
+import io.github.stephenjoy98.pulse.touch.Bucket
+import io.github.stephenjoy98.pulse.touch.BucketKey
+import io.github.stephenjoy98.pulse.touch.HeatGrid
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.ByteArrayOutputStream
+import java.util.zip.DeflaterOutputStream
+import java.util.zip.InflaterInputStream
+
+/**
+ * The counts of one day of UTC, as they're backed up: JSON, compressed (most of it is squares of the heatmap, which
+ * shrink to about a tenth). Each part says what it is, so a device without a touchscreen can leave out `touches` and
+ * bring parts of its own, which this version skips:
+ *
+ *     {"grid": [36, 78],
+ *      "touches": [{"h": hour, "app": …, "turned": true, "taps": n, "long": n, "swipes": n, "m": metres, "held": ms,
+ *                   "tapCells": [square, n, square, n, …], "swipeCells": […]}],
+ *      "use": [{"h": hour, "app": …, "ms": n, "opens": n}], "unlocks": [{"h": hour, "n": n}], "names": {app: name}}
+ *
+ * Hours are when they began, in ms since 1970. Plain Kotlin, unit-tested.
+ */
+class DayCounts(
+    val touches: Map<BucketKey, Bucket>, val use: Map<Pair<Long, String>, AppUse>, val unlocks: Map<Long, Int>,
+    /** What the apps are called on their device. */
+    val names: Map<String, String> = emptyMap(),
+) {
+    val isEmpty get() = touches.isEmpty() && use.isEmpty() && unlocks.isEmpty()
+    val apps: Set<String> get() = touches.keys.mapTo(HashSet()) { it.app } + use.keys.map { it.second }
+
+    fun withNames(names: Map<String, String>) = DayCounts(touches, use, unlocks, names)
+
+    fun toBytes(): ByteArray {
+        val json = JSONObject()
+        json.put("grid", JSONArray(listOf(HeatGrid.COLUMNS, HeatGrid.ROWS)))
+        json.put("touches", JSONArray(touches.map { (key, b) ->
+            JSONObject().put("h", key.hour).put("app", key.app).put("turned", key.turned).put("taps", b.taps).put("long", b.longPresses)
+                .put("swipes", b.swipes).put("m", b.metres).put("held", b.heldMs).put("tapCells", cells(b.tapCells)).put("swipeCells", cells(b.swipeCells))
+        }))
+        json.put("use", JSONArray(use.map { (key, v) -> JSONObject().put("h", key.first).put("app", key.second).put("ms", v.ms).put("opens", v.opens) }))
+        json.put("unlocks", JSONArray(unlocks.map { (hour, n) -> JSONObject().put("h", hour).put("n", n) }))
+        json.put("names", JSONObject(names))
+        return ByteArrayOutputStream().also { out -> DeflaterOutputStream(out).use { it.write(json.toString().toByteArray()) } }.toByteArray()
+    }
+
+    companion object {
+        const val DAY_MS = 86_400_000L
+
+        /** The day of UTC, counted from 1970. */
+        fun dayOf(time: Long): Long = Math.floorDiv(time, DAY_MS)
+
+        fun fromBytes(bytes: ByteArray): DayCounts {
+            val json = JSONObject(InflaterInputStream(bytes.inputStream()).use { String(it.readBytes()) })
+            fun list(name: String) = json.optJSONArray(name)?.let { a -> List(a.length()) { a.getJSONObject(it) } }.orEmpty()
+            // Another grid can't be put on this one square by square; its totals still count.
+            val sameGrid = json.optJSONArray("grid")?.let { it.optInt(0) == HeatGrid.COLUMNS && it.optInt(1) == HeatGrid.ROWS } ?: false
+            return DayCounts(
+                list("touches").associate { o ->
+                    BucketKey(o.getLong("h"), o.getString("app"), o.optBoolean("turned")) to Bucket().apply {
+                        taps = o.optInt("taps"); longPresses = o.optInt("long"); swipes = o.optInt("swipes")
+                        metres = o.optDouble("m", 0.0); heldMs = o.optLong("held")
+                        if (sameGrid) { read(o.optJSONArray("tapCells"), tapCells); read(o.optJSONArray("swipeCells"), swipeCells) }
+                    }
+                },
+                list("use").associate { o -> (o.getLong("h") to o.getString("app")) to AppUse(o.optLong("ms"), o.optInt("opens")) },
+                list("unlocks").associate { o -> o.getLong("h") to o.optInt("n") },
+                json.optJSONObject("names")?.let { o -> o.keys().asSequence().associateWith { o.getString(it) } }.orEmpty(),
+            )
+        }
+
+        private fun cells(grid: IntArray) = JSONArray().also { a -> grid.forEachIndexed { i, n -> if (n != 0) a.put(i).put(n) } }
+
+        private fun read(from: JSONArray?, grid: IntArray) {
+            if (from == null) return
+            for (i in 0 until from.length() - 1 step 2) from.getInt(i).let { if (it in grid.indices) grid[it] = from.getInt(i + 1) }
+        }
+    }
+}

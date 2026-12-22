@@ -50,9 +50,20 @@ import java.text.NumberFormat
 import java.util.Locale
 import kotlin.math.roundToInt
 
+/** Every page, with the one that Back goes to. */
+enum class Page(val parent: Page?) {
+    TODAY(null), HEATMAP(TODAY), SETTINGS(TODAY),
+    ACCOUNT(SETTINGS), BACKUP(ACCOUNT), DEVICES(ACCOUNT),
+    LOOK(SETTINGS), COUNTING(SETTINGS), PRIVACY(SETTINGS), UPDATES(SETTINGS),
+    ABOUT(SETTINGS), FEATURES(ABOUT), CHANGELOG(ABOUT);
+
+    val tab: Tab? get() = Tab.entries.firstOrNull { it.page == this }
+}
+
 /** The pages in the dock. */
-enum class Tab(val label: String, @DrawableRes val icon: Int) {
-    TODAY("Today", R.drawable.ic_home), HEATMAP("Heatmap", R.drawable.ic_touch_app), SETTINGS("Settings", R.drawable.ic_settings)
+enum class Tab(val page: Page, val label: String, @DrawableRes val icon: Int) {
+    TODAY(Page.TODAY, "Today", R.drawable.ic_home), HEATMAP(Page.HEATMAP, "Heatmap", R.drawable.ic_touch_app),
+    SETTINGS(Page.SETTINGS, "Settings", R.drawable.ic_settings)
 }
 
 private val DOCK_HEIGHT = 64.dp

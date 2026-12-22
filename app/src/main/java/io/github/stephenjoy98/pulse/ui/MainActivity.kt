@@ -1,15 +1,17 @@
 package io.github.stephenjoy98.pulse.ui
 
+import android.app.PendingIntent
+import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -18,6 +20,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -29,33 +32,93 @@ import androidx.lifecycle.repeatOnLifecycle
 import io.github.stephenjoy98.common.haptics.Haptic
 import io.github.stephenjoy98.common.haptics.rememberHaptic
 import io.github.stephenjoy98.common.ui.PredictiveBackPages
+import io.github.stephenjoy98.common.changelog.Changelog
+import io.github.stephenjoy98.common.changelog.Release
+import io.github.stephenjoy98.common.changelog.WhatsNewSheet
+import io.github.stephenjoy98.pulse.BuildConfig
 import io.github.stephenjoy98.pulse.Connection
+import io.github.stephenjoy98.pulse.cloud.SyncWorker
+import io.github.stephenjoy98.pulse.data.Devices
+import io.github.stephenjoy98.pulse.update.UpdateWorker
+import io.github.stephenjoy98.pulse.update.Updater
 import io.github.stephenjoy98.pulse.data.Collector
 import io.github.stephenjoy98.pulse.data.Counts
 import io.github.stephenjoy98.pulse.data.Period
 import io.github.stephenjoy98.pulse.data.Prefs
 import io.github.stephenjoy98.pulse.data.Today
 import io.github.stephenjoy98.pulse.data.Usage
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
+    private var stoppedAt = 0L
+    /** A page a notification asks for. */
+    private val requested = mutableStateOf<String?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        setContent { PulseTheme { App() } }
+        if (savedInstanceState == null) requested.value = intent?.getStringExtra(EXTRA_OPEN)
+        setContent { PulseTheme { App(requested.value) { requested.value = null } } }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        requested.value = intent.getStringExtra(EXTRA_OPEN)
+    }
+
+    override fun onStart() {
+        super.onStart()
+        // Back after a while away counts as opening Pulse again: a new version may be offered once more.
+        if (stoppedAt > 0 && System.currentTimeMillis() - stoppedAt > NEW_SESSION_AFTER_MS) UpdatePrompt.offeredThisSession = false
+        UpdateWorker.runNow(this)
+        SyncWorker.onOpen(this)
     }
 
     override fun onResume() {
         super.onResume()
         Connection.check()
+        Updater.inForeground = true
+        // An update still "installing" when you come back means Android's confirmation was missed: offer it again.
+        if (Updater.resumeMissedInstall()) UpdatePrompt.offeredThisSession = false
+    }
+
+    override fun onPause() {
+        super.onPause()
+        Updater.inForeground = false
+    }
+
+    override fun onStop() {
+        super.onStop()
+        stoppedAt = System.currentTimeMillis()
+        // An update downloaded while Pulse was open installs once you leave it.
+        if (Prefs.autoUpdate.value) {
+            val app = applicationContext
+            CoroutineScope(Dispatchers.IO).launch { Updater.installIfWaiting(app) }
+        }
+    }
+
+    companion object {
+        private const val EXTRA_OPEN = "open"
+        const val OPEN_UPDATES = "updates"
+        private const val NEW_SESSION_AFTER_MS = 30 * 60_000L
+
+        /** A tap target for notifications; each page has its own request code and action, so their intents stay apart. */
+        fun openIntent(context: Context, page: String?): PendingIntent {
+            val intent = Intent(context, MainActivity::class.java)
+                .setAction("open.${page ?: "app"}")
+                .apply { if (page != null) putExtra(EXTRA_OPEN, page) }
+                .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            return PendingIntent.getActivity(context, (page ?: "app").hashCode(), intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        }
     }
 }
 
 @Composable
-private fun App() {
+private fun App(requested: String?, onHandled: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val haptic = rememberHaptic()
@@ -63,7 +126,13 @@ private fun App() {
     val counting by Prefs.counting.collectAsStateWithLifecycle()
     val version by Counts.version.collectAsStateWithLifecycle()
     var usageAllowed by remember { mutableStateOf(Usage.allowed(context)) }
-    var tab by rememberSaveable { mutableStateOf(Tab.TODAY) }
+    val viewed by Devices.viewed.collectAsStateWithLifecycle()
+    val others by Devices.others.collectAsStateWithLifecycle()
+    val ownName by Devices.name.collectAsStateWithLifecycle()
+    var page by rememberSaveable { mutableStateOf(Page.TODAY) }
+    val saved = rememberSaveableStateHolder()
+    var whatsNew by remember { mutableStateOf<List<Release>?>(null) }
+    var picking by remember { mutableStateOf(false) }
     /** Opens by itself once, on a new phone: the icon alone wouldn't tell what to do first. */
     var sheet by rememberSaveable { mutableStateOf(!Prefs.introShown) }
     var backwards by remember { mutableStateOf(false) }
@@ -87,12 +156,41 @@ private fun App() {
         }
     }
 
-    val today by produceState<Today?>(null, version, day) { value = withContext(Dispatchers.IO) { Today.load(Counts.get(context)) } }
-    val grid by produceState<IntArray?>(null, version, day, choice) {
-        value = withContext(Dispatchers.IO) { Counts.get(context).heat(choice.period.from(), Long.MAX_VALUE, choice.app, choice.turned, choice.kind) }
+    LaunchedEffect(requested) {
+        if (requested == MainActivity.OPEN_UPDATES) { backwards = false; page = Page.UPDATES }
+        if (requested != null) onHandled()
     }
-    val apps by produceState(emptyList<String>(), version, day) {
-        value = withContext(Dispatchers.IO) { Counts.get(context).byApp(0, Long.MAX_VALUE).map { it.first } }
+    LaunchedEffect(Unit) {
+        val last = Prefs.lastSeenVersion
+        if (last != null && last != BuildConfig.VERSION_NAME) {
+            whatsNew = Changelog.whatsNew(Changelog.load(context), last, BuildConfig.VERSION_NAME).ifEmpty { null }
+        }
+        Prefs.lastSeenVersion = BuildConfig.VERSION_NAME
+    }
+
+    // Heatmaps are of one screen: with all devices chosen, this one's.
+    val pictured = if (viewed == Devices.ALL) null else viewed
+    val other = others.firstOrNull { it.id == pictured }
+    val self = remember(ownName) { Devices.self() }
+    val today by produceState<Today?>(null, version, day, viewed, others) {
+        value = withContext(Dispatchers.IO) { Today.load(Devices.sources(context, viewed)) }
+    }
+    val grid by produceState<IntArray?>(null, version, day, choice, pictured, others) {
+        value = withContext(Dispatchers.IO) {
+            Devices.sources(context, pictured).first().counts.heat(choice.period.from(), Long.MAX_VALUE, choice.app, choice.turned, choice.kind)
+        }
+    }
+    val apps by produceState(emptyList<String>(), version, day, pictured, others) {
+        value = withContext(Dispatchers.IO) { Devices.sources(context, pictured).first().counts.byApp(0, Long.MAX_VALUE).map { it.first } }
+    }
+
+    fun open(to: Page) { backwards = false; page = to }
+    fun back() {
+        val from = page
+        backwards = true
+        page = from.parent ?: return
+        // Opened again, a page starts at its top; the tabs stay where they were.
+        if (from.tab == null) saved.removeState(from)
     }
 
     val allowUsage: () -> Unit = {
@@ -108,23 +206,47 @@ private fun App() {
         }
     }
 
-    val corner: @Composable () -> Unit = { ConnectionIcon(CountingState.of(connection, counting)) { sheet = true } }
-    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+    val icon: @Composable () -> Unit = { ConnectionIcon(CountingState.of(connection, counting)) { sheet = true } }
+    val corner: @Composable () -> Unit = {
+        if (others.isNotEmpty()) DevicePill(if (page == Page.TODAY && viewed == Devices.ALL) null else other ?: self) { picking = true }
+        icon()
+    }
+    // A Surface, not only a background: it also makes text and icons on pages without a Scaffold readable in the dark.
+    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+      Box {
         PredictiveBackPages(
-            current = tab, previous = Tab.TODAY, canGoBack = tab != Tab.TODAY, backwards = backwards,
-            onBack = { backwards = true; tab = Tab.TODAY },
+            current = page, previous = page.parent ?: page, canGoBack = page.parent != null, backwards = backwards, onBack = ::back,
         ) { shown ->
-            when (shown) {
-                Tab.TODAY -> TodayScreen(
-                    today, usageAllowed, corner,
-                    onHeatmap = { app -> backwards = false; choice = HeatChoice(app, Period.TODAY); tab = Tab.HEATMAP },
-                    onUsage = allowUsage,
-                )
-                Tab.HEATMAP -> HeatmapScreen(choice, grid, apps, corner) { choice = it }
-                Tab.SETTINGS -> SettingsScreen(connection, counting, usageAllowed, corner, allowUsage)
+            saved.SaveableStateProvider(shown) {
+                when (shown) {
+                    Page.TODAY -> TodayScreen(
+                        today, usageAllowed, corner,
+                        onHeatmap = { app -> choice = HeatChoice(app, Period.TODAY); open(Page.HEATMAP) },
+                        onUsage = allowUsage, other = other, onDevice = { d -> Devices.view(d.id.takeIf { it != self.id }) },
+                    )
+                    Page.HEATMAP -> HeatmapScreen(choice, grid, apps, (other ?: self).screenRatio, corner) { choice = it }
+                    Page.SETTINGS -> SettingsScreen(connection, counting, icon, ::open)
+                    Page.ACCOUNT -> AccountScreen(::open, ::back)
+                    Page.BACKUP -> BackupScreen(::back)
+                    Page.DEVICES -> DevicesScreen(::back)
+                    Page.LOOK -> LookScreen(::back)
+                    Page.COUNTING -> CountingScreen(connection, counting, usageAllowed, allowUsage, ::back)
+                    Page.PRIVACY -> PrivacyScreen(::back)
+                    Page.UPDATES -> UpdatesScreen(::back)
+                    Page.ABOUT -> AboutScreen(::back, ::open)
+                    Page.FEATURES -> FeaturesScreen(::back)
+                    Page.CHANGELOG -> ChangelogScreen(::back)
+                }
             }
         }
-        Dock(tab, { backwards = it.ordinal < tab.ordinal; tab = it }, Modifier.align(Alignment.BottomCenter))
+        page.tab?.let { tab ->
+            Dock(tab, { backwards = it.ordinal < tab.ordinal; page = it.page }, Modifier.align(Alignment.BottomCenter))
+        }
         if (sheet) ConnectionSheet(connection, counting) { sheet = false; Prefs.setIntroShown() }
+        if (picking) DevicesSheet(viewed, others, all = page == Page.TODAY, { picking = false }, Devices::view)
+        whatsNew?.let { WhatsNewSheet(it) { whatsNew = null } }
+        // A newer version is offered on Today, once per session, never over another sheet.
+        UpdateSheet(onHome = page == Page.TODAY && !sheet && !picking && whatsNew == null)
+      }
     }
 }

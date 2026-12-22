@@ -7,3 +7,5 @@ local.properties
 captures/
 .kotlin/
 app/google-services.json
+*-debug.log
+firebase.log

@@ -1,7 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <application>
+    <!-- Plain http, for the local Firebase the emulator test uses. -->
+    <application android:usesCleartextTraffic="true">
         <activity android:name=".touch.FieldsActivity" android:exported="true" android:launchMode="standard" />
         <activity android:name=".data.DemoActivity" android:exported="true" />
+        <activity android:name=".cloud.CloudTestActivity" android:exported="true" />
+        <provider android:name=".cloud.TestFirebase" android:authorities="${applicationId}.testfirebase" android:exported="false" />
     </application>
 </manifest>

@@ -15,7 +15,10 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.platform.LocalContext
+import io.github.stephenjoy98.pulse.data.Device
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -54,6 +57,8 @@ import kotlin.math.roundToInt
 @Composable
 fun TodayScreen(
     today: Today?, usageAllowed: Boolean, corner: @Composable () -> Unit, onHeatmap: (app: String?) -> Unit, onUsage: () -> Unit,
+    /** Set when another device is shown. */
+    other: Device?, onDevice: (Device) -> Unit,
 ) {
     val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     Scaffold(
@@ -67,8 +72,12 @@ fun TodayScreen(
     ) { padding ->
         Column(Modifier.verticalScroll(rememberScrollState()).padding(padding).padding(bottom = dockInset())) {
             if (today == null) return@Column
+            if (other != null) Text(
+                "${other.name} · up to date as of ${moment(LocalContext.current, other.upTo)}", style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
+            )
             Column(Modifier.padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Total(today) { onHeatmap(null) }
+                Total(today, if (today.heat == null) null else ({ onHeatmap(null) }))
                 Row(Modifier.height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Stat(R.drawable.ic_route, distance(today.touches.metres), "finger travel", Modifier.weight(1f))
                     Stat(
@@ -81,16 +90,17 @@ fun TodayScreen(
                     )
                 }
                 Hours(today.hours)
-                if (today.apps.isNotEmpty()) MostTouched(today, onHeatmap)
+                if (today.devices.isNotEmpty()) ByDevice(today, usageAllowed, onDevice)
+                if (today.apps.isNotEmpty()) MostTouched(today, onHeatmap.takeIf { today.heat != null })
             }
         }
     }
 }
 
 @Composable
-private fun Total(today: Today, onClick: () -> Unit) = Card(Modifier.fillMaxWidth()) {
+private fun Total(today: Today, onClick: (() -> Unit)?) = Card(Modifier.fillMaxWidth()) {
     val grey = MaterialTheme.colorScheme.onSurfaceVariant
-    Row(Modifier.clickable(onClick = tapped(onClick = onClick)).padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row((if (onClick != null) Modifier.clickable(onClick = tapped(onClick = onClick)) else Modifier).padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(number(today.touches.all), style = MaterialTheme.typography.displayLarge, fontWeight = FontWeight.SemiBold, maxLines = 1)
             val usual = today.moreThanUsual?.let {
@@ -110,7 +120,8 @@ private fun Total(today: Today, onClick: () -> Unit) = Card(Modifier.fillMaxWidt
                 }
             }
         }
-        HeatPicture(
+        // Several devices have several screens, so there's no picture of them together.
+        if (today.heat != null) HeatPicture(
             today.heat, "Where you touched today",
             Modifier.padding(start = 12.dp).width(74.dp).aspectRatio(HeatGrid.COLUMNS / HeatGrid.ROWS.toFloat()).clip(RoundedCornerShape(12.dp)),
         )
@@ -156,8 +167,36 @@ private fun Hours(hours: IntArray) = Card(Modifier.fillMaxWidth()) {
     }
 }
 
+/** Each device's share, as bars against the most touched one. */
 @Composable
-private fun MostTouched(today: Today, onApp: (String) -> Unit) = Column {
+private fun ByDevice(today: Today, usageAllowed: Boolean, onDevice: (Device) -> Unit) = Column {
+    Heading("By device")
+    val most = today.devices.maxOf { it.touches }.coerceAtLeast(1)
+    val grey = MaterialTheme.colorScheme.onSurfaceVariant
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        today.devices.forEachIndexed { i, share ->
+            Surface(shape = tileShape(i, today.devices.size, cardCorner()), color = MaterialTheme.colorScheme.surfaceContainer) {
+                Row(
+                    Modifier.fillMaxWidth().clickable(onClick = tapped { onDevice(share.device) }).padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    MaterialIcon(share.device.kind.icon, null, tint = grey)
+                    Column(Modifier.weight(1f).padding(horizontal = 16.dp)) {
+                        Text(share.device.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Box(Modifier.padding(vertical = 6.dp).fillMaxWidth().height(5.dp).background(MaterialTheme.colorScheme.surfaceContainerHighest, CircleShape)) {
+                            Box(Modifier.fillMaxWidth(share.touches / most.toFloat()).fillMaxHeight().background(BarColour, CircleShape))
+                        }
+                        if (usageAllowed || share.screenMs > 0) Text(duration(share.screenMs), style = MaterialTheme.typography.bodyMedium, color = grey)
+                    }
+                    Text(number(share.touches), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MostTouched(today: Today, onApp: ((String) -> Unit)?) = Column {
     Heading("Most touched")
     val shown = today.apps.take(8)
     // SettingsGroup brings its own side padding, so these tiles are laid out here.
@@ -169,7 +208,7 @@ private fun MostTouched(today: Today, onApp: (String) -> Unit) = Column {
                 color = MaterialTheme.colorScheme.surfaceContainer,
             ) {
                 Row(
-                    Modifier.fillMaxWidth().clickable(onClick = tapped { onApp(app) }).padding(horizontal = 16.dp, vertical = 12.dp),
+                    Modifier.fillMaxWidth().then(if (onApp != null) Modifier.clickable(onClick = tapped { onApp(app) }) else Modifier).padding(horizontal = 16.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     AppIcon(info, 40.dp)

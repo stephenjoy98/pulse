@@ -4,7 +4,7 @@
 app/src/main/
   aidl/…/touch/ITouchReader.aidl   what the app asks of the reader process
   java/io/github/stephenjoy98/pulse/
-    PulseApp        starts Prefs, Connection, the 15-minute Collector and the vibration engine
+    PulseApp        starts Prefs, Devices, Account, Connection, the background jobs and the vibration engine
     Connection      Shevery/Shizuku: connected → allowed → reader process started; counting on/off, fetching totals
     touch/          runs in the reader process
       TouchService  the class Shevery starts by name
@@ -16,18 +16,32 @@ app/src/main/
       Bucket        totals of one hour, app and way of holding; Batch, Cells: their bytes (plain Kotlin)
       HeatGrid      36 x 78 squares: a finger's path, smoothing, turning      (plain Kotlin)
     data/
-      Counts        the database, and every question the pages ask it
+      Counts        a database with one device's counts, and every question the pages ask it
+      DayCounts     a day of counts as it's backed up                         (plain Kotlin)
+      Devices       this device and the others in the account, and which one is looked at
       Collector     moves totals from the reader to Counts
       Usage, Use    screen time, opens, unlocks from Android's usage history; Use does the sums (plain Kotlin)
       Period        Today, This week…; Today: what that page shows
       Prefs, AppNames
+    cloud/          FirebaseGate (is there a project?), Account (sign-in), Backup, SyncWorker (daily and on opening)
+    update/         Updater, UpdateWorker, InstallReceiver: new versions from GitHub's releases
     ui/
-      MainActivity  the pages of the dock, and refreshing while open
+      MainActivity  shows the current Page, what's new and updates, and refreshes while open
       ConnectionIcon  the icon at the top of every page, and the sheet that says what's needed
-      TodayScreen, HeatmapScreen, SettingsScreen, HeatPicture, Parts (dock, cards, numbers), Report
-app/src/debug/      ReaderMain runs TouchReader from an ADB shell; FieldsActivity and DemoActivity, for the emulator test
+      DevicePicker  the pill with the device's name, and its sheet; only there with two or more devices
+      SettingsScreen (the list, look, counting, privacy), AccountScreens (account, backup, devices)
+      TodayScreen, HeatmapScreen, UpdatesScreen, AboutScreen, HeatPicture, Parts (Page, dock, cards, numbers), Report
+app/src/debug/      ReaderMain runs TouchReader from an ADB shell; FieldsActivity, DemoActivity, CloudTestActivity and
+                    TestFirebase, for the emulator test
 app-common/                        shared theme, tiles, icons, vibration (git submodule)
 ```
+
+## Pages
+
+`Page` (in Parts.kt) lists every page with its parent, which is where Back goes. To add one: an entry there, a line in
+`App`'s `when`, and a tile that opens it. Settings is a tree of short pages, in the same order as in the other apps to
+come: account (with Backup and Devices inside), look and feel, the app's own sections, updates, About.
+A new feature also goes into CHANGELOG, README, `FEATURES` in AboutScreen and the emulator test.
 
 ## Two processes
 
@@ -71,8 +85,25 @@ Shizuku's permission just when its compatibility stub is installed.
 ## Storage and background jobs
 
 `counts.db` (see `Counts`): `touches` per hour, app and turned, with the grids as (square, count) pairs; `app_use` and
-`unlocks` per hour; `meta` for the last batch and how far usage was read. Settings are in the `pulse` preferences.
-One WorkManager job, `collect`, every 15 minutes.
+`unlocks` per hour; `meta` for the last batch and how far usage was read; `changed` and `uploaded` for the backup.
+Every other device in the account has a file of its own with the same tables, `device-<id>.db`. Settings and the list of
+devices are in the `pulse` preferences. WorkManager jobs: `collect` every 15 minutes, `backup` every day, `update-check`
+every 6 hours, and the last two also when Pulse is opened.
+
+## Backup and devices
+
+Firestore, readable only by its owner (`firestore.rules`): `users/{uid}/devices/{device}` with a document per device and
+under it `days/{day}-{part}`, one day of UTC as `DayCounts` writes it. A device's id is random, made on first start.
+
+- `Counts` marks every day it changes. `Backup.backUp` uploads those days, then the device's own document, then downloads
+  the days other devices wrote since last time, by the server's clock.
+- Each device writes only under its own id and nothing is merged. Sums over devices are made when a page asks for them
+  (`Today.load`), and a heatmap is always of one device.
+- After reinstalling, the phone has a new id. Restore offers the backups of the same model; the phone takes that id
+  over, adds what it counted since, and deletes what it uploaded under the new id. Everything is downloaded before
+  anything changes, and stored in one transaction.
+- Changing the format: new parts of `DayCounts` can simply be added, older versions skip them. Anything older versions
+  would misread needs a higher `Backup.FORMAT`; they leave such devices out.
 
 ## Checks
 
@@ -80,3 +111,5 @@ One WorkManager job, `collect`, every 15 minutes.
 of the pages with made-up counts, then taps the emulator's touchscreen and checks the reader's counts: in an ordinary
 box, a password box, a PIN box, the home screen and the lock screen. Last, the whole way through the real Shevery with
 the release build, also with Pulse closed.
+The backup is tested against Firebase's own emulators with the real rules: two made-up devices, all devices together,
+and reinstalling and restoring, which must give the same counts.
