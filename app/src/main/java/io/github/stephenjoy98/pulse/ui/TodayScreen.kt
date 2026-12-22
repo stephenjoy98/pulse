@@ -48,7 +48,7 @@ import kotlin.math.roundToInt
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TodayScreen(
-    today: Today?, usageAllowed: Boolean, corner: @Composable () -> Unit, onHeatmap: () -> Unit, onApp: (String) -> Unit, onUsage: () -> Unit,
+    today: Today?, usageAllowed: Boolean, corner: @Composable () -> Unit, onHeatmap: () -> Unit, onApp: (String) -> Unit, onReport: () -> Unit, onUsage: () -> Unit,
     /** Set when another device is shown. */
     other: Device?, onDevice: (Device) -> Unit,
 ) {
@@ -78,7 +78,7 @@ fun TodayScreen(
                         if (usageAllowed) "unlocks" else "for unlocks", Modifier.weight(1f), if (usageAllowed) null else onUsage,
                     )
                 }
-                BarChart(Bars("Hour by hour", Bars.HOURS, today.hours, Bars.busiest(today.hours)))
+                BarChart(Bars("Hour by hour", Bars.HOURS, today.hours, Bars.busiest(today.hours)), onReport)
                 if (today.devices.isNotEmpty()) ByDevice(today, usageAllowed, onDevice)
                 if (today.apps.isNotEmpty()) MostTouched(today, onApp)
             }

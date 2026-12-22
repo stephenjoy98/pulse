@@ -3,6 +3,14 @@
 Everything that changes in Pulse, newest first. Versions follow [Semantic Versioning](https://semver.org): the first
 number goes up when something you rely on stops working the same way, the second for new features, the third for fixes.
 
+## [0.5.0] - 2026-12-22
+
+### Added
+
+- Report: touches, taps and swipes, screen time and top app by the hour, day, week or month. A grid shows which hours of
+  the week you touch the phone most, and arrows go back to earlier weeks. Tap "Hour by hour" on Today to open it.
+- Save the report as a CSV for a spreadsheet or as a PDF, or share it.
+
 ## [0.4.0] - 2026-12-22
 
 ### Added

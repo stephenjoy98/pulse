@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.stephenjoy98.common.haptics.Haptic
 import io.github.stephenjoy98.common.haptics.rememberHaptic
+import io.github.stephenjoy98.common.haptics.tapped
 import io.github.stephenjoy98.common.theme.LocalExpressive
 import io.github.stephenjoy98.common.theme.effectsSpring
 import io.github.stephenjoy98.common.theme.fastSpatialSpring
@@ -64,6 +65,7 @@ enum class Page(val parent: Page?) {
     TODAY(null), HEATMAP(TODAY), APPS(TODAY), RECORDS(TODAY), SETTINGS(TODAY),
     /** One app; Back goes to where it was opened from. */
     APP(APPS),
+    REPORT(TODAY),
     ACCOUNT(SETTINGS), BACKUP(ACCOUNT), DEVICES(ACCOUNT),
     LOOK(SETTINGS), COUNTING(SETTINGS), PRIVACY(SETTINGS), NOT_COUNTED(PRIVACY), UPDATES(SETTINGS),
     ABOUT(SETTINGS), FEATURES(ABOUT), CHANGELOG(ABOUT);
@@ -156,16 +158,17 @@ fun DeviceLine(other: Device) = Text(
     color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
 )
 
-/** Touches over time as bars, the highest in yellow. */
+/** Touches over time as bars, the highest in yellow. [onClick]: opens more about it. */
 @Composable
-fun BarChart(bars: Bars) = Card(Modifier.fillMaxWidth()) {
+fun BarChart(bars: Bars, onClick: (() -> Unit)? = null) = Card(Modifier.fillMaxWidth()) {
     val grey = MaterialTheme.colorScheme.onSurfaceVariant
     val most = bars.values.max()
     val highest = if (most > 0) bars.values.indexOf(most) else -1
-    Column(Modifier.padding(18.dp)) {
-        Row {
+    Column((if (onClick != null) Modifier.clickable(onClickLabel = "Open the report", onClick = tapped(onClick = onClick)) else Modifier).padding(18.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
             Text(bars.title, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
             Text(bars.note, style = MaterialTheme.typography.bodyMedium, color = grey)
+            if (onClick != null) MaterialIcon(R.drawable.ic_chevron_right, null, Modifier.padding(start = 4.dp).size(20.dp), grey)
         }
         val gap = if (bars.values.size <= 12) 4.dp else 3.dp
         Row(

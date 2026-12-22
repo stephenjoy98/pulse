@@ -17,7 +17,7 @@ Expressive motion, app-common haptics and tiles, the shared About page and apps 
   `tools/make_launcher_icon.py`.
 - Signing: `app/signing/dev.keystore` (pkcs12, alias `dev`, password `pulsedev`), debug and release. SHA-1
   `D0:86:FC:42:E6:D9:3E:EC:F1:B8:F2:0C:24:4F:DA:17:7A:D0:7A:40`.
-- Version only in `gradle.properties` → `appVersion` (currently **0.4.0**), with a CHANGELOG entry.
+- Version only in `gradle.properties` → `appVersion` (currently **0.5.0**), with a CHANGELOG entry.
 
 ## Decisions
 
@@ -57,7 +57,8 @@ taps, swipes, no lost events. Order of the rest, all in 0.x: (1) 0.2.0 hourly co
 hourly report; (3) letter counts and "How Pulse counts"; (4) Backup, updates, full Settings, About:
 done early, in 0.3.0.
 - 0.4.0: Apps, one app's page, Records, apps not counted. **"Busiest hour" instead of the mockup's "Fastest minute"**
-  (user, 2026-12-22), since an hour is the smallest step. Next: the hourly report, then letter counts.
+  (user, 2026-12-22), since an hour is the smallest step.
+- 0.5.0: the hourly report (mockup 9), opened from "Hour by hour" on Today. Next: letter counts.
 - 0.2.0 was never sent to the user; 0.3.0 was.
 - Not built yet of the approved mockups: "Include letter counts" on the Backup page and letters in Counting (with letter
   counts), "How Pulse counts", and Delete counts in Privacy.

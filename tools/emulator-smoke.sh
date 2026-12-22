@@ -150,6 +150,42 @@ shot 07-heatmap-apps 3
 adb shell input keyevent KEYCODE_BACK
 tap desc "Today"
 adb shell input swipe 540 700 540 1900 400
+# The report, and what it saves.
+tap text "Hour by hour"
+shot 07j-report 4
+tap desc "Earlier week"; sleep 1
+shot 07k-report-earlier 2
+tap desc "Later week"
+tap desc "Share"; shot 07l-report-share 2
+adb shell input keyevent KEYCODE_BACK; sleep 1
+save_as() { # Saves the page shown as $1 through Android's own file picker, and fetches it as $2.
+    local try file=""
+    adb shell 'rm -f /sdcard/Download/pulse-by-*'
+    # The buttons are at the end of the list.
+    for try in 1 2 3 4 5 6 7 8 9 10 11 12; do
+        [ -n "$(centre_of "Save as $1")" ] && break
+        adb shell input swipe 540 1900 540 300 150; sleep 1
+    done
+    tap text "Save as $1"; sleep 4
+    [ -n "$(centre_of "SAVE")" ] && tap text "SAVE" || tap text "Save"
+    sleep 4
+    file=$(adb shell 'ls /sdcard/Download/pulse-by-*' | tr -d '\r' | head -n1)
+    adb pull "$file" "$OUT/$2" > /dev/null 2>&1 || { note "REPORT: no $1 was saved"; FAILED=1; }
+}
+save_as PDF report-hour.pdf
+shot 07m-report-end 1
+save_as CSV report-hour.csv
+adb logcat -c; adb shell am start -W -n "$PKG/.cloud.CloudTestActivity" --es do totals > /dev/null; sleep 4
+ALL=$(adb logcat -d -s CloudTest:I | sed -n 's/.*touches \([0-9]*\) heat.*/\1/p' | tail -n1)
+SUM=$(tr -d '\r' < "$OUT/report-hour.csv" | awk -F, 'NR > 1 { n += $2 } END { print n + 0 }')
+note "report: the CSV has $SUM touches, Pulse has $ALL"
+[ -n "$ALL" ] && [ "$SUM" = "$ALL" ] || { note "REPORT: they should be the same"; FAILED=1; }
+[ "$(head -c 4 "$OUT/report-hour.pdf")" = "%PDF" ] || { note "REPORT: that's no PDF"; FAILED=1; }
+adb shell am start -W -n "$PKG/.ui.MainActivity" > /dev/null; sleep 2
+for _ in 1 2 3 4 5 6 7 8; do adb shell input swipe 540 500 540 1900 150; done; sleep 1
+tap text "Day"; shot 07n-report-day 3
+tap text "Month"; shot 07o-report-month 3
+tap desc "Back"; sleep 1
 # Apps, one app upright and one mostly held sideways, and Records.
 tap desc "Apps"
 shot 07b-apps 3
@@ -282,8 +318,8 @@ taps() { for _ in $(seq "$1"); do press "$2" "$3" 1; press "$2" "$3" 0; sleep 0.
 field() { adb shell am force-stop "$PKG"; adb shell am start -W -n "$PKG/.touch.FieldsActivity" --ez "$1" true > /dev/null; sleep 5; }
 adb shell am start -W -n "$PKG/.ui.MainActivity" > /dev/null; sleep 4
 adb shell input keyevent KEYCODE_BACK; sleep 1 # the sheet that opens on a new phone
-# On the bars of "Hour by hour", which do nothing.
-taps 3 540 1700
+# On the "finger travel" card, which does nothing.
+taps 3 180 1230
 press 300 1800 1; for y in 1600 1400 1200 1000 800; do press 300 $y 1; done; press 300 800 0; sleep 1
 # Typing: two keys in an ordinary box count, in a password or PIN box they don't.
 field plain; shot 10-typing 1; taps 2 540 1900
@@ -337,8 +373,8 @@ if [ -n "$SHEVERY" ]; then
     sleep 12
     tap text "Start counting"
     shot 22-counting 3
-    # On the bars of "Hour by hour", which do nothing.
-    taps 3 540 1700
+    # On the "finger travel" card, which does nothing.
+    taps 3 180 1230
     press 300 2000 1; for y in 1900 1800 1700 1600; do press 300 $y 1; done; press 300 1600 0
     shot 23-counted 8
     adb shell ps -A -o USER,PID,NAME | grep -i 'shizuku\|shevery\|pulse' | tee -a "$NOTES"

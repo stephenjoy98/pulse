@@ -251,6 +251,7 @@ private fun App(requested: String?, onHandled: () -> Unit) {
                     Page.TODAY -> TodayScreen(
                         today, usageAllowed, corner,
                         onHeatmap = { choice = HeatChoice(null, Period.TODAY); open(Page.HEATMAP) }, onApp = { openApp(it, Period.TODAY) },
+                        onReport = { open(Page.REPORT) },
                         onUsage = allowUsage, other = other, onDevice = { d -> Devices.view(d.id.takeIf { it != self.id }) },
                     )
                     Page.HEATMAP -> HeatmapScreen(choice, grid, apps, (other ?: self).screenRatio, corner) { choice = it }
@@ -264,6 +265,7 @@ private fun App(requested: String?, onHandled: () -> Unit) {
                             onHeatmap = { turned -> choice = HeatChoice(name, Period.entries[appPeriod], turned); open(Page.HEATMAP) }, onBack = ::back,
                         )
                     }
+                    Page.REPORT -> ReportScreen(viewed, other, day, ::back)
                     Page.RECORDS -> RecordsScreen(records, other, corner)
                     Page.NOT_COUNTED -> NotCountedScreen(::back)
                     Page.SETTINGS -> SettingsScreen(connection, counting, icon, ::open)

@@ -23,6 +23,7 @@ app/src/main/
       Usage, Use    screen time, opens, unlocks from Android's usage history; Use does the sums (plain Kotlin)
       Period        Today, This week…; Today: what that page shows
       Apps          AppTotals, AppDetail, Bars: what the Apps page and an app's own page show
+      Report        lines by hour, day, week or month, and the CSV         (plain Kotlin)
       Records       bests and milestones, worked out from all hours each time
       Prefs, AppNames
     cloud/          FirebaseGate (is there a project?), Account (sign-in), Backup, SyncWorker (daily and on opening)
@@ -32,7 +33,9 @@ app/src/main/
       ConnectionIcon  the icon at the top of every page, and the sheet that says what's needed
       DevicePicker  the pill with the device's name, and its sheet; only there with two or more devices
       SettingsScreen (the list, look, counting, privacy), AccountScreens (account, backup, devices)
-      TodayScreen, HeatmapScreen, AppsScreen (list, one app, apps not counted), RecordsScreen, UpdatesScreen, AboutScreen, HeatPicture, Parts (Page, dock, cards, numbers), Report
+      TodayScreen, HeatmapScreen, AppsScreen (list, one app, apps not counted), RecordsScreen,
+      ReportScreen (page, saving, sharing), ReportPdf (draws the PDF), UpdatesScreen, AboutScreen, HeatPicture, Parts (Page, dock, cards, numbers),
+      Report (what Copy report copies about the connection)
 app/src/debug/      ReaderMain runs TouchReader from an ADB shell; FieldsActivity, DemoActivity, CloudTestActivity and
                     TestFirebase, for the emulator test
 app-common/                        shared theme, tiles, icons, vibration (git submodule)

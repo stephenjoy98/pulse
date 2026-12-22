@@ -248,6 +248,17 @@ class Counts private constructor(context: Context, file: String) : SQLiteOpenHel
     fun hourTotals(): Map<Long, HourTotal> = readableDatabase.rawQuery("SELECT hour, SUM(taps + long_presses + swipes), SUM(metres) FROM touches GROUP BY hour", null)
         .use { c -> buildMap { while (c.moveToNext()) put(c.getLong(0), HourTotal(c.getInt(1), c.getDouble(2))) } }
 
+    /** Each app in each hour: its touches and its time come as separate entries. */
+    fun appHours(from: Long, to: Long): List<AppHour> = buildList {
+        readableDatabase.rawQuery("SELECT hour, app, taps, long_presses, swipes, metres FROM touches WHERE hour >= ? AND hour < ?", range(from, to))
+            .use { c -> while (c.moveToNext()) add(AppHour(c.getLong(0), c.getString(1), Touches(c.getInt(2), c.getInt(3), c.getInt(4), c.getDouble(5)))) }
+        readableDatabase.rawQuery("SELECT hour, app, ms FROM app_use WHERE hour >= ? AND hour < ?", range(from, to))
+            .use { c -> while (c.moveToNext()) add(AppHour(c.getLong(0), c.getString(1), ms = c.getLong(2))) }
+    }
+
+    fun unlocksByHour(from: Long, to: Long): Map<Long, Int> = readableDatabase.rawQuery("SELECT hour, n FROM unlocks WHERE hour >= ? AND hour < ?", range(from, to))
+        .use { c -> buildMap { while (c.moveToNext()) put(c.getLong(0), c.getInt(1)) } }
+
     /** Every app that was touched or in front, with its totals. */
     fun apps(from: Long, to: Long): List<AppTotals> {
         val touches = readableDatabase.rawQuery(

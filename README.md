@@ -3,7 +3,7 @@
 An Android app that counts your taps and swipes in every app and draws them as a heatmap of your screen, in the spirit
 of WhatPulse.
 
-**0.4 is a test version.** Reports and letter counts are still to come.
+**0.5 is a test version.** Letter counts are still to come.
 
 ## What it does now
 
@@ -18,6 +18,7 @@ of WhatPulse.
 - **Apps**: by touches, time, touches a minute or how often you opened them, with a page for each: its own heatmap, how
   much is swiping, finger travel, day by day. You can leave apps out of the counts.
 - **Records**: your busiest day and hour, longest day of scrolling, and milestones.
+- **Report** by the hour, day, week or month, to save as CSV or PDF or to share.
 - **Backup**, if you sign in with Google: every day and when you open Pulse, or by hand. After reinstalling, Restore
   brings your counts back.
 - **Several devices** in one account: look at each device's counts, or at all of them added up. Heatmaps are shown per
