@@ -9,8 +9,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        what: [asis, plain, noarea, noline, picture]
-        again: [1, 2, 3, 4]
+        what: [built]
+        again: [1, 2, 3, 4, 5, 6]
     steps:
       - uses: actions/checkout@v5
         with: { submodules: recursive }

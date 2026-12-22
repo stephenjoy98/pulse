@@ -1,8 +1,15 @@
 package io.github.stephenjoy98.pulse.ui
 
+import android.graphics.Bitmap
+import android.graphics.BitmapShader
+import android.graphics.Matrix
+import android.graphics.Shader
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.toArgb
 
 // Pulse's palette, picked by the user (docs/design/colours-mockup.png). Where the colour itself says "how many", it's from a
 // height map; bars are plain, with the highest marked. These stay the same in every theme and don't follow the wallpaper.
@@ -41,8 +48,21 @@ fun colourAt(colours: List<Color>, level: Float): Color {
     return lerp(colours[i], colours[i + 1], at - i)
 }
 
-/** For the battery in a graph with 0% at [low] and 100% at [high]. */
-fun levelBrush(low: Float, high: Float) = Brush.verticalGradient(*LEVELS, startY = low, endY = high)
+/** The battery's colours as a picture one pixel wide, full at the top. */
+private val levelPicture: Bitmap by lazy {
+    val high = 256
+    Bitmap.createBitmap(IntArray(high) { levelColour(100 * (high - it - 0.5) / high).toArgb() }, 1, high, Bitmap.Config.ARGB_8888)
+}
+
+/**
+ * For the battery in a graph with 0% at [low] and 100% at [high]. From a picture, not a gradient: filling the detailed day's
+ * area with a gradient of four colours made the Android 16 emulator hang and quit (4 of 4 runs, never with the picture).
+ */
+fun levelBrush(low: Float, high: Float): Brush = object : ShaderBrush() {
+    override fun createShader(size: Size): Shader = BitmapShader(levelPicture, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply {
+        setLocalMatrix(Matrix().apply { setScale(1f, (low - high) / levelPicture.height); postTranslate(0f, high) })
+    }
+}
 
 /** The battery's colour at [percent]. */
 fun levelColour(percent: Double): Color {

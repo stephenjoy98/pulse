@@ -98,6 +98,9 @@ done early, in 0.3.0.
   start in Copy report. In the reader's process, expect any system manager to fail on 17: wrap and test it there.
 - CI runs `tools/emulator-smoke.sh` on Android 16 and 17 with the real Shevery; pictures on the branches
   `ci-screenshots-36` and `ci-screenshots-37.2`.
+- **No multi-colour gradients in graphs:** the battery's one made the Android 16 emulator hang and vanish when Records,
+  Detailed opened (2026-12-22; 4 of 4 runs, 0 of 4 with the same colours from a picture). `levelBrush` uses a picture. If an
+  emulator vanishes twice at the same step, suspect the page, not GitHub.
 - Mockups: `docs/design/pulse-1.0-mockup.png` **approved** ("look amazing", 2026-12-22);
   `pulse-1.0-additions-mockup.png` (`mock_additions.py`) **approved** with its three limits (2026-12-22).
 - **No 1.0 until the user says the app is complete** (2026-12-22). Build it in 0.x versions.
