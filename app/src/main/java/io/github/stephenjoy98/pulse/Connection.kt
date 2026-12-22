@@ -6,7 +6,9 @@ import android.content.ServiceConnection
 import android.content.pm.PackageManager
 import android.hardware.display.DisplayManager
 import android.os.Bundle
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import android.util.DisplayMetrics
 import android.view.Display
 import android.view.Surface
@@ -18,6 +20,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
+import kotlin.concurrent.thread
 import rikka.shizuku.Shizuku
 
 /**
@@ -26,14 +29,23 @@ import rikka.shizuku.Shizuku
  */
 object Connection {
     /** How far along we are. */
-    enum class Step { NO_SERVER, NO_PERMISSION, STARTING, READY }
+    enum class Step { NO_SERVER, NO_PERMISSION, STARTING, FAILED, READY }
 
-    data class State(val step: Step = Step.NO_SERVER, val denied: Boolean = false, val counts: Bundle? = null, val error: String? = null)
+    data class State(val step: Step = Step.NO_SERVER, val denied: Boolean = false, val counts: Bundle? = null, val error: String? = null, val startLog: String? = null)
 
     private val _state = MutableStateFlow(State())
     val state: StateFlow<State> = _state
 
     @Volatile private var reader: ITouchReader? = null
+
+    // Shevery doesn't say when the reader's process fails to start, so give up waiting after a while.
+    private val main = Handler(Looper.getMainLooper())
+    private val giveUp = Runnable {
+        if (reader == null) {
+            _state.update { it.copy(step = Step.FAILED, error = "No answer from the reader after ${START_TIMEOUT_MS / 1000} s") }
+            thread { startLog().let { log -> _state.update { it.copy(startLog = log) } } }
+        }
+    }
 
     // A daemon outlives the app, which is the point: it counts while other apps are in front. The version makes an
     // update replace a service still running the old code.
@@ -42,6 +54,7 @@ object Connection {
 
     private val service = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName, binder: IBinder) {
+            main.removeCallbacks(giveUp)
             reader = ITouchReader.Stub.asInterface(binder)
             _state.update { it.copy(step = Step.READY, error = null) }
         }
@@ -72,13 +85,22 @@ object Connection {
                 !Shizuku.pingBinder() -> _state.update { it.copy(step = Step.NO_SERVER) }
                 Shizuku.checkSelfPermission() != PackageManager.PERMISSION_GRANTED -> _state.update { it.copy(step = Step.NO_PERMISSION) }
                 else -> {
-                    _state.update { it.copy(step = Step.STARTING, denied = false) }
+                    _state.update { it.copy(step = Step.STARTING, denied = false, error = null, startLog = null) }
+                    main.removeCallbacks(giveUp)
+                    main.postDelayed(giveUp, START_TIMEOUT_MS)
                     Shizuku.bindUserService(args, service)
                 }
             }
         } catch (e: Exception) {
             _state.update { it.copy(error = e.toString()) }
         }
+    }
+
+    /** Throws away a reader that never answered and starts a new one. */
+    fun retry() {
+        runCatching { Shizuku.unbindUserService(args, service, true) }
+        reader = null
+        check()
     }
 
     /** Has Shevery ask the person whether Pulse may use it. */
@@ -128,6 +150,21 @@ object Connection {
             false
         }
     }
+
+    /**
+     * What Shevery logged about starting the reader: only its own few tags, no other app's lines. The library keeps
+     * running a command to itself (newProcess is private), hence the reflection; if that changes, the report says so.
+     */
+    private fun startLog(): String = try {
+        val run = Shizuku::class.java.getDeclaredMethod("newProcess", Array<String>::class.java, Array<String>::class.java, String::class.java)
+        run.isAccessible = true
+        val command = arrayOf("logcat", "-d", "-v", "time", "-t", "60", "ShizukuServiceStarter:V", "UserServiceManager:V", "UserServiceRecord:V", "UserService:V", "*:S")
+        (run.invoke(null, command, null, null) as Process).inputStream.bufferedReader().readText().takeLast(6000)
+    } catch (e: Exception) {
+        "couldn't be read: ${e.cause ?: e}"
+    }
+
+    private const val START_TIMEOUT_MS = 20_000L
 
     /** What Shevery runs as, for the report. */
     fun serverInfo(): String = runCatching {

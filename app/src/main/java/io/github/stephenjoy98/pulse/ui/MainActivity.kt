@@ -135,6 +135,9 @@ private fun TestPage() {
                             onClick = { Connection.requestPermission() },
                         )
                         Connection.Step.STARTING -> SettingRow(R.drawable.ic_link, "Starting the touch reader", "This takes a few seconds")
+                        Connection.Step.FAILED -> SettingRow(
+                            R.drawable.ic_refresh, "The touch reader didn't start", "Tap to try again. If it keeps failing, Copy report has the reason", onClick = { Connection.retry() },
+                        )
                         Connection.Step.READY -> SettingRow(R.drawable.ic_check_circle, "Connected", "The touch reader is ready")
                     }
                 }
@@ -223,9 +226,10 @@ private fun heatColour(level: Float): Color {
 private fun report(context: Context, state: Connection.State): String = buildString {
     appendLine("Pulse ${BuildConfig.VERSION_NAME} touch test")
     appendLine("${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
-    val installed = SHEVERY.filter { runCatching { context.packageManager.getPackageInfo(it, 0) }.isSuccess }
+    val installed = SHEVERY.mapNotNull { p -> runCatching { "$p ${context.packageManager.getPackageInfo(p, 0).versionName}" }.getOrNull() }
     appendLine("Server: ${installed.joinToString().ifEmpty { "none installed" }}; ${Connection.serverInfo()}")
     appendLine("Step: ${state.step}; error: ${state.error ?: "none"}")
+    state.startLog?.let { appendLine("Shevery's log of the start:\n$it") }
     val c = state.counts ?: return@buildString
     appendLine("Reader: uid ${c.getInt(TouchReader.UID)}, running ${c.getBoolean(TouchReader.RUNNING)}")
     c.getStringArray(TouchReader.SCREENS)?.forEach { appendLine("Screen: $it") }

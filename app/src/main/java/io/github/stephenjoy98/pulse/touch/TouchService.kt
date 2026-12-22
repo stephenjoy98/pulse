@@ -13,8 +13,10 @@ import kotlin.system.exitProcess
  */
 @Keep
 class TouchService(context: Context) : ITouchReader.Stub() {
-    private val keyguard = context.getSystemService(KeyguardManager::class.java)
-    private val reader = TouchReader { runCatching { keyguard.isKeyguardLocked }.getOrNull() }
+    // Looked up on first use, never while the object is made: an exception in here would end the process before the app
+    // hears from it, and Shevery doesn't report that. The context isn't a normal app's, so such lookups can fail.
+    private val keyguard by lazy { runCatching { context.getSystemService(KeyguardManager::class.java) }.getOrNull() }
+    private val reader = TouchReader { runCatching { keyguard?.isKeyguardLocked }.getOrNull() }
 
     override fun destroy() {
         reader.stop()

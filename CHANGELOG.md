@@ -3,6 +3,17 @@
 Everything that changes in Pulse, newest first. Versions follow [Semantic Versioning](https://semver.org): the first
 number goes up when something you rely on stops working the same way, the second for new features, the third for fixes.
 
+## [0.1.1] - 2026-12-22
+
+### Fixed
+
+- "Starting the touch reader" could stay on screen forever. The reader now starts even if the phone won't say whether
+  it's locked, and if there's no answer in 20 seconds the page says so and lets you try again.
+
+### Added
+
+- Copy report includes the Shevery version and, when the reader didn't start, what Shevery logged about it.
+
 ## [0.1.0] - 2026-12-22
 
 ### Added
