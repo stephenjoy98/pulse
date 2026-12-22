@@ -80,7 +80,7 @@ import java.util.Locale
 import kotlin.math.sqrt
 
 /** How strongly to colour a square with [n] touches: the root, so quiet hours can still be told apart. */
-internal fun shade(n: Int, most: Int): Float = if (n == 0 || most == 0) 0f else 0.15f + 0.85f * sqrt(n / most.toFloat())
+internal fun shade(n: Int, most: Int): Float = if (n == 0 || most == 0) 0f else sqrt(n / most.toFloat())
 
 private const val WEEK_DAYS = 7L
 
@@ -276,7 +276,7 @@ private fun ShareMenu(onShare: (Kind) -> Unit) {
     }
 }
 
-/** Seven days of 24 squares, the brighter the more touches. */
+/** Seven days of 24 squares, coloured by how many touches. */
 @Composable
 private fun WeekGrid(title: String, first: LocalDate, grid: Array<IntArray>, onEarlier: (() -> Unit)?, onLater: (() -> Unit)?) = Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
     val grey = MaterialTheme.colorScheme.onSurfaceVariant
@@ -296,7 +296,7 @@ private fun WeekGrid(title: String, first: LocalDate, grid: Array<IntArray>, onE
             ) {
                 Text(names[d], Modifier.width(36.dp), grey, style = MaterialTheme.typography.bodySmall, maxLines = 1)
                 for (n in hours) Box(Modifier.weight(1f).aspectRatio(0.62f).background(none, RoundedCornerShape(3.dp))) {
-                    if (n > 0) Box(Modifier.matchParentSize().background(HeatColours[0].copy(alpha = shade(n, most)), RoundedCornerShape(3.dp)))
+                    if (n > 0) Box(Modifier.matchParentSize().background(colourAt(GraphColours, shade(n, most)), RoundedCornerShape(3.dp)))
                 }
             }
         }

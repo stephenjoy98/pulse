@@ -62,9 +62,9 @@ Expressive motion, app-common haptics and tiles, the shared About page and apps 
   through the graph to display the time, app opened. Add another graph that displays the battery percentage."
   `docs/design/records-totals-mockup.png`, **approved** with the Insights icon in the dock. Which app was open when is kept
   by the minute, on the phone only unless "Include times and battery" is on.
-- **Colours (user, 2026-12-22, two pictures): "Use these color gradients and use the rainbow colors primarily for graphs."**
-  `docs/design/colours-mockup.png` (`mock_colours.py` has the values): rainbow for graphs, height map for heatmaps.
-  **Sent, not approved yet**; until then the colours are those of the icon, in `ui/HeatPicture.kt`.
+- **Colours (user, 2026-12-22):** the user sent a rainbow and a height map, saw both drawn, and chose: "Use height map
+  colors for graphs too". So the height map everywhere, no rainbow: `ui/Palette.kt`, `docs/design/colours-mockup.png`
+  (`mock_colours.py`). Graphs have its dark ends lighter; the battery goes the other way, red when empty.
 - Planned: a Basic mode without Shevery (usage access + accessibility, approximate positions).
 
 ## Status

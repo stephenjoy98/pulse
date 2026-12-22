@@ -1,4 +1,4 @@
-"""Draws the colours taken from the user's two pictures, on the graphs and the heatmap (docs/design/colours-mockup.png).
+"""Draws the colours taken from the user's height map picture, on the graphs and the heatmap (docs/design/colours-mockup.png).
 All numbers are made up. Icons as in mock_records.py:
 
     python3 docs/design/mock_colours.py <icons> && node docs/design/mock.js build/mock8.html docs/design/colours-mockup.png
@@ -9,15 +9,16 @@ import mock
 import mock_records as m
 from mock import group, heat, sheet, tiles, today
 
-# The rainbow, few to many. Its violet, blue and red are lighter than in the picture: those are too dark on a dark card.
-RAINBOW = ["#7C5CE0", "#3F66F5", "#1FBAFD", "#19C318", "#FEE629", "#FE8400", "#F2301C"]
-# The height map: dark purple and blue over green and yellow to deep red.
+# The height map, few to many: purple and blue over green and yellow to deep red.
 HEAT = ["#4A1486", "#23329A", "#26699A", "#558B73", "#99BA48", "#E1C11F", "#FC9710", "#F2460E", "#D9160F", "#8E0A2E"]
-SCREEN, CHARGER = RAINBOW[2], RAINBOW[3]
+# The same for graphs, its dark ends lighter: they'd be lost on a dark card.
+GRAPH = ["#7440B8", "#4458C8", "#3A8EC2", "#5FA583", "#99BA48", "#E1C11F", "#FC9710", "#F2460E", "#DE2A22"]
+SCREEN, CHARGER = GRAPH[2], GRAPH[4]
+LOW, SOME, HALF, FULL = GRAPH[8], GRAPH[6], GRAPH[5], GRAPH[4]
 UP = lambda colours: ",".join(colours)
-STOPS = "".join(f'<stop offset="{i / 6:.3f}" stop-color="{c}"/>' for i, c in enumerate(RAINBOW))
+STOPS = "".join(f'<stop offset="{i / 8:.3f}" stop-color="{c}"/>' for i, c in enumerate(GRAPH))
 # The battery reads the other way round: red is empty, green is full.
-LEVEL = f'<stop offset="0" stop-color="{RAINBOW[6]}"/><stop offset=".25" stop-color="{RAINBOW[5]}"/><stop offset=".5" stop-color="{RAINBOW[4]}"/><stop offset=".85" stop-color="{RAINBOW[3]}"/>'
+LEVEL = f'<stop offset="0" stop-color="{LOW}"/><stop offset=".25" stop-color="{SOME}"/><stop offset=".5" stop-color="{HALF}"/><stop offset=".85" stop-color="{FULL}"/>'
 DEFS = f'<defs><linearGradient id="ra" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="82" y2="8">{STOPS}</linearGradient><linearGradient id="le" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="78" y2="6">{LEVEL}</linearGradient></defs>'
 
 
@@ -31,7 +32,7 @@ def paint(html):
 
 def level_bars():
     return '<div class="lv">' + "".join(
-        f'<i style="height:{(v or 3) * .72:.0f}px;background:{"#2A2A2A" if v is None else "linear-gradient(0deg," + UP([RAINBOW[6] + " 0px", RAINBOW[5] + " 18px", RAINBOW[4] + " 36px", RAINBOW[3] + " 61px"]) + ")"}"></i>'
+        f'<i style="height:{(v or 3) * .72:.0f}px;background:{"#2A2A2A" if v is None else "linear-gradient(0deg," + UP([LOW + " 0px", SOME + " 18px", HALF + " 36px", FULL + " 61px"]) + ")"}"></i>'
         for v in (m.LEVEL.get(h * 60 + 30) for h in range(24))) + "</div>"
 
 
@@ -46,12 +47,12 @@ rgb = lambda c, a=255: [int(c[i:i + 2], 16) for i in (1, 3, 5)] + [a]
 
 if __name__ == "__main__":
     ramp = [rgb(HEAT[0], 0)] + [rgb(c) for c in HEAT]
-    mock.SCRIPT = f'<div style="grid-column:1/4;display:flex;gap:48px">{swatch(RAINBOW, "Rainbow, for graphs", "Few to many, bottom to top of a bar")}{swatch(HEAT, "Height map, for heatmaps", "Few to many touches")}</div>' + re.sub(
+    mock.SCRIPT = f'<div style="grid-column:1/4;display:flex;gap:48px">{swatch(GRAPH, "Graphs", "Few to many, bottom to top of a bar. The dark ends are lighter")}{swatch(HEAT, "Heatmaps", "Few to many touches")}</div>' + re.sub(
         r"const R=.*?;\n", f"const R={ramp};\n", mock.SCRIPT).replace("Math.min(1,v)*5", f"Math.min(1,v)*{len(HEAT)}").replace("Math.min(4,", f"Math.min({len(HEAT) - 1},")
     old = re.compile(r'<div class="dock">.*', re.S)
     page = lambda p, on: old.sub("", p) + m.old_dock(["home", "touch_app", "grid_view", "insights", "settings"], on)
-    sheet("Pulse in your two gradients", "All numbers are made up.", [
-        ("1  Totals", "The higher a bar, the further into the rainbow", paint(m.first)), ("2  Detailed", "Blue and green from the rainbow; the battery goes red as it empties", paint(m.back)),
+    sheet("Pulse in the colours of the height map", "All numbers are made up.", [
+        ("1  Totals", "The higher a bar, the further up the height map", paint(m.first)), ("2  Detailed", "The battery goes red as it empties", paint(m.back)),
         ("3  Overview", "The same colours instead of white", overview), ("4  Heatmap", "In the colours of the height map", page(heat, 1)),
-        ("5  Today", "Hour by hour in the rainbow", page(today, 0)), ("6  Hold and slide", "The bar under your finger stays bright", paint(m.held))],
-        "build/mock8.html", m.EXTRA + f".bars{{position:relative}}.bars div,.bars .hot{{background:linear-gradient(0deg,{UP(RAINBOW)}) bottom/100% 84px no-repeat}}.ramp i{{background:linear-gradient(90deg,{UP(HEAT)})}}.kb{{display:none}}")
+        ("5  Today", "Hour by hour, the same way", page(today, 0)), ("6  Hold and slide", "The bar under your finger stays bright", paint(m.held))],
+        "build/mock8.html", m.EXTRA + f".bars{{position:relative}}.bars div,.bars .hot{{background:linear-gradient(0deg,{UP(GRAPH)}) bottom/100% 84px no-repeat}}.ramp i{{background:linear-gradient(90deg,{UP(HEAT)})}}.kb{{display:none}}")

@@ -22,7 +22,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -116,7 +115,7 @@ fun KeyboardScreen(viewed: String?, other: Device?, day: LocalDate, connection: 
     }
 }
 
-/** The letters as on a keyboard, the brighter the more they were pressed. */
+/** The letters as on a keyboard, coloured by how often they were pressed. */
 @Composable
 private fun Board(counts: Map<String, Int>, most: Int) = Card(Modifier.fillMaxWidth()) {
     val none = MaterialTheme.colorScheme.surfaceContainerHighest
@@ -127,8 +126,8 @@ private fun Board(counts: Map<String, Int>, most: Int) = Card(Modifier.fillMaxWi
             if (side > 0) Spacer(Modifier.weight(side))
             for (c in row) {
                 val n = counts["$c"] ?: 0
-                val colour = if (n == 0) none else lerp(none, HeatColours[0], 0.15f + 0.85f * (n / most.toFloat()).pow(0.7f))
-                val ink = if (colour.luminance() > 0.3f) Color(0xFF0E0E0E) else Color(0xFFE9E9E9)
+                val colour = if (n == 0) none else colourAt(GraphColours, (n / most.toFloat()).pow(0.7f))
+                val ink = if (colour.luminance() > 0.18f) Color(0xFF0E0E0E) else Color(0xFFE9E9E9)
                 Column(
                     Modifier.weight(1f).background(colour, RoundedCornerShape(8.dp)).padding(vertical = 7.dp)
                         .clearAndSetSemantics { contentDescription = "${c.uppercase()}: ${number(n)}" },

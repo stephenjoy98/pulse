@@ -252,13 +252,14 @@ private fun BarsGraph(count: Int, value: (Int) -> Float, top: () -> Float, label
         val bar = minOf(16.dp.toPx(), step - 6.dp.toPx())
         val left = count - shown - back()
         fun middle(i: Int) = (i - left + 0.5f) * step
+        val colours = barBrush(low, high)
         clipRect(right = width) {
             for (i in maxOf(floor(left).toInt(), 0)..minOf(left.toInt() + shown + 1, count - 1)) {
                 val h = value(i) / top() * (low - high)
                 if (h <= 0f) continue
                 val round = CornerRadius(minOf(4.dp.toPx(), h))
                 val shape = Path().apply { addRoundRect(RoundRect(Rect(middle(i) - bar / 2, low - h, middle(i) + bar / 2, low), round, round, CornerRadius.Zero, CornerRadius.Zero)) }
-                drawPath(shape, if (picked == null || picked == i) BarColour else BarColour.copy(alpha = 0.4f))
+                drawPath(shape, colours, alpha = if (picked == null || picked == i) 1f else 0.35f)
             }
         }
         if (picked != null) fingerLine(middle(picked), c.onSurface)

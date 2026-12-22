@@ -32,6 +32,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -79,7 +80,7 @@ fun HeatmapScreen(choice: HeatChoice, grid: IntArray?, apps: List<String>, scree
                 .clip(shape).border(2.dp, MaterialTheme.colorScheme.outlineVariant, shape)
             if (grid != null) HeatPicture(grid, "Where you touched", frame, choice.turned)
             if (grid != null && grid.all { it == 0 }) Text(
-                "No touches here yet", style = MaterialTheme.typography.bodyLarge, color = HeatColours[0], textAlign = TextAlign.Center,
+                "No touches here yet", style = MaterialTheme.typography.bodyLarge, color = Color(0xFFE3E3E3), textAlign = TextAlign.Center,
             )
         }
         Row(Modifier.align(Alignment.CenterHorizontally).padding(bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {

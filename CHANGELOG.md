@@ -18,6 +18,8 @@ number goes up when something you rely on stops working the same way, the second
 
 ### Changed
 
+- New colours for heatmaps and graphs, from purple and blue for few over green and yellow to red for many. The battery
+  is green when full and red when nearly empty.
 - Records has a new icon in the dock.
 
 ## [0.8.0] - 2026-12-22

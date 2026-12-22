@@ -42,6 +42,7 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.stephenjoy98.common.haptics.Haptic
@@ -63,6 +64,7 @@ import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
@@ -116,7 +118,7 @@ fun DayTimeline(line: Timeline, screen: String, charger: String, battery: String
                     val before = now()
                     show(before.moved(-(value - last) / plot))
                     last = value
-                    if (now() == before && kotlin.math.abs(velocity) > 1f) cancelAnimation()
+                    if (now() == before && abs(velocity) > 1f) cancelAnimation()
                 }
             }
         }
@@ -164,9 +166,9 @@ fun DayTimeline(line: Timeline, screen: String, charger: String, battery: String
             },
         ) {
             GraphTitle(R.drawable.ic_smartphone, "Screen", texts[0].second)
-            Capsules(line.screen, HeatColours[0], view, zone, at)
+            Capsules(line.screen, ScreenColour, view, zone, at)
             GraphTitle(R.drawable.ic_battery_charging_full, "Charger", texts[1].second)
-            Capsules(line.charger, HeatColours[1], view, zone, at)
+            Capsules(line.charger, ChargerColour, view, zone, at)
             GraphTitle(R.drawable.ic_battery_std, "Battery", level)
             LevelGraph(line, view, at)
             TimeAxis(view, zone)
@@ -184,7 +186,7 @@ private fun Reading(at: Long, app: String?, screenOn: Boolean?, zone: ZoneId) = 
         if (app != null) AppIcon(info, 28.dp, Modifier.padding(end = 10.dp))
         Column {
             val what = if (app != null) info?.name else if (screenOn == false) "Screen off" else null
-            Text(time.format(CLOCK) + what?.let { " · $it" }.orEmpty(), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            Text(time.format(CLOCK) + what?.let { " · $it" }.orEmpty(), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(time.format(DateTimeFormatter.ofPattern("EEEE, d MMMM")), style = MaterialTheme.typography.bodySmall)
         }
     }
@@ -252,6 +254,7 @@ private fun LevelGraph(line: Timeline, view: Window, at: Long?) {
         fun x(time: Long) = ((time - view.from).toDouble() / view.span * width).toFloat()
         fun y(percent: Double) = (low - percent / 100 * (low - high)).toFloat()
         scaleLines(measurer, style, c.outlineVariant, listOf("0%", "50%", "100%"), width) { low - it * (low - high) }
+        val colours = levelBrush(low, high)
         clipRect(right = width) {
             for (part in line.battery) {
                 if (part.last().time < view.from || part.first().time > view.to) continue
@@ -261,15 +264,15 @@ private fun LevelGraph(line: Timeline, view: Window, at: Long?) {
                 val top = Path()
                 for (i in a..b) part[i].let { if (i == a) top.moveTo(x(it.time), y(it.percent.toDouble())) else top.lineTo(x(it.time), y(it.percent.toDouble())) }
                 val area = Path().apply { addPath(top); lineTo(x(part[b].time), low); lineTo(x(part[a].time), low); close() }
-                drawPath(area, LevelColour.copy(alpha = 0.12f))
-                drawPath(top, LevelColour, style = Stroke(2.dp.toPx(), join = StrokeJoin.Round))
+                drawPath(area, colours, alpha = 0.18f)
+                drawPath(top, colours, style = Stroke(2.dp.toPx(), join = StrokeJoin.Round))
             }
         }
         if (at != null) {
             fingerLine(x(at), c.onSurface)
             Battery.at(line.battery, at)?.let {
                 drawCircle(c.surfaceContainer, 7.dp.toPx(), Offset(x(at), y(it)))
-                drawCircle(LevelColour, 5.dp.toPx(), Offset(x(at), y(it)))
+                drawCircle(levelColour(it), 5.dp.toPx(), Offset(x(at), y(it)))
             }
         }
     }

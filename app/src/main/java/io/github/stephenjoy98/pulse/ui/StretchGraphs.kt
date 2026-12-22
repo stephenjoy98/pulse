@@ -74,8 +74,8 @@ fun ThroughTheDay(through: Through, other: Boolean, onDays: (Int) -> Unit) {
     Spacer(Modifier.height(8.dp))
     ConnectedButtonGroup(listOf("Day", "Week"), span, { span = it }, Modifier.fillMaxWidth())
     val elsewhere = "Not in this device's backup"
-    val screen = Subject(R.drawable.ic_smartphone, "Screen", "On", "Off", HeatColours[0], if (other) elsewhere else "Shown once Pulse may see screen time")
-    val charger = Subject(R.drawable.ic_battery_charging_full, "Charger", "On charger", "Off charger", HeatColours[1], if (other) elsewhere else "Shown a few minutes after counting starts")
+    val screen = Subject(R.drawable.ic_smartphone, "Screen", "On", "Off", ScreenColour, if (other) elsewhere else "Shown once Pulse may see screen time")
+    val charger = Subject(R.drawable.ic_battery_charging_full, "Charger", "On charger", "Off charger", ChargerColour, if (other) elsewhere else "Shown a few minutes after counting starts")
     Crossfade(detailed to span, animationSpec = effectsSpring(), label = "graphs") { (inDetail, days) ->
         if (inDetail && days == 0) DayTimeline(through.line, screen.none.short(), charger.none.short(), charger.none.short(), onDays)
         else Column {
@@ -95,7 +95,7 @@ private fun String.short() = if (startsWith("Not in")) "Not in its backup" else 
 /** How much of the battery was used, and how full it was, today or on each of the last seven [days]. */
 @Composable
 private fun BatteryGraph(days: List<DayLine>, lines: List<List<Level>>, inDetail: Boolean, week: Boolean, other: Boolean, none: String) {
-    val about = Subject(R.drawable.ic_battery_std, "Battery", "", "", LevelColour, none)
+    val about = Subject(R.drawable.ic_battery_std, "Battery", "", "", Color.Unspecified, none)
     fun used(day: DayLine) = Battery.used(lines, day.start, day.end)
     val known = lines.any { it.last().time > days.first().start }
     val rows: @Composable () -> Unit = {
@@ -141,16 +141,16 @@ private fun BatteryGraph(days: List<DayLine>, lines: List<List<Level>>, inDetail
 @Composable
 private fun Levels(day: DayLine, lines: List<List<Level>>, height: Dp, modifier: Modifier) {
     val none = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f)
-    val colour = MaterialTheme.colorScheme.primary
     val levels = remember(day, lines) { Battery.hours(lines, day.start, day.end) }
     Canvas(modifier.fillMaxWidth().height(height)) {
         val gap = 2.dp.toPx()
+        val colours = levelBrush(size.height, 0f)
         val step = (size.width + gap) / levels.size
         levels.forEachIndexed { i, level ->
             val h = if (level == null) 2.dp.toPx() else maxOf((level / 100 * size.height).toFloat(), 2.dp.toPx())
             val round = CornerRadius(minOf(4.dp.toPx(), h, (step - gap) / 2))
             val bar = Path().apply { addRoundRect(RoundRect(Rect(i * step, size.height - h, i * step + step - gap, size.height), round, round, CornerRadius.Zero, CornerRadius.Zero)) }
-            drawPath(bar, if (level == null) none else colour)
+            if (level == null) drawPath(bar, none) else drawPath(bar, colours)
         }
     }
 }
@@ -169,7 +169,7 @@ private fun LevelLine(day: DayLine, lines: List<List<Level>>, modifier: Modifier
                 if (part.last().time < day.start || part.first().time > day.end) continue
                 val path = Path()
                 part.forEachIndexed { i, l -> if (i == 0) path.moveTo(x(l.time), y(l.percent)) else path.lineTo(x(l.time), y(l.percent)) }
-                drawPath(path, LevelColour, style = Stroke(thick, join = StrokeJoin.Round))
+                drawPath(path, levelBrush(size.height - thick, thick), style = Stroke(thick, join = StrokeJoin.Round))
             }
         }
     }
@@ -183,7 +183,7 @@ private fun Overview(about: Subject, days: List<DayLine>) = Column(Modifier.padd
     if (days.size == 1) {
         val day = days.single()
         Big(day.onMs, inset)
-        Pieces(day, 40.dp, 18.dp, 4.dp, 2.dp, Modifier.padding(top = 8.dp).clearAndSetSemantics { })
+        Pieces(day, about.colour, 40.dp, 18.dp, 4.dp, 2.dp, Modifier.padding(top = 8.dp).clearAndSetSemantics { })
         Hours(inset.padding(top = 6.dp))
         Text(
             "${about.on} today • ${about.off.replaceFirstChar { it.lowercase() }} ${time(day.offMs)}" + unknown(day)?.let { " • $it" }.orEmpty(),
@@ -192,7 +192,7 @@ private fun Overview(about: Subject, days: List<DayLine>) = Column(Modifier.padd
     } else {
         Big(Through.average(days), inset)
         Text("${about.on} per day, on average", inset.padding(top = 8.dp, bottom = 12.dp), style = MaterialTheme.typography.bodyLarge)
-        for (day in days) WeekRow(day, about) { Pieces(day, 20.dp, 9.dp, 2.dp, 1.dp, it) }
+        for (day in days) WeekRow(day, about) { Pieces(day, about.colour, 20.dp, 9.dp, 2.dp, 1.dp, it) }
         WeekHours()
     }
 }
@@ -272,8 +272,7 @@ fun offColour() = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.24f)
 
 /** A bar of separate pieces, one for each stretch: only the ends of the bar are round. */
 @Composable
-private fun Pieces(day: DayLine, height: Dp, end: Dp, inner: Dp, gap: Dp, modifier: Modifier) {
-    val on = MaterialTheme.colorScheme.primary
+private fun Pieces(day: DayLine, on: Color, height: Dp, end: Dp, inner: Dp, gap: Dp, modifier: Modifier) {
     val off = offColour()
     val none = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f)
     Canvas(modifier.fillMaxWidth().height(height)) {
