@@ -247,11 +247,18 @@ fun CountingScreen(connection: Connection.State, counting: Boolean, usageAllowed
 }
 
 @Composable
-fun PrivacyScreen(onBack: () -> Unit) = SettingsPage("Privacy", onBack) {
+fun PrivacyScreen(open: (Page) -> Unit, onBack: () -> Unit) = SettingsPage("Privacy", onBack) {
     val user by Account.user.collectAsStateWithLifecycle()
     SettingsGroup(null) {
         tile { SettingRow(R.drawable.ic_shield, "Totals only", "Touches are added up per hour, app and small square of the screen. Their order and exact time aren't kept.") }
         tile { SettingRow(R.drawable.ic_lock, "Always left out", "The lock screen, and typing in password and PIN boxes") }
+        tile {
+            val left by Prefs.notCounted.collectAsStateWithLifecycle()
+            SettingRow(
+                R.drawable.ic_visibility_off, "Apps not counted", when (left.size) { 0 -> "None"; 1 -> "1 app"; else -> "${left.size} apps" },
+                chevron = true, onClick = { open(Page.NOT_COUNTED) },
+            )
+        }
         tile {
             SettingRow(
                 R.drawable.ic_storage, "Where counts are kept",

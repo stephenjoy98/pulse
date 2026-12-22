@@ -73,6 +73,8 @@ private val FEATURES = listOf(
     R.drawable.ic_touch_app to "Counts every tap, swipe and long press in every app, also while Pulse is closed, through Shevery or Shizuku",
     R.drawable.ic_insights to "Heatmaps of where you touch: of all apps or one, for today, the last 7 or 30 days or all time, upright or sideways, taps or swipes alone",
     R.drawable.ic_bar_chart to "Today: touches compared with your usual, how far your finger travelled, screen time, unlocks, your busiest hours and most touched apps",
+    R.drawable.ic_grid_view to "Apps by touches, time, touches a minute or times opened, each with its own page; leave out the ones you don't want counted",
+    R.drawable.ic_emoji_events to "Records: your busiest day and hour, longest day of scrolling, and milestones like climbing the CN Tower",
     R.drawable.ic_shield to "Keeps totals per hour, never the order of touches; the lock screen and password boxes are left out",
     R.drawable.ic_backup to "Backs up to your Google account by itself, and brings your counts back after reinstalling",
     R.drawable.ic_devices to "Shows your other devices' counts too, one at a time or all added up",

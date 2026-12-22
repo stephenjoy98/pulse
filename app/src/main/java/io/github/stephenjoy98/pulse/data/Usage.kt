@@ -43,7 +43,7 @@ object Usage {
             }
             list += UseEvent(kind, e.packageName, e.timeStamp)
         }
-        counts.setUse(from, now, Use.of(list, now, ::hourOf))
+        counts.setUse(from, now, Use.of(list, now, ::hourOf), Prefs.notCounted.value)
     }
 
     /** Android reports unlocks from version 9. */

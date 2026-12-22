@@ -22,6 +22,8 @@ app/src/main/
       Collector     moves totals from the reader to Counts
       Usage, Use    screen time, opens, unlocks from Android's usage history; Use does the sums (plain Kotlin)
       Period        Today, This week…; Today: what that page shows
+      Apps          AppTotals, AppDetail, Bars: what the Apps page and an app's own page show
+      Records       bests and milestones, worked out from all hours each time
       Prefs, AppNames
     cloud/          FirebaseGate (is there a project?), Account (sign-in), Backup, SyncWorker (daily and on opening)
     update/         Updater, UpdateWorker, InstallReceiver: new versions from GitHub's releases
@@ -30,7 +32,7 @@ app/src/main/
       ConnectionIcon  the icon at the top of every page, and the sheet that says what's needed
       DevicePicker  the pill with the device's name, and its sheet; only there with two or more devices
       SettingsScreen (the list, look, counting, privacy), AccountScreens (account, backup, devices)
-      TodayScreen, HeatmapScreen, UpdatesScreen, AboutScreen, HeatPicture, Parts (Page, dock, cards, numbers), Report
+      TodayScreen, HeatmapScreen, AppsScreen (list, one app, apps not counted), RecordsScreen, UpdatesScreen, AboutScreen, HeatPicture, Parts (Page, dock, cards, numbers), Report
 app/src/debug/      ReaderMain runs TouchReader from an ADB shell; FieldsActivity, DemoActivity, CloudTestActivity and
                     TestFirebase, for the emulator test
 app-common/                        shared theme, tiles, icons, vibration (git submodule)
@@ -39,7 +41,7 @@ app-common/                        shared theme, tiles, icons, vibration (git su
 ## Pages
 
 `Page` (in Parts.kt) lists every page with its parent, which is where Back goes. To add one: an entry there, a line in
-`App`'s `when`, and a tile that opens it. Settings is a tree of short pages, in the same order as in the other apps to
+`App`'s `when`, and a tile that opens it. `Page.APP` is the one page whose Back depends on where it was opened. Settings is a tree of short pages, in the same order as in the other apps to
 come: account (with Backup and Devices inside), look and feel, the app's own sections, updates, About.
 A new feature also goes into CHANGELOG, README, `FEATURES` in AboutScreen and the emulator test.
 
@@ -58,6 +60,9 @@ rights. It's a daemon: it goes on after the app is closed, and ends when Pulse i
    reader forget them; a batch that comes twice is skipped.
 5. If counting is on, `Connection` starts the reader whenever it connects, so also after a restart. `start()` leaves a
    running reader alone. Totals not fetched before a restart are lost (at most about 15 minutes).
+
+Apps the person leaves out (`Prefs.notCounted`) are dropped by `Collector` before anything is stored, and `Usage` adds no
+time for them. `Collector.leaveOut` first stores what was counted until then.
 
 ## How a touch is counted
 

@@ -3,6 +3,22 @@
 Everything that changes in Pulse, newest first. Versions follow [Semantic Versioning](https://semver.org): the first
 number goes up when something you rely on stops working the same way, the second for new features, the third for fixes.
 
+## [0.4.0] - 2026-12-22
+
+### Added
+
+- Apps: every app you use, by touches, time on screen, touches a minute or how often you opened it, for the day, week,
+  month or all time, with search.
+- A page for each app: where you touch it, how much of it is swiping, finger travel, touches a minute, day by day, and
+  time on screen. Tap an app on Today or Apps to open it.
+- Records: your busiest day and hour, your longest day of scrolling, and milestones such as climbing the CN Tower with
+  your finger.
+- Leave apps out: "Don't count this app" on its page, or Settings, Privacy, Apps not counted.
+
+### Changed
+
+- Tapping an app on Today opens its page. Its heatmap is one tap further.
+
 ## [0.3.0] - 2026-12-22
 
 ### Added

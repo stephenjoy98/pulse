@@ -7,6 +7,7 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import io.github.stephenjoy98.pulse.Connection
+import io.github.stephenjoy98.pulse.touch.Batch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -30,15 +31,25 @@ class Collector(context: Context, params: WorkerParameters) : CoroutineWorker(co
         private val mutex = Mutex()
 
         /** Fetches and stores everything the reader has. */
-        suspend fun collect(context: Context) = mutex.withLock {
+        suspend fun collect(context: Context) = mutex.withLock { fetch(context) }
+
+        private suspend fun fetch(context: Context) {
             withContext(Dispatchers.IO) {
                 val counts = Counts.get(context)
                 while (true) {
                     val batch = Connection.take() ?: break
-                    counts.add(batch)
+                    val leftOut = Prefs.notCounted.value
+                    counts.add(Batch(batch.id, batch.buckets.filterKeys { it.app !in leftOut }))
                     if (!Connection.taken(batch.id)) break
                 }
             }
+        }
+
+        /** Leaves [app] out from now on, or counts it again. What the reader still holds is from before, so it goes by the old choice. */
+        suspend fun leaveOut(context: Context, app: String, out: Boolean) = mutex.withLock {
+            fetch(context)
+            withContext(Dispatchers.IO) { runCatching { Usage.store(context) } }
+            Prefs.setNotCounted(app, out)
         }
 
         fun schedule(context: Context) {

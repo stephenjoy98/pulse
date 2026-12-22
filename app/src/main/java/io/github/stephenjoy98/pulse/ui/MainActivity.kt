@@ -15,6 +15,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -38,7 +39,11 @@ import io.github.stephenjoy98.common.changelog.WhatsNewSheet
 import io.github.stephenjoy98.pulse.BuildConfig
 import io.github.stephenjoy98.pulse.Connection
 import io.github.stephenjoy98.pulse.cloud.SyncWorker
+import io.github.stephenjoy98.pulse.data.AppDetail
+import io.github.stephenjoy98.pulse.data.AppSort
+import io.github.stephenjoy98.pulse.data.AppTotals
 import io.github.stephenjoy98.pulse.data.Devices
+import io.github.stephenjoy98.pulse.data.Records
 import io.github.stephenjoy98.pulse.update.UpdateWorker
 import io.github.stephenjoy98.pulse.update.Updater
 import io.github.stephenjoy98.pulse.data.Collector
@@ -132,6 +137,12 @@ private fun App(requested: String?, onHandled: () -> Unit) {
     var page by rememberSaveable { mutableStateOf(Page.TODAY) }
     val saved = rememberSaveableStateHolder()
     var whatsNew by remember { mutableStateOf<List<Release>?>(null) }
+    var appsPeriod by rememberSaveable { mutableIntStateOf(Period.WEEK.ordinal) }
+    var appsSort by rememberSaveable { mutableIntStateOf(AppSort.TOUCHES.ordinal) }
+    /** The app on its own page, the period shown there, and the page it was opened from. */
+    var app by rememberSaveable { mutableStateOf<String?>(null) }
+    var appPeriod by rememberSaveable { mutableIntStateOf(0) }
+    var appFrom by rememberSaveable { mutableStateOf(Page.APPS) }
     var picking by remember { mutableStateOf(false) }
     /** Opens by itself once, on a new phone: the icon alone wouldn't tell what to do first. */
     var sheet by rememberSaveable { mutableStateOf(!Prefs.introShown) }
@@ -184,11 +195,29 @@ private fun App(requested: String?, onHandled: () -> Unit) {
         value = withContext(Dispatchers.IO) { Devices.sources(context, pictured).first().counts.byApp(0, Long.MAX_VALUE).map { it.first } }
     }
 
+    val period = Period.entries[appsPeriod]
+    val totals by produceState<List<AppTotals>?>(null, version, day, viewed, others, period, page == Page.APPS) {
+        if (page == Page.APPS) value = withContext(Dispatchers.IO) { AppTotals.load(Devices.sources(context, viewed), period) }
+    }
+    val records by produceState<Records?>(null, version, day, viewed, others, page == Page.RECORDS) {
+        if (page == Page.RECORDS) value = withContext(Dispatchers.IO) { Records.load(Devices.sources(context, viewed)) }
+    }
+    // With its app and period, so the page never shows one app's name over another's counts.
+    val detail by produceState<Triple<String, Int, AppDetail>?>(null, version, day, viewed, others, app, appPeriod) {
+        val (a, p) = app to appPeriod
+        if (a != null) value = Triple(a, p, withContext(Dispatchers.IO) { AppDetail.load(Devices.sources(context, viewed), a, Period.entries[p]) })
+    }
+
+    fun parentOf(p: Page): Page? = if (p == Page.APP) appFrom else p.parent
+    fun openApp(name: String, of: Period) {
+        appFrom = page; app = name; appPeriod = of.ordinal
+        backwards = false; page = Page.APP
+    }
     fun open(to: Page) { backwards = false; page = to }
     fun back() {
         val from = page
         backwards = true
-        page = from.parent ?: return
+        page = parentOf(from) ?: return
         // Opened again, a page starts at its top; the tabs stay where they were.
         if (from.tab == null) saved.removeState(from)
     }
@@ -208,30 +237,42 @@ private fun App(requested: String?, onHandled: () -> Unit) {
 
     val icon: @Composable () -> Unit = { ConnectionIcon(CountingState.of(connection, counting)) { sheet = true } }
     val corner: @Composable () -> Unit = {
-        if (others.isNotEmpty()) DevicePill(if (page == Page.TODAY && viewed == Devices.ALL) null else other ?: self) { picking = true }
+        if (others.isNotEmpty()) DevicePill(if (page != Page.HEATMAP && viewed == Devices.ALL) null else other ?: self) { picking = true }
         icon()
     }
     // A Surface, not only a background: it also makes text and icons on pages without a Scaffold readable in the dark.
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
       Box {
         PredictiveBackPages(
-            current = page, previous = page.parent ?: page, canGoBack = page.parent != null, backwards = backwards, onBack = ::back,
+            current = page, previous = parentOf(page) ?: page, canGoBack = page.parent != null, backwards = backwards, onBack = ::back,
         ) { shown ->
             saved.SaveableStateProvider(shown) {
                 when (shown) {
                     Page.TODAY -> TodayScreen(
                         today, usageAllowed, corner,
-                        onHeatmap = { app -> choice = HeatChoice(app, Period.TODAY); open(Page.HEATMAP) },
+                        onHeatmap = { choice = HeatChoice(null, Period.TODAY); open(Page.HEATMAP) }, onApp = { openApp(it, Period.TODAY) },
                         onUsage = allowUsage, other = other, onDevice = { d -> Devices.view(d.id.takeIf { it != self.id }) },
                     )
                     Page.HEATMAP -> HeatmapScreen(choice, grid, apps, (other ?: self).screenRatio, corner) { choice = it }
+                    Page.APPS -> AppsScreen(
+                        totals, period, AppSort.entries[appsSort], usageAllowed, other, corner,
+                        onPeriod = { appsPeriod = it.ordinal }, onSort = { appsSort = it.ordinal }, onApp = { openApp(it, period) }, onUsage = allowUsage,
+                    )
+                    Page.APP -> app?.let { name ->
+                        AppScreen(
+                            name, detail?.takeIf { it.first == name && it.second == appPeriod }?.third, Period.entries[appPeriod], (other ?: self).screenRatio, mine = viewed == null,
+                            onHeatmap = { turned -> choice = HeatChoice(name, Period.entries[appPeriod], turned); open(Page.HEATMAP) }, onBack = ::back,
+                        )
+                    }
+                    Page.RECORDS -> RecordsScreen(records, other, corner)
+                    Page.NOT_COUNTED -> NotCountedScreen(::back)
                     Page.SETTINGS -> SettingsScreen(connection, counting, icon, ::open)
                     Page.ACCOUNT -> AccountScreen(::open, ::back)
                     Page.BACKUP -> BackupScreen(::back)
                     Page.DEVICES -> DevicesScreen(::back)
                     Page.LOOK -> LookScreen(::back)
                     Page.COUNTING -> CountingScreen(connection, counting, usageAllowed, allowUsage, ::back)
-                    Page.PRIVACY -> PrivacyScreen(::back)
+                    Page.PRIVACY -> PrivacyScreen(::open, ::back)
                     Page.UPDATES -> UpdatesScreen(::back)
                     Page.ABOUT -> AboutScreen(::back, ::open)
                     Page.FEATURES -> FeaturesScreen(::back)
@@ -243,7 +284,7 @@ private fun App(requested: String?, onHandled: () -> Unit) {
             Dock(tab, { backwards = it.ordinal < tab.ordinal; page = it.page }, Modifier.align(Alignment.BottomCenter))
         }
         if (sheet) ConnectionSheet(connection, counting) { sheet = false; Prefs.setIntroShown() }
-        if (picking) DevicesSheet(viewed, others, all = page == Page.TODAY, { picking = false }, Devices::view)
+        if (picking) DevicesSheet(viewed, others, all = page != Page.HEATMAP, { picking = false }, Devices::view)
         whatsNew?.let { WhatsNewSheet(it) { whatsNew = null } }
         // A newer version is offered on Today, once per session, never over another sheet.
         UpdateSheet(onHome = page == Page.TODAY && !sheet && !picking && whatsNew == null)

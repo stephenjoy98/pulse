@@ -1,9 +1,7 @@
 package io.github.stephenjoy98.pulse.ui
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
@@ -11,17 +9,13 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.platform.LocalContext
 import io.github.stephenjoy98.pulse.data.Device
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -34,8 +28,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -45,10 +37,10 @@ import androidx.compose.ui.unit.dp
 import io.github.stephenjoy98.common.haptics.tapped
 import io.github.stephenjoy98.common.settings.tileShape
 import io.github.stephenjoy98.pulse.R
+import io.github.stephenjoy98.pulse.data.Bars
 import io.github.stephenjoy98.pulse.data.Today
 import io.github.stephenjoy98.pulse.data.Usage
 import io.github.stephenjoy98.pulse.touch.HeatGrid
-import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -56,7 +48,7 @@ import kotlin.math.roundToInt
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TodayScreen(
-    today: Today?, usageAllowed: Boolean, corner: @Composable () -> Unit, onHeatmap: (app: String?) -> Unit, onUsage: () -> Unit,
+    today: Today?, usageAllowed: Boolean, corner: @Composable () -> Unit, onHeatmap: () -> Unit, onApp: (String) -> Unit, onUsage: () -> Unit,
     /** Set when another device is shown. */
     other: Device?, onDevice: (Device) -> Unit,
 ) {
@@ -72,12 +64,9 @@ fun TodayScreen(
     ) { padding ->
         Column(Modifier.verticalScroll(rememberScrollState()).padding(padding).padding(bottom = dockInset())) {
             if (today == null) return@Column
-            if (other != null) Text(
-                "${other.name} · up to date as of ${moment(LocalContext.current, other.upTo)}", style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
-            )
+            if (other != null) DeviceLine(other)
             Column(Modifier.padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Total(today, if (today.heat == null) null else ({ onHeatmap(null) }))
+                Total(today, if (today.heat == null) null else onHeatmap)
                 Row(Modifier.height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Stat(R.drawable.ic_route, distance(today.touches.metres), "finger travel", Modifier.weight(1f))
                     Stat(
@@ -89,9 +78,9 @@ fun TodayScreen(
                         if (usageAllowed) "unlocks" else "for unlocks", Modifier.weight(1f), if (usageAllowed) null else onUsage,
                     )
                 }
-                Hours(today.hours)
+                BarChart(Bars("Hour by hour", Bars.HOURS, today.hours, Bars.busiest(today.hours)))
                 if (today.devices.isNotEmpty()) ByDevice(today, usageAllowed, onDevice)
-                if (today.apps.isNotEmpty()) MostTouched(today, onHeatmap.takeIf { today.heat != null })
+                if (today.apps.isNotEmpty()) MostTouched(today, onApp)
             }
         }
     }
@@ -137,36 +126,6 @@ private fun Stat(icon: Int, value: String, label: String, modifier: Modifier, on
     }
 }
 
-@Composable
-private fun Hours(hours: IntArray) = Card(Modifier.fillMaxWidth()) {
-    val grey = MaterialTheme.colorScheme.onSurfaceVariant
-    val most = hours.max()
-    val busiest = if (most > 0) hours.indexOf(most) else -1
-    val busiestText = if (busiest >= 0) String.format(Locale.ROOT, "Busiest: %02d:00", busiest) else ""
-    Column(Modifier.padding(18.dp)) {
-        Row {
-            Text("Hour by hour", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-            Text(busiestText, style = MaterialTheme.typography.bodyMedium, color = grey)
-        }
-        Row(
-            Modifier.padding(top = 14.dp).fillMaxWidth().height(96.dp)
-                .clearAndSetSemantics { contentDescription = "Touches per hour. $busiestText, ${number(most)} touches" },
-            horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.Bottom,
-        ) {
-            hours.forEachIndexed { h, n ->
-                Box(
-                    Modifier.weight(1f).heightIn(min = 2.dp).fillMaxHeight(if (most > 0) n / most.toFloat() else 0f)
-                        .background(if (h == busiest) BarHighlight else BarColour, RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp)),
-                )
-            }
-        }
-        HorizontalDivider()
-        Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-            for (h in listOf("00", "06", "12", "18", "24")) Text(h, style = MaterialTheme.typography.bodySmall, color = grey)
-        }
-    }
-}
-
 /** Each device's share, as bars against the most touched one. */
 @Composable
 private fun ByDevice(today: Today, usageAllowed: Boolean, onDevice: (Device) -> Unit) = Column {
@@ -183,9 +142,7 @@ private fun ByDevice(today: Today, usageAllowed: Boolean, onDevice: (Device) -> 
                     MaterialIcon(share.device.kind.icon, null, tint = grey)
                     Column(Modifier.weight(1f).padding(horizontal = 16.dp)) {
                         Text(share.device.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Box(Modifier.padding(vertical = 6.dp).fillMaxWidth().height(5.dp).background(MaterialTheme.colorScheme.surfaceContainerHighest, CircleShape)) {
-                            Box(Modifier.fillMaxWidth(share.touches / most.toFloat()).fillMaxHeight().background(BarColour, CircleShape))
-                        }
+                        Meter(share.touches / most.toFloat())
                         if (usageAllowed || share.screenMs > 0) Text(duration(share.screenMs), style = MaterialTheme.typography.bodyMedium, color = grey)
                     }
                     Text(number(share.touches), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
@@ -196,7 +153,7 @@ private fun ByDevice(today: Today, usageAllowed: Boolean, onDevice: (Device) -> 
 }
 
 @Composable
-private fun MostTouched(today: Today, onApp: ((String) -> Unit)?) = Column {
+private fun MostTouched(today: Today, onApp: (String) -> Unit) = Column {
     Heading("Most touched")
     val shown = today.apps.take(8)
     // SettingsGroup brings its own side padding, so these tiles are laid out here.
@@ -208,7 +165,7 @@ private fun MostTouched(today: Today, onApp: ((String) -> Unit)?) = Column {
                 color = MaterialTheme.colorScheme.surfaceContainer,
             ) {
                 Row(
-                    Modifier.fillMaxWidth().then(if (onApp != null) Modifier.clickable(onClick = tapped { onApp(app) }) else Modifier).padding(horizontal = 16.dp, vertical = 12.dp),
+                    Modifier.fillMaxWidth().clickable(onClick = tapped { onApp(app) }).padding(horizontal = 16.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     AppIcon(info, 40.dp)

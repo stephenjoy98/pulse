@@ -22,7 +22,16 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.text.style.TextAlign
+import io.github.stephenjoy98.pulse.data.Bars
+import io.github.stephenjoy98.pulse.data.Device
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
@@ -52,9 +61,11 @@ import kotlin.math.roundToInt
 
 /** Every page, with the one that Back goes to. */
 enum class Page(val parent: Page?) {
-    TODAY(null), HEATMAP(TODAY), SETTINGS(TODAY),
+    TODAY(null), HEATMAP(TODAY), APPS(TODAY), RECORDS(TODAY), SETTINGS(TODAY),
+    /** One app; Back goes to where it was opened from. */
+    APP(APPS),
     ACCOUNT(SETTINGS), BACKUP(ACCOUNT), DEVICES(ACCOUNT),
-    LOOK(SETTINGS), COUNTING(SETTINGS), PRIVACY(SETTINGS), UPDATES(SETTINGS),
+    LOOK(SETTINGS), COUNTING(SETTINGS), PRIVACY(SETTINGS), NOT_COUNTED(PRIVACY), UPDATES(SETTINGS),
     ABOUT(SETTINGS), FEATURES(ABOUT), CHANGELOG(ABOUT);
 
     val tab: Tab? get() = Tab.entries.firstOrNull { it.page == this }
@@ -63,6 +74,7 @@ enum class Page(val parent: Page?) {
 /** The pages in the dock. */
 enum class Tab(val page: Page, val label: String, @DrawableRes val icon: Int) {
     TODAY(Page.TODAY, "Today", R.drawable.ic_home), HEATMAP(Page.HEATMAP, "Heatmap", R.drawable.ic_touch_app),
+    APPS(Page.APPS, "Apps", R.drawable.ic_grid_view), RECORDS(Page.RECORDS, "Records", R.drawable.ic_emoji_events),
     SETTINGS(Page.SETTINGS, "Settings", R.drawable.ic_settings)
 }
 
@@ -92,7 +104,7 @@ fun Dock(tab: Tab, onTab: (Tab) -> Unit, modifier: Modifier = Modifier) {
                     val pill by animateColorAsState(c.secondaryContainer.copy(alpha = if (chosen) 1f else 0f), effectsSpring(), label = "pill")
                     val pop by animateFloatAsState(if (chosen) 1.1f else 1f, fastSpatialSpring(), label = "pop")
                     Box(
-                        Modifier.width(72.dp).height(48.dp).clip(RoundedCornerShape(24.dp)).background(pill)
+                        Modifier.width(60.dp).height(48.dp).clip(RoundedCornerShape(24.dp)).background(pill)
                             .clickable { haptic(if (chosen) Haptic.TAP else Haptic.SELECT); onTab(t) }
                             .semantics { contentDescription = t.label; selected = chosen },
                         contentAlignment = Alignment.Center,
@@ -129,6 +141,52 @@ fun AppIcon(info: AppNames.Info?, size: Dp, modifier: Modifier = Modifier) {
         modifier.size(size).clip(RoundedCornerShape(size / 4)).background(MaterialTheme.colorScheme.surfaceContainerHighest),
         contentAlignment = Alignment.Center,
     ) { MaterialIcon(R.drawable.ic_grid_view, null, Modifier.size(size / 2), MaterialTheme.colorScheme.onSurfaceVariant) }
+}
+
+/** A thin bar, filled for [share] of its width. */
+@Composable
+fun Meter(share: Float) = Box(Modifier.padding(vertical = 6.dp).fillMaxWidth().height(5.dp).background(MaterialTheme.colorScheme.surfaceContainerHighest, CircleShape)) {
+    Box(Modifier.fillMaxWidth(share.coerceIn(0f, 1f)).fillMaxHeight().background(BarColour, CircleShape))
+}
+
+/** Whose counts a page shows, under its title, when they're another device's. */
+@Composable
+fun DeviceLine(other: Device) = Text(
+    "${other.name} · up to date as of ${moment(LocalContext.current, other.upTo)}", style = MaterialTheme.typography.bodyMedium,
+    color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
+)
+
+/** Touches over time as bars, the highest in yellow. */
+@Composable
+fun BarChart(bars: Bars) = Card(Modifier.fillMaxWidth()) {
+    val grey = MaterialTheme.colorScheme.onSurfaceVariant
+    val most = bars.values.max()
+    val highest = if (most > 0) bars.values.indexOf(most) else -1
+    Column(Modifier.padding(18.dp)) {
+        Row {
+            Text(bars.title, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+            Text(bars.note, style = MaterialTheme.typography.bodyMedium, color = grey)
+        }
+        val gap = if (bars.values.size <= 12) 4.dp else 3.dp
+        Row(
+            Modifier.padding(top = 14.dp).fillMaxWidth().height(96.dp)
+                .clearAndSetSemantics { contentDescription = "Touches, ${bars.title.lowercase()}. ${bars.note}, at most ${number(most)}" },
+            horizontalArrangement = Arrangement.spacedBy(gap), verticalAlignment = Alignment.Bottom,
+        ) {
+            bars.values.forEachIndexed { i, n ->
+                Box(
+                    Modifier.weight(1f).heightIn(min = 2.dp).fillMaxHeight(if (most > 0) n / most.toFloat() else 0f)
+                        .background(if (i == highest) BarHighlight else BarColour, RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp)),
+                )
+            }
+        }
+        HorizontalDivider()
+        // A label under each bar, or a few from end to end.
+        val each = bars.labels.size == bars.values.size
+        Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = if (each) Arrangement.spacedBy(gap) else Arrangement.SpaceBetween) {
+            for (l in bars.labels) Text(l, if (each) Modifier.weight(1f) else Modifier, grey, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center, maxLines = 1)
+        }
+    }
 }
 
 /** A small grey heading above a group of tiles. */

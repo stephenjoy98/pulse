@@ -150,6 +150,36 @@ shot 07-heatmap-apps 3
 adb shell input keyevent KEYCODE_BACK
 tap desc "Today"
 adb shell input swipe 540 700 540 1900 400
+# Apps, one app upright and one mostly held sideways, and Records.
+tap desc "Apps"
+shot 07b-apps 3
+for sort in Time "Per minute" Opened; do
+    tap text "$sort"
+    shot "07c-apps-$(echo "$sort" | tr 'A-Z ' 'a-z-')" 2
+done
+tap text "Touches"
+tap desc "Search"; adb shell input text you; sleep 2
+[ -n "$(centre_of "YouTube")" ] && [ -z "$(centre_of "Chrome")" ] || { note "SEARCH: expected YouTube alone"; FAILED=1; }
+shot 07d-apps-search 1
+tap desc "Close search"; sleep 1
+tap text "Chrome"
+shot 07e-app 4
+adb shell input swipe 540 1900 540 700 400
+shot 07f-app-lower 2
+tap desc "Back"; sleep 1
+tap text "Month"; tap text "YouTube"
+shot 07g-app-month 4
+tap desc "Back"; sleep 1
+tap desc "Records"
+shot 07h-records 3
+adb shell input swipe 540 1900 540 700 400
+shot 07i-records-lower 2
+# An app's page opens from Today too, and Back returns there.
+tap desc "Today"; adb shell input swipe 540 1900 540 700 400; sleep 1
+tap text "Chrome"; sleep 2
+adb shell input keyevent KEYCODE_BACK; sleep 2
+[ -n "$(centre_of "Most touched")" ] || { note "BACK: expected Today after an app opened from it"; FAILED=1; }
+adb shell input swipe 540 700 540 1900 400
 tap desc "Settings"
 shot 08-settings 3
 for page in "Look and feel" Counting Privacy Updates "About Pulse"; do
@@ -158,6 +188,9 @@ for page in "Look and feel" Counting Privacy Updates "About Pulse"; do
     tap desc "Back"
     sleep 1
 done
+tap text "Privacy"; tap text "Apps not counted"
+shot 08c-not-counted 4
+tap desc "Back"; sleep 1; tap desc "Back"; sleep 1
 adb shell input keyevent KEYCODE_BACK
 sleep 1
 tap desc "Connection: Not active"
@@ -325,6 +358,21 @@ if [ -n "$SHEVERY" ]; then
     shot 25-usage 4
     [ -n "$(centre_of "screen time")" ] || { note "USAGE: screen time isn't there"; FAILED=1; }
     adb shell appops get "$PKG" GET_USAGE_STATS > "$OUT/.ops"; grep -q allow "$OUT/.ops" || { note "USAGE: not allowed"; FAILED=1; }
+    # An app that's left out: two taps in it don't count, and one on the home screen after that does.
+    adb shell input swipe 540 1900 540 700 400; sleep 1
+    tap text "Pulse"; sleep 2
+    adb shell input swipe 540 1900 540 700 400; sleep 1
+    tap text "Don't count this app"
+    shot 26-left-out 3
+    taps 2 800 1250; sleep 4
+    tap desc "Back"; sleep 1
+    adb shell input swipe 540 700 540 1900 400
+    shot 27-after-left-out 5
+    [ -n "$(centre_of "5 taps")" ] || { note "LEFT OUT: expected still 5 taps"; FAILED=1; }
+    adb shell input keyevent KEYCODE_HOME; sleep 4; taps 1 540 1250
+    adb shell am start -W -n "$PKG/.ui.MainActivity" > /dev/null
+    shot 28-others-count 8
+    [ -n "$(centre_of "6 taps")" ] || { note "LEFT OUT: expected 6 taps, as other apps still count"; FAILED=1; }
 fi
 
 adb logcat -d > "$OUT/logcat.txt"

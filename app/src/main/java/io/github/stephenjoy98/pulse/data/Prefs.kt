@@ -41,6 +41,10 @@ object Prefs {
     /** When this phone's counts were last backed up, 0 for never. */
     val lastBackup: StateFlow<Long> = _lastBackup
 
+    private val _notCounted = MutableStateFlow(emptySet<String>())
+    /** Apps that are left out of the counts. Change it with [Collector.leaveOut]. */
+    val notCounted: StateFlow<Set<String>> = _notCounted
+
     fun init(context: Context) {
         prefs = context.getSharedPreferences("pulse", Context.MODE_PRIVATE)
         _counting.value = prefs.getBoolean("counting", false)
@@ -53,6 +57,7 @@ object Prefs {
         _autoBackup.value = prefs.getBoolean("auto_backup", true)
         _backupWifiOnly.value = prefs.getBoolean("backup_wifi_only", true)
         _lastBackup.value = prefs.getLong("last_backup", 0)
+        _notCounted.value = prefs.getStringSet("not_counted", null)?.toSet().orEmpty()
     }
 
     /** The version that last ran, to show what's new after an update; null in a new install. */
@@ -83,6 +88,11 @@ object Prefs {
     /** Whether the connection sheet has opened by itself. Someone already counting doesn't need it. */
     val introShown: Boolean get() = _counting.value || prefs.getBoolean("intro_shown", false)
     fun setIntroShown() = prefs.edit().putBoolean("intro_shown", true).apply()
+
+    fun setNotCounted(app: String, out: Boolean) {
+        _notCounted.value = if (out) _notCounted.value + app else _notCounted.value - app
+        prefs.edit().putStringSet("not_counted", _notCounted.value).apply()
+    }
 
     fun setCounting(v: Boolean) { _counting.value = v; prefs.edit().putBoolean("counting", v).apply() }
     fun setTheme(v: ThemeMode) { _theme.value = v; prefs.edit().putString("theme", v.name).apply() }

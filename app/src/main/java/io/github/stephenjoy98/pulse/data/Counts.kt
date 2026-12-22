@@ -18,6 +18,7 @@ import java.io.File
 /** Touch totals of a period. */
 data class Touches(val taps: Int = 0, val longPresses: Int = 0, val swipes: Int = 0, val metres: Double = 0.0) {
     val all get() = taps + longPresses + swipes
+    operator fun plus(o: Touches) = Touches(taps + o.taps, longPresses + o.longPresses, swipes + o.swipes, metres + o.metres)
 }
 
 /** Which touches a heatmap shows. */
@@ -122,11 +123,14 @@ class Counts private constructor(context: Context, file: String) : SQLiteOpenHel
     /** Until when app use has been stored, or null. */
     val useStoredUntil: Long? get() = meta("use_until")
 
-    /** Replaces the app use from [from] on (the start of an hour) with [use], which goes up to [until]. */
-    fun setUse(from: Long, until: Long, use: Use) = inTransaction {
-        delete("app_use", "hour >= ?", arrayOf(from.toString()))
+    /**
+     * Replaces the app use from [from] on (the start of an hour) with [use], which goes up to [until]. The apps in
+     * [leaveOut] are no longer counted: nothing is added for them, and what's there stays.
+     */
+    fun setUse(from: Long, until: Long, use: Use, leaveOut: Set<String> = emptySet()) = inTransaction {
+        delete("app_use", "hour >= ? AND app NOT IN (${leaveOut.joinToString { "?" }})", arrayOf(from.toString(), *leaveOut.toTypedArray()))
         delete("unlocks", "hour >= ?", arrayOf(from.toString()))
-        for ((key, v) in use.apps) if (key.first >= from) putUse(key.first, key.second, v)
+        for ((key, v) in use.apps) if (key.first >= from && key.second !in leaveOut) putUse(key.first, key.second, v)
         for ((hour, n) in use.unlocks) if (hour >= from) putUnlocks(hour, n)
         // Only days with something in them: right after installing, [from] can be long ago.
         (use.apps.keys.map { it.first } + use.unlocks.keys).filter { it >= from }.map(DayCounts::dayOf).toSet().forEach { markChanged(it) }
@@ -229,15 +233,32 @@ class Counts private constructor(context: Context, file: String) : SQLiteOpenHel
         "SELECT SUM(taps), SUM(long_presses), SUM(swipes), SUM(metres) FROM touches WHERE hour >= ? AND hour < ?", range(from, to),
     ).use { it.moveToFirst(); Touches(it.getInt(0), it.getInt(1), it.getInt(2), it.getDouble(3)) }
 
-    /** Touches per hour, by when the hour began. */
-    fun byHour(from: Long, to: Long): Map<Long, Int> = readableDatabase.rawQuery(
-        "SELECT hour, SUM(taps + long_presses + swipes) FROM touches WHERE hour >= ? AND hour < ? GROUP BY hour", range(from, to),
+    /** Touches per hour, by when the hour began, in one [app] or all (null). */
+    fun byHour(from: Long, to: Long, app: String? = null): Map<Long, Int> = readableDatabase.rawQuery(
+        "SELECT hour, SUM(taps + long_presses + swipes) FROM touches WHERE hour >= ? AND hour < ?" + (if (app != null) " AND app = ?" else "") + " GROUP BY hour",
+        listOfNotNull(from.toString(), to.toString(), app).toTypedArray(),
     ).use { c -> buildMap { while (c.moveToNext()) put(c.getLong(0), c.getInt(1)) } }
 
     /** Touches per app, most first. */
     fun byApp(from: Long, to: Long): List<Pair<String, Int>> = readableDatabase.rawQuery(
         "SELECT app, SUM(taps + long_presses + swipes) AS n FROM touches WHERE hour >= ? AND hour < ? GROUP BY app ORDER BY n DESC, app", range(from, to),
     ).use { c -> buildList { while (c.moveToNext()) add(c.getString(0) to c.getInt(1)) } }
+
+    /** Touches and finger travel of every hour there is, by when it began. */
+    fun hourTotals(): Map<Long, HourTotal> = readableDatabase.rawQuery("SELECT hour, SUM(taps + long_presses + swipes), SUM(metres) FROM touches GROUP BY hour", null)
+        .use { c -> buildMap { while (c.moveToNext()) put(c.getLong(0), HourTotal(c.getInt(1), c.getDouble(2))) } }
+
+    /** Every app that was touched or in front, with its totals. */
+    fun apps(from: Long, to: Long): List<AppTotals> {
+        val touches = readableDatabase.rawQuery(
+            "SELECT app, SUM(taps), SUM(long_presses), SUM(swipes), SUM(metres) FROM touches WHERE hour >= ? AND hour < ? GROUP BY app", range(from, to),
+        ).use { c -> buildList { while (c.moveToNext()) add(AppTotals(c.getString(0), Touches(c.getInt(1), c.getInt(2), c.getInt(3), c.getDouble(4)))) } }
+        val use = readableDatabase.rawQuery(
+            """SELECT app, SUM(ms), SUM(opens), SUM(CASE WHEN hour IN (SELECT hour FROM touches) THEN ms ELSE 0 END)
+                FROM app_use WHERE hour >= ? AND hour < ? GROUP BY app""", range(from, to),
+        ).use { c -> buildList { while (c.moveToNext()) add(AppTotals(c.getString(0), ms = c.getLong(1), opens = c.getInt(2), countedMs = c.getLong(3))) } }
+        return AppTotals.merge(listOf(touches, use))
+    }
 
     /** Time in front per app, in ms. */
     fun useByApp(from: Long, to: Long): Map<String, Long> = readableDatabase.rawQuery(
