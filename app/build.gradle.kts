@@ -113,6 +113,9 @@ dependencies {
 
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
 
+    // Fetches the counts from the reader every 15 minutes.
+    implementation("androidx.work:work-runtime-ktx:2.10.3")
+
     // Runs our touch reader with ADB's rights, through Shevery or Shizuku.
     implementation("dev.rikka.shizuku:api:13.1.5")
     implementation("dev.rikka.shizuku:provider:13.1.5")

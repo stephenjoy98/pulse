@@ -6,12 +6,12 @@ import org.junit.Test
 
 class TouchTest {
     private val gestures = mutableListOf<Gesture>()
-    private val grid = HeatGrid(1000, 2000)
-    private var locked = false
+    private val squares = mutableListOf<IntArray>()
+    private val paths = HashMap<Int, CellPath>()
     private val parser = TouchParser(TouchRange(0, 4095, 0, 4095), 1000, 2000, 20f, object : TouchParser.Listener {
-        override fun onDown() = !locked
-        override fun onPoint(finger: Int, x: Float, y: Float, first: Boolean) = grid.add(finger, x, y, first)
-        override fun onGesture(gesture: Gesture) { gestures += gesture }
+        override fun onDown(finger: Int, x: Float, y: Float) { paths[finger] = CellPath(1000, 2000).apply { add(x, y) } }
+        override fun onMove(finger: Int, x: Float, y: Float) = paths.getValue(finger).add(x, y)
+        override fun onGesture(finger: Int, gesture: Gesture) { gestures += gesture; squares += paths.getValue(finger).cells(gesture.kind) }
     })
 
     private fun abs(code: Int, value: Int) = parser.event(TouchParser.EV_ABS, code, value, 0)
@@ -34,13 +34,15 @@ class TouchTest {
         id(2); sync(200); id(-1); sync(260)
         assertEquals(2, gestures.size)
         assertEquals(gestures[0].x, gestures[1].x)
-        assertEquals(2, grid.counts.sum())
+        assertEquals(squares[0].toList(), squares[1].toList())
+        assertEquals(1, squares[1].size)
     }
 
     @Test fun holdingIsALongPress() {
         id(1); at(100, 100); sync(0); at(104, 100); sync(300); id(-1); sync(700)
         assertEquals(GestureKind.LONG_PRESS, gestures.single().kind)
         assertEquals(0f, gestures.single().distance)
+        assertEquals(1, squares.single().size)
     }
 
     @Test fun swipeMeasuresThePathAndFillsTheSquaresBetween() {
@@ -48,7 +50,7 @@ class TouchTest {
         val g = gestures.single()
         assertEquals(GestureKind.SWIPE, g.kind) // ends where it began, but it moved
         assertEquals(2000f, g.distance, 2f)
-        assertTrue((0 until HeatGrid.ROWS / 2).all { grid.counts[it * HeatGrid.COLUMNS] > 0 })
+        assertTrue((0 until HeatGrid.ROWS / 2).all { it * HeatGrid.COLUMNS in squares.single() })
     }
 
     @Test fun twoFingersAreTwoTouches() {
@@ -58,11 +60,8 @@ class TouchTest {
         assertEquals(2, gestures.size)
     }
 
-    @Test fun lockedPalmAndLostTouchesDontCount() {
-        locked = true
-        id(1); at(100, 100); sync(0); id(-1); sync(50)
-        locked = false
-        id(2); sync(100); abs(TouchParser.ABS_MT_TOOL_TYPE, 2); sync(110); id(-1); sync(150)
+    @Test fun palmAndLostTouchesDontCount() {
+        id(2); at(100, 100); sync(100); abs(TouchParser.ABS_MT_TOOL_TYPE, 2); sync(110); id(-1); sync(150)
         id(3); sync(200); parser.event(TouchParser.EV_SYN, TouchParser.SYN_DROPPED, 0, 210); id(-1); sync(220)
         assertEquals(0, gestures.size)
         assertEquals(1, parser.overflows)

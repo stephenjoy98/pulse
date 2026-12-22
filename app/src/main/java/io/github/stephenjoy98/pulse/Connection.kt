@@ -15,7 +15,15 @@ import android.view.Surface
 import io.github.stephenjoy98.pulse.touch.ITouchReader
 import io.github.stephenjoy98.pulse.touch.TouchReader
 import io.github.stephenjoy98.pulse.touch.TouchService
+import io.github.stephenjoy98.pulse.data.Prefs
+import io.github.stephenjoy98.pulse.data.Usage
+import io.github.stephenjoy98.pulse.touch.Batch
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
@@ -31,7 +39,7 @@ object Connection {
     /** How far along we are. */
     enum class Step { NO_SERVER, NO_PERMISSION, STARTING, FAILED, READY }
 
-    data class State(val step: Step = Step.NO_SERVER, val denied: Boolean = false, val counts: Bundle? = null, val error: String? = null, val startLog: String? = null)
+    data class State(val step: Step = Step.NO_SERVER, val denied: Boolean = false, val status: Bundle? = null, val error: String? = null, val startLog: String? = null)
 
     private val _state = MutableStateFlow(State())
     val state: StateFlow<State> = _state
@@ -57,6 +65,8 @@ object Connection {
             main.removeCallbacks(giveUp)
             reader = ITouchReader.Stub.asInterface(binder)
             _state.update { it.copy(step = Step.READY, error = null) }
+            // Also after a restart: Shevery wakes the app once it runs, so counting goes on by itself.
+            if (Prefs.counting.value) scope.launch { start() }
         }
 
         override fun onServiceDisconnected(name: ComponentName) {
@@ -65,7 +75,11 @@ object Connection {
         }
     }
 
-    fun init() {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private lateinit var app: Context
+
+    fun init(context: Context) {
+        app = context.applicationContext
         Shizuku.addBinderReceivedListenerSticky { check() }
         Shizuku.addBinderDeadListener {
             reader = null
@@ -112,31 +126,46 @@ object Connection {
         }
     }
 
-    /** Clears the counts and starts counting. Returns whether it worked. */
-    suspend fun start(context: Context): Boolean = call { reader ->
+    /** Waits until the reader answers, at most [ms]. Returns whether it does. */
+    suspend fun awaitReady(ms: Long): Boolean = withTimeoutOrNull(ms) { state.first { it.step == Step.READY } } != null
+
+    /** Turns counting on or off for good. Returns whether it worked. */
+    suspend fun setCounting(on: Boolean): Boolean {
+        val worked = if (on) start() else call { it.stop(); true }
+        // Off is off even when the reader can't be reached: it won't be started again.
+        if (worked || !on) Prefs.setCounting(on)
+        refresh()
+        return worked || !on
+    }
+
+    /** Starts the reader, or leaves it if it's running. */
+    private suspend fun start(): Boolean = call { reader ->
         // The touchscreen doesn't turn with the picture, so it needs the screen's size as held upright.
-        val display = context.getSystemService(DisplayManager::class.java).getDisplay(Display.DEFAULT_DISPLAY)
+        val display = app.getSystemService(DisplayManager::class.java).getDisplay(Display.DEFAULT_DISPLAY)
         val m = DisplayMetrics()
         @Suppress("DEPRECATION") display.getRealMetrics(m)
         val turned = display.rotation == Surface.ROTATION_90 || display.rotation == Surface.ROTATION_270
         val width = if (turned) m.heightPixels else m.widthPixels
         val height = if (turned) m.widthPixels else m.heightPixels
         val error = reader.start(width, height, m.density, m.xdpi)
-        _state.update { it.copy(error = error, counts = reader.snapshot()) }
+        _state.update { it.copy(error = error, status = reader.status()) }
         error == null
     }
 
-    suspend fun stop(): Boolean = call { reader ->
-        reader.stop()
-        _state.update { it.copy(counts = reader.snapshot()) }
-        true
-    }
+    /** The reader's next totals, or null when there are none or it can't be reached. */
+    fun take(): Batch? = runCatching { reader?.take()?.let(Batch::fromBytes) }.getOrNull()
 
-    /** Fetches the counts; the page does this while it's open. */
+    /** Tells the reader batch [id] is stored. */
+    fun taken(id: Long): Boolean = runCatching { reader!!.taken(id) }.isSuccess
+
+    /** Has the reader give Pulse usage access, as Android's own settings page would. */
+    suspend fun allowUsageAccess(): Boolean = call { it.allowUsageAccess(BuildConfig.APPLICATION_ID); Usage.allowed(app) }
+
+    /** Asks how the reader is doing; pages do this while they're open. */
     suspend fun refresh() {
         if (reader != null) call { reader ->
-            val counts = reader.snapshot()
-            _state.update { it.copy(counts = counts, error = counts.getString(TouchReader.ERROR) ?: it.error) }
+            val status = reader.status()
+            _state.update { it.copy(status = status, error = status.getString(TouchReader.ERROR) ?: it.error) }
             true
         }
     }

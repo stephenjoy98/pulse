@@ -1,6 +1,5 @@
 package io.github.stephenjoy98.pulse.touch
 
-import android.content.Context
 import android.os.Bundle
 import androidx.annotation.Keep
 import kotlin.system.exitProcess
@@ -11,9 +10,9 @@ import kotlin.system.exitProcess
  * is closed, until it's stopped, Pulse is updated or Shevery stops.
  */
 @Keep
-class TouchService(context: Context) : ITouchReader.Stub() {
-    private val lockScreen = LockScreen(context)
-    private val reader = TouchReader { lockScreen.isUp() }
+class TouchService : ITouchReader.Stub() {
+    private val surroundings = Surroundings()
+    private val reader = TouchReader(surroundings::look)
 
     override fun destroy() {
         reader.stop()
@@ -25,5 +24,20 @@ class TouchService(context: Context) : ITouchReader.Stub() {
 
     override fun stop() = reader.stop()
 
-    override fun snapshot(): Bundle = reader.snapshot()
+    override fun status(): Bundle = reader.status().apply {
+        putInt(TouchReader.LOOKUPS, surroundings.lookups)
+        putLong(TouchReader.LOOKUP_MS, surroundings.lookupMs)
+    }
+
+    override fun take(): ByteArray? = reader.take()
+
+    override fun taken(id: Long) {
+        reader.taken(id)
+    }
+
+    /** What "Allow usage access" does in Android's settings, asked for by a tap in Pulse. */
+    override fun allowUsageAccess(packageName: String) {
+        ProcessBuilder("cmd", "appops", "set", packageName, "GET_USAGE_STATS", "allow")
+            .redirectErrorStream(true).start().run { inputStream.readBytes(); waitFor() }
+    }
 }

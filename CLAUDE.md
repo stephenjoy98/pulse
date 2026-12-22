@@ -17,7 +17,7 @@ Expressive motion, app-common haptics and tiles, the shared About page and apps 
   `tools/make_launcher_icon.py`.
 - Signing: `app/signing/dev.keystore` (pkcs12, alias `dev`, password `pulsedev`), debug and release. SHA-1
   `D0:86:FC:42:E6:D9:3E:EC:F1:B8:F2:0C:24:4F:DA:17:7A:D0:7A:40`.
-- Version only in `gradle.properties` → `appVersion` (currently **0.1.1**), with a CHANGELOG entry.
+- Version only in `gradle.properties` → `appVersion` (currently **0.2.0**), with a CHANGELOG entry.
 
 ## Decisions
 
@@ -35,10 +35,13 @@ Expressive motion, app-common haptics and tiles, the shared About page and apps 
 
 ## Status
 
-0.1.x are test builds with one throwaway page, to see whether the reader works on the user's phones.
+0.1.x were test builds with one throwaway page. **0.1.1 works on the user's Pixel 9 Pro XL, Android 17** (2026-12-22):
+taps, swipes, no lost events. Order of the rest, all in 0.x: (1) 0.2.0 hourly counts, Today, Heatmap; (2) Apps, Records,
+hourly report; (3) letter counts and "How Pulse counts"; (4) Backup, updates, full Settings, About.
+- 0.2.0 has Settings with only what exists, and a two-tab dock (Apps and Records join when built).
 - 0.1.0 got stuck at "Starting the touch reader" on the user's phone (2026-12-22). Reproduced on the Android 17
   emulator: `KeyguardManager` can't be made in the reader's process there, and Shevery doesn't report a reader that
-  crashes. 0.1.1 asks the window service (`touch/LockScreen.kt`), gives up after 20 s and puts Shevery's log of the
+  crashes. 0.1.1 asks the window service (now `touch/Surroundings.kt`), gives up after 20 s and puts Shevery's log of the
   start in Copy report. In the reader's process, expect any system manager to fail on 17: wrap and test it there.
 - CI runs `tools/emulator-smoke.sh` on Android 16 and 17 with the real Shevery; pictures on the branches
   `ci-screenshots-36` and `ci-screenshots-37.2`.

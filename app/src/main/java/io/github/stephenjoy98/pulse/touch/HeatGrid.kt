@@ -5,66 +5,81 @@ import kotlin.math.hypot
 import kotlin.math.ln
 
 /**
- * Touch counts per small square of the screen: all Pulse keeps of where a finger was. No order and no times, so what
- * was typed can't be read back from it.
+ * The squares one finger enters between touching and leaving, in screen pixels held upright. Fills in the squares
+ * between two reports of a fast swipe. Lives only until the touch is counted.
  */
-class HeatGrid(private val widthPx: Int, private val heightPx: Int) {
-    val counts = IntArray(COLUMNS * ROWS)
-    private val lastCell = IntArray(MAX_FINGERS) { -1 }
-    private val lastX = FloatArray(MAX_FINGERS)
-    private val lastY = FloatArray(MAX_FINGERS)
+class CellPath(private val widthPx: Int, private val heightPx: Int) {
+    private var cells = IntArray(16)
+    private var size = 0
+    private var lastX = 0f
+    private var lastY = 0f
 
-    /** Counts each square a finger enters once, filling in the squares between two reports of a fast swipe. */
-    fun add(finger: Int, x: Float, y: Float, first: Boolean) {
-        if (finger !in 0 until MAX_FINGERS) return
-        if (first) {
-            lastCell[finger] = -1
-            enter(finger, x, y)
-        } else {
-            val fromX = lastX[finger]
-            val fromY = lastY[finger]
-            val step = minOf(widthPx / COLUMNS.toFloat(), heightPx / ROWS.toFloat()) / 2
-            val steps = ceil(hypot(x - fromX, y - fromY) / step).toInt().coerceAtLeast(1)
-            for (i in 1..steps) enter(finger, fromX + (x - fromX) * i / steps, fromY + (y - fromY) * i / steps)
+    fun add(x: Float, y: Float) {
+        if (size == 0) enter(x, y) else {
+            val step = minOf(widthPx / HeatGrid.COLUMNS.toFloat(), heightPx / HeatGrid.ROWS.toFloat()) / 2
+            val steps = ceil(hypot(x - lastX, y - lastY) / step).toInt().coerceAtLeast(1)
+            val fromX = lastX
+            val fromY = lastY
+            for (i in 1..steps) enter(fromX + (x - fromX) * i / steps, fromY + (y - fromY) * i / steps)
         }
-        lastX[finger] = x
-        lastY[finger] = y
+        lastX = x
+        lastY = y
     }
 
-    private fun enter(finger: Int, x: Float, y: Float) {
-        val column = (x / widthPx * COLUMNS).toInt().coerceIn(0, COLUMNS - 1)
-        val row = (y / heightPx * ROWS).toInt().coerceIn(0, ROWS - 1)
-        val cell = row * COLUMNS + column
-        if (cell != lastCell[finger]) counts[cell]++
-        lastCell[finger] = cell
+    private fun enter(x: Float, y: Float) {
+        val column = (x / widthPx * HeatGrid.COLUMNS).toInt().coerceIn(0, HeatGrid.COLUMNS - 1)
+        val row = (y / heightPx * HeatGrid.ROWS).toInt().coerceIn(0, HeatGrid.ROWS - 1)
+        val cell = row * HeatGrid.COLUMNS + column
+        if (size > 0 && cells[size - 1] == cell || size >= MOST) return
+        if (size == cells.size) cells = cells.copyOf(size * 2)
+        cells[size++] = cell
     }
 
-    companion object {
-        const val COLUMNS = 36
-        const val ROWS = 78
-        private const val MAX_FINGERS = 20
+    /** Where the finger went; only where it landed for a tap, which may tremble over an edge. */
+    fun cells(kind: GestureKind): IntArray = cells.copyOf(if (kind == GestureKind.SWIPE) size else minOf(size, 1))
 
-        /**
-         * [counts] smoothed and brought to 0..1 for drawing. Logarithmic, because the keyboard and the navigation bar
-         * get so many touches that everything else would vanish on a straight scale.
-         */
-        fun smooth(counts: IntArray): FloatArray {
-            val kernel = floatArrayOf(0.06f, 0.24f, 0.4f, 0.24f, 0.06f)
-            fun pass(from: FloatArray, across: Boolean) = FloatArray(from.size) { i ->
-                val column = i % COLUMNS
-                val row = i / COLUMNS
-                var sum = 0f
-                for (k in -2..2) {
-                    val c = if (across) column + k else column
-                    val r = if (across) row else row + k
-                    if (c in 0 until COLUMNS && r in 0 until ROWS) sum += from[r * COLUMNS + c] * kernel[k + 2]
-                }
-                sum
+    private companion object {
+        /** A finger held on a drawing or a game for minutes mustn't fill the memory. */
+        const val MOST = 20_000
+    }
+}
+
+/** The grid all heatmaps are kept in, and the maths to draw them. Plain Kotlin, unit-tested. */
+object HeatGrid {
+    const val COLUMNS = 36
+    const val ROWS = 78
+    const val CELLS = COLUMNS * ROWS
+
+    /**
+     * [counts] smoothed and brought to 0..1 for drawing. Logarithmic, because the keyboard and the navigation bar
+     * get so many touches that everything else would vanish on a straight scale.
+     */
+    fun smooth(counts: IntArray): FloatArray {
+        val kernel = floatArrayOf(0.06f, 0.24f, 0.4f, 0.24f, 0.06f)
+        fun pass(from: FloatArray, across: Boolean) = FloatArray(from.size) { i ->
+            val column = i % COLUMNS
+            val row = i / COLUMNS
+            var sum = 0f
+            for (k in -2..2) {
+                val c = if (across) column + k else column
+                val r = if (across) row else row + k
+                if (c in 0 until COLUMNS && r in 0 until ROWS) sum += from[r * COLUMNS + c] * kernel[k + 2]
             }
-            val soft = pass(pass(FloatArray(counts.size) { counts[it].toFloat() }, across = true), across = false)
-            val top = soft.maxOrNull() ?: 0f
-            if (top <= 0f) return soft
-            return FloatArray(soft.size) { ln(1 + soft[it] * 4) / ln(1 + top * 4) }
+            sum
         }
+        val soft = pass(pass(FloatArray(counts.size) { counts[it].toFloat() }, across = true), across = false)
+        val top = soft.maxOrNull() ?: 0f
+        if (top <= 0f) return soft
+        return FloatArray(soft.size) { ln(1 + soft[it] * 4) / ln(1 + top * 4) }
+    }
+
+    /** The square half a turn away: for a phone held upside down, or sideways to the right. */
+    fun halfTurn(cell: Int): Int = CELLS - 1 - cell
+
+    /** An upright grid as seen with the phone sideways (Surface.ROTATION_90): [ROWS] wide, [COLUMNS] high. */
+    fun sideways(grid: FloatArray): FloatArray = FloatArray(CELLS) { i ->
+        val column = i % ROWS
+        val row = i / ROWS
+        grid[column * COLUMNS + (COLUMNS - 1 - row)]
     }
 }

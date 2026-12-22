@@ -11,10 +11,18 @@
     <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" tools:node="remove" />
 
+    <!-- Screen time, opens and unlocks. Only works once the person allows "usage access". -->
+    <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" tools:ignore="ProtectedPermissions" />
+
     <!-- To open Shevery or Shizuku from the first step. -->
     <queries>
         <package android:name="com.hamondev.shevery" />
         <package android:name="moe.shizuku.privileged.api" />
+        <!-- Names and icons of the apps counted (app-common asks for the launchable ones) and of home screens. -->
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.HOME" />
+        </intent>
     </queries>
 
     <application

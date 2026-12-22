@@ -28,11 +28,12 @@ class TouchParser(
     private val listener: Listener,
 ) {
     interface Listener {
-        /** A finger touched. Return false to leave the whole touch out (the phone is locked). */
-        fun onDown(): Boolean
-        /** The finger is at ([x], [y]); called for the first contact and each move, only for touches let in. */
-        fun onPoint(finger: Int, x: Float, y: Float, first: Boolean)
-        fun onGesture(gesture: Gesture)
+        /** A finger touched at ([x], [y]). */
+        fun onDown(finger: Int, x: Float, y: Float)
+        /** It moved to ([x], [y]). */
+        fun onMove(finger: Int, x: Float, y: Float)
+        /** It left the screen. Doesn't come for a palm or when events were lost; then the next [onDown] replaces it. */
+        fun onGesture(finger: Int, gesture: Gesture)
     }
 
     private class Slot {
@@ -41,7 +42,6 @@ class TouchParser(
         var touching = false // what the kernel says
         var palm = false
         var active = false // a touch we're following
-        var counted = false
         var startMs = 0L
         var startX = 0f
         var startY = 0f
@@ -104,7 +104,7 @@ class TouchParser(
                 s.palm -> s.active = false
                 s.touching && !s.active -> { begin(finger, s, timeMs); moved = true }
                 s.touching -> { move(finger, s); moved = true }
-                s.active -> end(s, timeMs)
+                s.active -> end(finger, s, timeMs)
             }
         }
         if (moved) reports++
@@ -119,8 +119,7 @@ class TouchParser(
         s.startY = s.y
         s.distance = 0f
         s.furthest = 0f
-        s.counted = listener.onDown()
-        if (s.counted) listener.onPoint(finger, s.x, s.y, first = true)
+        listener.onDown(finger, s.x, s.y)
     }
 
     private fun move(finger: Int, s: Slot) {
@@ -130,12 +129,11 @@ class TouchParser(
         s.furthest = maxOf(s.furthest, hypot(x - s.startX, y - s.startY))
         s.x = x
         s.y = y
-        if (s.counted) listener.onPoint(finger, x, y, first = false)
+        listener.onMove(finger, x, y)
     }
 
-    private fun end(s: Slot, timeMs: Long) {
+    private fun end(finger: Int, s: Slot, timeMs: Long) {
         s.active = false
-        if (!s.counted) return
         val held = timeMs - s.startMs
         val kind = when {
             s.furthest > slop -> GestureKind.SWIPE
@@ -144,7 +142,7 @@ class TouchParser(
         }
         // A resting finger trembles; only a swipe has travelled.
         val distance = if (kind == GestureKind.SWIPE) s.distance else 0f
-        listener.onGesture(Gesture(kind, s.startX, s.startY, distance, held))
+        listener.onGesture(finger, Gesture(kind, s.startX, s.startY, distance, held))
     }
 
     private fun toX(raw: Int) = scale(raw, range.minX, range.maxX, widthPx)
@@ -156,7 +154,7 @@ class TouchParser(
     companion object {
         /** Android's default long-press time (ViewConfiguration), which people can change in accessibility settings. */
         const val LONG_PRESS_MS = 400L
-        private const val MAX_FINGERS = 20
+        const val MAX_FINGERS = 20
 
         // From linux/input-event-codes.h
         const val EV_SYN = 0

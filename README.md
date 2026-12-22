@@ -3,23 +3,27 @@
 An Android app that counts your taps and swipes in every app and draws them as a heatmap of your screen, in the spirit
 of WhatPulse.
 
-**0.1.0 is a test build.** It has one page, which checks that Pulse can read your phone's touchscreen. The app itself
-(per-app heatmaps, usage, history) comes next.
+**0.2 is a test version.** Records, reports, letter counts, backup and updates are still to come.
 
 ## What it does now
 
-- Connects to [Shevery](https://github.com/HmnDev-Tech/shevery) or [Shizuku](https://shizuku.rikka.app), which give it
-  the rights of an ADB shell without root. Android lets no ordinary app see touches in other apps.
-- Counts taps, long presses and swipes in all apps, and the distance your fingers travelled, until you tap Stop. The
-  counting goes on when Pulse is closed.
-- Draws where you touched as a heatmap.
+- **Counts** taps, long presses and swipes in every app, and how far your fingers travelled, also while Pulse is closed.
+  It needs [Shevery](https://github.com/HmnDev-Tech/shevery) or [Shizuku](https://shizuku.rikka.app), which give it the
+  rights of an ADB shell without root: Android lets no ordinary app see touches in other apps. After a restart, counting
+  goes on once Shevery runs.
+- **Today**: touches so far, compared with your usual by this time, finger travel, screen time, unlocks, the hours of
+  the day and your most touched apps.
+- **Heatmap** of where you touch: all apps or one, today, the last 7 or 30 days or all time, upright or sideways, taps or
+  swipes.
 
 ## Privacy
 
-- Only totals per small square of the screen are kept: no order and no times, so what you typed can't be read back.
-- Touches on the lock screen are left out.
-- The counts are held in memory only and are gone when the reader ends (a restart, an update of Pulse).
-- Pulse has no internet permission, so nothing can leave the phone.
+- Pulse keeps totals per hour, per app and per small square of the screen. It doesn't keep single touches, their order or
+  their exact time, so what you typed can't be read back. Taps on the keyboard are part of the heatmap.
+- Touches on the lock screen are left out, and so are those in the lower part of the screen (all of it when it's turned)
+  while a password or PIN box is open.
+- Screen time, opens and unlocks come from Android's usage history, if you allow it.
+- Everything stays in Pulse's private storage. Pulse has no internet permission, so nothing can leave the phone.
 
 ## Install
 

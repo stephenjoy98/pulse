@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Emulator smoke test, run by CI on a booted emulator: installs the debug APK, takes screenshots of the test page, then
-# runs the touch reader itself from an ADB shell (the same rights Shevery gives it) while the emulator's touchscreen is
+# Emulator smoke test, run by CI on a booted emulator: installs the debug APK, takes screenshots of the pages with
+# made-up counts, then runs the touch reader itself from an ADB shell (the same rights Shevery gives it) while the emulator's touchscreen is
 # tapped and swiped, and checks what it counted. Then the same through the real Shevery: start it over ADB, allow Pulse, count.
 #
 #   tools/emulator-smoke.sh <debug.apk> <version> [output dir] [shevery.apk]
@@ -110,26 +110,77 @@ adb shell am start -W -n "$PKG/.ui.MainActivity" | tee -a "$NOTES"
 sleep 5
 dismiss_system_dialogs
 shot 01-not-connected 2
-tap text "Copy report"
-shot 02-copied 1
+# The pages with ten made-up days in them.
+adb shell appops set "$PKG" GET_USAGE_STATS allow
+adb shell am start -W -n "$PKG/.data.DemoActivity" > /dev/null
+adb shell am start -W -n "$PKG/.ui.MainActivity" > /dev/null
+shot 02-today 6
+adb shell input swipe 540 1900 540 700 400
+shot 03-today-lower 2
+tap desc "Heatmap"
+shot 04-heatmap 3
+tap text "Swipes"
+shot 05-heatmap-swipes 2
+tap text "All"
+tap text "Upright"; tap text "Sideways"
+shot 06-heatmap-sideways 3
+tap text "All apps"
+shot 07-heatmap-apps 3
+adb shell input keyevent KEYCODE_BACK
+tap desc "Today"
+adb shell input swipe 540 700 540 1900 400
+tap desc "Settings"
+shot 08-settings 3
+adb shell input keyevent KEYCODE_BACK
 adb shell cmd uimode night no
-shot 03-light 4
+shot 09-today-light 5
+adb shell pm clear "$PKG" > /dev/null
 
 # The reader against the real kernel. "adb emu event mouse" goes through the emulated touchscreen, unlike
 # "adb shell input tap", which Android injects further up where /dev/input never sees it.
 FAILED=0
 adb shell getevent -p > "$OUT/getevent.txt" 2>&1
 CP=$(adb shell pm path "$PKG" | tr -d '\r' | head -n1 | sed 's/^package://')
-adb shell "CLASSPATH=$CP app_process /system/bin $PKG.touch.ReaderMain 1080 2400 15" > "$OUT/reader.txt" 2>&1 &
+adb shell rm -f /data/local/tmp/pulse-stop
+adb shell settings put secure show_ime_with_hard_keyboard 1
+adb shell "CLASSPATH=$CP app_process /system/bin $PKG.touch.ReaderMain 1080 2400 240" > "$OUT/reader.txt" 2>&1 &
 READER=$!
 sleep 5
 press() { adb emu event mouse "$1" "$2" 0 "$3" > /dev/null; }
-for _ in 1 2 3; do press 540 1200 1; press 540 1200 0; sleep 0.3; done
-press 300 1800 1; for y in 1600 1400 1200 1000 800; do press 300 $y 1; done; press 300 800 0
+taps() { for _ in $(seq "$1"); do press "$2" "$3" 1; press "$2" "$3" 0; sleep 0.8; done; }
+field() { adb shell am force-stop "$PKG"; adb shell am start -W -n "$PKG/.touch.FieldsActivity" --ez "$1" true > /dev/null; sleep 5; }
+adb shell am start -W -n "$PKG/.ui.MainActivity" > /dev/null; sleep 4
+taps 3 540 1200
+press 300 1800 1; for y in 1600 1400 1200 1000 800; do press 300 $y 1; done; press 300 800 0; sleep 1
+# Typing: two keys in an ordinary box count, in a password or PIN box they don't.
+field plain; shot 10-typing 1; taps 2 540 1900
+field password; taps 2 540 1900
+field pin; taps 2 540 1900
+# The PIN box is gone: the home screen counts again.
+adb shell input keyevent KEYCODE_HOME; sleep 5; taps 1 540 1250
+# Two on the lock screen don't count. The emulator has none until there's a PIN.
+adb shell locksettings set-pin 1234 | tee -a "$NOTES"
+adb shell input keyevent KEYCODE_SLEEP; sleep 3
+adb shell input keyevent KEYCODE_WAKEUP; sleep 3
+shot 11-locked 1
+# To a file first: with pipefail, grep -q ending early would make the pipe fail although it found the line.
+adb shell dumpsys window > "$OUT/.window"
+grep -q 'isKeyguardShowing=true' "$OUT/.window" || { note "LOCK SCREEN: it isn't up, so this tests nothing"; FAILED=1; }
+taps 2 540 1000
+adb shell wm dismiss-keyguard; sleep 2
+adb shell input text 1234; adb shell input keyevent KEYCODE_ENTER; sleep 3
+adb shell locksettings clear --old 1234 | tee -a "$NOTES"
+adb shell touch /data/local/tmp/pulse-stop
 wait "$READER"
 sed 's/^/reader: /' "$OUT/reader.txt" | tee -a "$NOTES"
 tr -d '\r' < "$OUT/reader.txt" > "$OUT/.reader"
-grep -qx "taps: 3" "$OUT/.reader" && grep -qx "swipes: 1" "$OUT/.reader" || { note "WRONG COUNT: expected 3 taps and 1 swipe"; FAILED=1; }
+expect() { grep -q "^$1" "$OUT/.reader" || { note "WRONG COUNT: expected \"$1\""; FAILED=1; }; }
+expect 'taps: 6$'
+expect 'swipes: 1$'
+expect 'passwordsOut: 4$'
+expect 'lockedOut: 2$'
+expect "app: $PKG sideways false taps 5 swipes 1$"
+expect 'app: .*launcher.* taps 1 '
 
 # The whole way through Shevery.
 if [ -n "$SHEVERY" ]; then
@@ -143,40 +194,32 @@ if [ -n "$SHEVERY" ]; then
     adb shell am force-stop "$PKG"
     adb install -r "$(find "$(dirname "$APK")/.." -name app-release.apk | head -n1)" | tee -a "$NOTES"
     adb shell am start -W -n "$PKG/.ui.MainActivity" > /dev/null
-    shot 04-shevery-running 5
+    shot 20-shevery-running 5
     tap text "Allow Pulse to use Shevery"
-    shot 05-shevery-asks 3
+    shot 21-shevery-asks 3
     tap text "Allow all the time"
     sleep 12
-    shot 06-allowed 1
-    tap text "Start counting"
-    sleep 2
-    for _ in 1 2 3; do press 540 1700 1; press 540 1700 0; sleep 0.3; done
+    tap text "Count touches"
+    shot 22-counting 3
+    # On an empty part of the page.
+    taps 3 540 2150
     press 300 2000 1; for y in 1900 1800 1700 1600; do press 300 $y 1; done; press 300 1600 0
-    shot 07-counted 2
+    shot 23-counted 8
     adb shell ps -A -o USER,PID,NAME | grep -i 'shizuku\|shevery\|pulse' | tee -a "$NOTES"
     adb logcat -d | grep -iE 'shizuku|shevery|UserService|TouchService' | tail -n 400 > "$OUT/shevery-log.txt"
     grep -E 'ServiceStarter|UserServiceManager|UserServiceRecord' "$OUT/shevery-log.txt" | sed 's/^/log: /' | tail -n 80 | tee -a "$NOTES"
-    # The counts are on the page: 3 taps (and the tap on Stop doesn't happen).
-    # The drag above also scrolled the page; go back up (injected touches never reach the kernel, so they don't count).
-    adb shell input swipe 540 900 540 2000; sleep 1; adb shell input swipe 540 900 540 2000
-    shot 08-counts 2
     [ -n "$(centre_of "3 taps")" ] || { note "SHEVERY: the page doesn't show 3 taps"; FAILED=1; }
-    # Touches on the lock screen must be left out: a PIN is typed there.
-    # The emulator has no lock screen until there's a PIN.
-    adb shell locksettings set-pin 1234 | tee -a "$NOTES"
-    adb shell input keyevent KEYCODE_SLEEP; sleep 3
-    adb shell input keyevent KEYCODE_WAKEUP; sleep 3
-    shot 09-locked 1
-    # To a file first: with pipefail, grep -q ending early would make the pipe fail although it found the line.
-    adb shell dumpsys window > "$OUT/.window"
-    grep -q 'isKeyguardShowing=true' "$OUT/.window" || { note "LOCK SCREEN: it isn't up, so this tests nothing"; FAILED=1; }
-    for _ in 1 2; do press 540 1000 1; press 540 1000 0; sleep 1; done
-    adb shell wm dismiss-keyguard; sleep 2
-    adb shell input text 1234; adb shell input keyevent KEYCODE_ENTER; sleep 3
-    adb shell locksettings clear --old 1234 | tee -a "$NOTES"
-    shot 10-unlocked 1
-    [ -n "$(centre_of "3 taps")" ] && [ -n "$(centre_of "2 left out")" ] || { note "LOCK SCREEN: expected 3 taps and 2 left out"; FAILED=1; }
+    # The reader goes on while Pulse is closed, and what it counted is there when it's opened again.
+    adb shell am kill "$PKG"; adb shell input keyevent KEYCODE_HOME; sleep 3; adb shell am kill "$PKG"; sleep 1
+    adb shell pidof "$PKG" > /dev/null && note "Pulse was still running in the background"
+    taps 2 540 1250
+    adb shell am start -W -n "$PKG/.ui.MainActivity" > /dev/null
+    # Screen time through the reader, without Android's settings page.
+    shot 24-again 8
+    [ -n "$(centre_of "5 taps")" ] || { note "CLOSED: expected 5 taps after opening it again"; FAILED=1; }
+    tap text "for screen time"
+    shot 25-usage 4
+    [ -n "$(centre_of "screen time")" ] || { note "USAGE: screen time isn't there"; FAILED=1; }
 fi
 
 adb logcat -d > "$OUT/logcat.txt"

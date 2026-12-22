@@ -2,45 +2,61 @@ package io.github.stephenjoy98.pulse.touch
 
 import android.os.Bundle
 import android.os.Process
+import android.os.SystemClock
 import android.system.Os
 import android.system.OsConstants
 import android.system.StructPollfd
 import java.io.FileDescriptor
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.security.SecureRandom
+import java.util.TimeZone
+import java.util.concurrent.Executors
+import java.util.concurrent.Future
 import kotlin.concurrent.thread
 
 /**
  * Reads the touchscreen straight from the kernel (/dev/input/event*), which only ADB's user and the system may do, and
- * keeps totals in memory. Nothing is written to storage.
+ * adds each touch to the totals of its hour and app. The totals wait in memory until the app has fetched and stored
+ * them ([take], [taken]); this process writes nothing to storage.
  *
  * It only listens: apps get their touches exactly as before.
  *
- * @param isLocked whether the lock screen is up, or null when that can't be told. Touches are then left out, so a PIN
- *   never counts; how many were left out is reported.
+ * What a touch belongs to is looked up on a thread of its own, started when the finger lands, so a slow answer never
+ * makes the kernel's queue overflow. Until then the touch is held back: on the lock screen, in a password box, or when
+ * Android won't say whether the phone is locked, it's thrown away without being counted.
+ *
+ * @param look finds the scene for a touch; its argument says whether the finger is low enough to be on a keyboard
  */
-class TouchReader(private val isLocked: () -> Boolean?) {
+class TouchReader(private val look: (Boolean) -> Scene) {
     private val lock = Any()
-    private var grid: HeatGrid? = null
     private var screens = emptyList<Touchscreen>()
     private var parsers = emptyList<TouchParser>()
-    private var taps = 0
-    private var longPresses = 0
-    private var swipes = 0
-    private var leftOut = 0
+    private var buckets = LinkedHashMap<BucketKey, Bucket>()
+    private var pending: Batch? = null
+    private var nextBatch = SecureRandom().nextLong()
+    private val total = Bucket()
+    private var lockedOut = 0
+    private var passwordsOut = 0
     private var lockUnknown = 0
-    private var distancePx = 0.0
-    private var heldMs = 0L
+    private var passwordUnknown = 0
+    private var appUnknown = 0
     private var dpi = 0f
+    private var size = ""
     private var mostFingers = 0
     private var error: String? = null
+
+    /** Looks scenes up and counts, one after the other: a touch's scene is always there before it's counted. */
+    private val counting = Executors.newSingleThreadExecutor()
 
     /** Writing to this wakes the reading threads so they can stop; closing a file doesn't interrupt a poll. */
     private var stopPipe: Array<FileDescriptor>? = null
     private var threads = emptyList<Thread>()
 
-    /** Starts from zero. Returns what went wrong, or null. */
+    /** Starts reading, or goes on if it already is. Returns what went wrong, or null. */
     fun start(widthPx: Int, heightPx: Int, density: Float, dpi: Float): String? {
+        val wanted = "$widthPx x $heightPx, $density"
+        synchronized(lock) { if (size == wanted && threads.any { it.isAlive }) return null }
         stop()
         val listing = try {
             ProcessBuilder("getevent", "-p").redirectErrorStream(true).start().let { p ->
@@ -63,16 +79,14 @@ class TouchReader(private val isLocked: () -> Boolean?) {
         }
         val pipe = Os.pipe()
         synchronized(lock) {
-            val heat = HeatGrid(widthPx, heightPx)
-            grid = heat
             screens = found
-            taps = 0; longPresses = 0; swipes = 0; leftOut = 0; lockUnknown = 0; mostFingers = 0
-            distancePx = 0.0; heldMs = 0
+            mostFingers = 0
+            size = wanted
             this.dpi = dpi
             error = null
             stopPipe = pipe
             parsers = opened.map { (screen, _) ->
-                TouchParser(screen.range, widthPx, heightPx, slop = 8 * density, Counter(heat))
+                TouchParser(screen.range, widthPx, heightPx, slop = 8 * density, Counter(widthPx, heightPx))
             }
             threads = opened.mapIndexed { i, (screen, file) ->
                 thread(name = "touch-$i") { read(file, pipe[0], parsers[i], screen) }
@@ -81,7 +95,7 @@ class TouchReader(private val isLocked: () -> Boolean?) {
         return null
     }
 
-    /** Stops reading; the counts stay until the next [start]. */
+    /** Stops reading; the counts stay until they're fetched. */
     fun stop() {
         val (pipe, running) = synchronized(lock) {
             (stopPipe to threads).also { stopPipe = null; threads = emptyList() }
@@ -130,65 +144,142 @@ class TouchReader(private val isLocked: () -> Boolean?) {
         }
     }
 
-    private inner class Counter(private val heat: HeatGrid) : TouchParser.Listener {
-        override fun onDown(): Boolean {
-            val locked = isLocked()
-            if (locked == null) lockUnknown++
-            if (locked != false) leftOut++
-            return locked == false
+    /** Follows the fingers on one touchscreen. */
+    private inner class Counter(private val widthPx: Int, private val heightPx: Int) : TouchParser.Listener {
+        private val paths = arrayOfNulls<CellPath>(TouchParser.MAX_FINGERS)
+        private val scenes = arrayOfNulls<Future<Scene>>(TouchParser.MAX_FINGERS)
+
+        override fun onDown(finger: Int, x: Float, y: Float) {
+            paths[finger] = CellPath(widthPx, heightPx).apply { add(x, y) }
+            // Upright, a keyboard is in the lower part; sideways or upside down it can be anywhere on the panel.
+            val low = y > heightPx * KEYBOARD_FROM
+            val touched = SystemClock.elapsedRealtime()
+            scenes[finger] = counting.submit<Scene> {
+                // Asked late (the thread was busy), a password box may be closed again: then it can't be ruled out.
+                val late = SystemClock.elapsedRealtime() - touched > LATE_MS
+                val scene = look(low).let { if (low || it.rotation == 0) it else look(true) }
+                if (late && scene.password == false) Scene(scene.locked, scene.app, scene.rotation, null) else scene
+            }
         }
 
-        override fun onPoint(finger: Int, x: Float, y: Float, first: Boolean) = heat.add(finger, x, y, first)
+        override fun onMove(finger: Int, x: Float, y: Float) {
+            paths[finger]?.add(x, y)
+        }
 
-        override fun onGesture(gesture: Gesture) {
-            when (gesture.kind) {
-                GestureKind.TAP -> taps++
-                GestureKind.LONG_PRESS -> longPresses++
-                GestureKind.SWIPE -> swipes++
-            }
-            distancePx += gesture.distance
-            heldMs += gesture.durationMs
+        override fun onGesture(finger: Int, gesture: Gesture) {
+            val path = paths[finger] ?: return
+            val scene = scenes[finger] ?: return
+            paths[finger] = null
+            counting.execute { runCatching { scene.get() }.getOrNull()?.let { count(gesture, path, it) } }
         }
     }
 
-    /** The counts so far. */
-    fun snapshot(): Bundle = synchronized(lock) {
+    private fun count(gesture: Gesture, path: CellPath, scene: Scene) = synchronized(lock) {
+        if (scene.locked != false) {
+            if (scene.locked == null) lockUnknown++ else lockedOut++
+            return@synchronized
+        }
+        if (scene.password == true) {
+            passwordsOut++
+            return@synchronized
+        }
+        if (scene.app == null) appUnknown++
+        var cells = path.cells(gesture.kind)
+        if (scene.password == null) {
+            // It might be a password: count the touch, but not where it was.
+            passwordUnknown++
+            cells = IntArray(0)
+        }
+        // Half a turn is taken back, so there's one kind of upright and one kind of sideways (ROTATION_90).
+        if (scene.rotation >= 2) for (i in cells.indices) cells[i] = HeatGrid.halfTurn(cells[i])
+        val metres = if (dpi > 0) gesture.distance / dpi * 0.0254 else 0.0
+        val key = BucketKey(hourOf(System.currentTimeMillis()), scene.app ?: UNKNOWN_APP, scene.rotation % 2 == 1)
+        buckets.getOrPut(key) { Bucket() }.add(gesture.kind, metres, gesture.durationMs, cells)
+        total.add(gesture.kind, metres, gesture.durationMs, cells)
+    }
+
+    /**
+     * The next few totals to store, or null if there are none. The same ones come again until [taken] confirms them,
+     * so nothing is lost when the app is closed halfway.
+     */
+    fun take(): ByteArray? = synchronized(lock) {
+        val batch = pending ?: run {
+            if (buckets.isEmpty()) return null
+            // A few at a time: a call between processes can carry about 1 MB.
+            val some = buckets.entries.take(BATCH).associate { it.key to it.value }
+            buckets = LinkedHashMap(buckets.filterKeys { it !in some })
+            Batch(nextBatch++, some).also { pending = it }
+        }
+        batch.toBytes()
+    }
+
+    /** The app has stored batch [id]. */
+    fun taken(id: Long) = synchronized(lock) { if (pending?.id == id) pending = null }
+
+    /** How it's going, with totals since this process started (for the report). */
+    fun status(): Bundle = synchronized(lock) {
         Bundle().apply {
             putBoolean(RUNNING, threads.any { it.isAlive })
-            putInt(TAPS, taps)
-            putInt(LONG_PRESSES, longPresses)
-            putInt(SWIPES, swipes)
-            putInt(LEFT_OUT, leftOut)
+            putInt(TAPS, total.taps)
+            putInt(LONG_PRESSES, total.longPresses)
+            putInt(SWIPES, total.swipes)
+            putDouble(METRES, total.metres)
+            putLong(HELD_MS, total.heldMs)
+            putInt(LOCKED_OUT, lockedOut)
+            putInt(PASSWORDS_OUT, passwordsOut)
             putInt(LOCK_UNKNOWN, lockUnknown)
+            putInt(PASSWORD_UNKNOWN, passwordUnknown)
+            putInt(APP_UNKNOWN, appUnknown)
+            putInt(WAITING, buckets.size + (pending?.buckets?.size ?: 0))
             putInt(MOST_FINGERS, mostFingers)
-            putDouble(METRES, if (dpi > 0) distancePx / dpi * 0.0254 else 0.0)
-            putLong(HELD_MS, heldMs)
             putLong(REPORTS, parsers.sumOf { it.reports })
             putInt(OVERFLOWS, parsers.sumOf { it.overflows })
             putString(ERROR, error)
             putStringArray(SCREENS, screens.map {
                 "${it.name} ${it.path} x ${it.range.minX}..${it.range.maxX} y ${it.range.minY}..${it.range.maxY}"
             }.toTypedArray())
-            putIntArray(GRID, grid?.counts?.copyOf())
             putInt(UID, Process.myUid())
         }
     }
+
+    /** All that's waiting, for the emulator test. */
+    fun waiting(): Map<BucketKey, Bucket> = synchronized(lock) { buckets.toMap() }
 
     companion object {
         const val RUNNING = "running"
         const val TAPS = "taps"
         const val LONG_PRESSES = "longPresses"
         const val SWIPES = "swipes"
-        const val LEFT_OUT = "leftOut"
-        const val LOCK_UNKNOWN = "lockUnknown"
-        const val MOST_FINGERS = "mostFingers"
         const val METRES = "metres"
         const val HELD_MS = "heldMs"
+        const val LOCKED_OUT = "lockedOut"
+        const val PASSWORDS_OUT = "passwordsOut"
+        const val LOCK_UNKNOWN = "lockUnknown"
+        const val PASSWORD_UNKNOWN = "passwordUnknown"
+        const val APP_UNKNOWN = "appUnknown"
+        const val WAITING = "waiting"
+        const val MOST_FINGERS = "mostFingers"
         const val REPORTS = "reports"
         const val OVERFLOWS = "overflows"
         const val ERROR = "error"
         const val SCREENS = "screens"
-        const val GRID = "grid"
         const val UID = "uid"
+        /** Added by [TouchService]: password lookups and the time they took. */
+        const val LOOKUPS = "lookups"
+        const val LOOKUP_MS = "lookupMs"
+
+        /** The app's name when Android didn't tell which one was in front. */
+        const val UNKNOWN_APP = "?"
+        private const val BATCH = 8
+        /** Touches above this part of the upright screen can't be on a keyboard. */
+        private const val KEYBOARD_FROM = 0.4f
+        private const val LATE_MS = 300L
+        private const val HOUR_MS = 3_600_000L
+
+        /** When the hour of [time] began on the clock, also where clocks are half an hour off. */
+        fun hourOf(time: Long, zone: TimeZone = TimeZone.getDefault()): Long {
+            val offset = zone.getOffset(time)
+            return Math.floorDiv(time + offset, HOUR_MS) * HOUR_MS - offset
+        }
     }
 }
