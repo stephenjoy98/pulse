@@ -86,6 +86,7 @@ PY
 note "Pulse $VERSION on Android $(adb shell getprop ro.build.version.release | tr -d '\r')"
 adb install -r "$APK" | tee -a "$NOTES"
 adb logcat -c
+adb shell cmd uimode night yes
 adb shell am start -W -n "$PKG/.ui.MainActivity" | tee -a "$NOTES"
 sleep 5
 dismiss_system_dialogs
@@ -94,7 +95,6 @@ tap text "Copy report"
 shot 02-copied 1
 adb shell cmd uimode night no
 shot 03-light 4
-adb shell cmd uimode night yes
 
 # The reader against the real kernel. "adb emu event mouse" goes through the emulated touchscreen, unlike
 # "adb shell input tap", which Android injects further up where /dev/input never sees it.

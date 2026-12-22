@@ -10,21 +10,24 @@ object Touchscreens {
     private val axis = Regex("""\b([0-9a-f]{4})\s+: value -?\d+, min (-?\d+), max (-?\d+)""")
 
     /**
-     * Every device with multi-touch positions that is also "direct" (you touch what you see), which leaves out
-     * touchpads. Foldables have two.
+     * Every device with multi-touch positions that says it's "direct" (you touch what you see). Foldables have two.
+     * Some touchscreens don't say (the emulator's, for one; Android then goes by its own config files), so if none
+     * does, any that isn't a "pointer" (a touchpad) will do.
      */
     fun parse(output: String): List<Touchscreen> {
         val found = mutableListOf<Touchscreen>()
+        val unlabelled = mutableListOf<Touchscreen>()
         var path = ""
         var name = ""
         var x: Pair<Int, Int>? = null
         var y: Pair<Int, Int>? = null
         var direct = false
+        var pointer = false
         fun finish() {
             val rx = x
             val ry = y
-            if (direct && rx != null && ry != null) {
-                found += Touchscreen(path, name, TouchRange(rx.first, rx.second, ry.first, ry.second))
+            if (!pointer && rx != null && ry != null) {
+                (if (direct) found else unlabelled) += Touchscreen(path, name, TouchRange(rx.first, rx.second, ry.first, ry.second))
             }
         }
         for (line in output.lineSequence()) {
@@ -36,10 +39,12 @@ object Touchscreens {
                 x = null
                 y = null
                 direct = false
+                pointer = false
                 continue
             }
             named.find(line)?.let { name = it.groupValues[1] }
             if ("INPUT_PROP_DIRECT" in line) direct = true
+            if ("INPUT_PROP_POINTER" in line) pointer = true
             axis.find(line)?.let { m ->
                 val limits = m.groupValues[2].toInt() to m.groupValues[3].toInt()
                 when (m.groupValues[1].toInt(16)) {
@@ -49,6 +54,6 @@ object Touchscreens {
             }
         }
         finish()
-        return found
+        return found.ifEmpty { unlabelled }
     }
 }

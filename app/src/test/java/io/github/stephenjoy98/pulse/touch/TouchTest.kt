@@ -96,6 +96,8 @@ class TouchTest {
             |    INPUT_PROP_POINTER
         """.trimMargin()
         assertEquals(listOf(Touchscreen("/dev/input/event5", "sec_touchscreen", TouchRange(0, 4095, 0, 4095))), Touchscreens.parse(listing))
+        // without the label, everything but the touchpad
+        assertEquals(listOf("sec_touchscreen"), Touchscreens.parse(listing.replace("INPUT_PROP_DIRECT", "<none>")).map { it.name })
     }
 
     @Test fun smoothingKeepsTheBusiestSquareHottest() {
