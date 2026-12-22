@@ -34,13 +34,22 @@ private fun heatColour(level: Float): Color {
     return lerp(ramp[i], ramp[i + 1], at - i)
 }
 
+/** Points per square each way in the picture. */
+private const val FINE = 4
+
+/** Every level worked out once, as a picture has many points. */
+private val COLOURS = IntArray(1024) { heatColour(it / 1023f).toArgb() }
+
 /** [grid] as heat, filling the space given; [turned] draws it as seen with the phone sideways. [label]: for screen readers. */
 @Composable
 fun HeatPicture(grid: IntArray, label: String, modifier: Modifier = Modifier, turned: Boolean = false) {
     val picture = remember(grid, turned) {
         val levels = HeatGrid.smooth(grid).let { if (turned) HeatGrid.sideways(it) else it }
-        val pixels = IntArray(levels.size) { heatColour(levels[it]).toArgb() }
-        val (w, h) = if (turned) HeatGrid.ROWS to HeatGrid.COLUMNS else HeatGrid.COLUMNS to HeatGrid.ROWS
+        // Levels are enlarged, not colours: halfway between green and red is yellow, not brown.
+        val fine = HeatGrid.enlarge(levels, if (turned) HeatGrid.ROWS else HeatGrid.COLUMNS, FINE)
+        val pixels = IntArray(fine.size) { COLOURS[(fine[it] * (COLOURS.size - 1)).toInt()] }
+        val w = FINE * if (turned) HeatGrid.ROWS else HeatGrid.COLUMNS
+        val h = fine.size / w
         Bitmap.createBitmap(pixels, w, h, Bitmap.Config.ARGB_8888).asImageBitmap()
     }
     Canvas(modifier.semantics { contentDescription = label }) {

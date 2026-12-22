@@ -55,17 +55,43 @@ object Demo {
         }
         counts.add(Batch(1, buckets, letters))
         counts.setUse(0, now, Use(use, unlocks))
+        // The screen on for some minutes at a time from seven to eleven, the charger at night and some afternoons.
+        val today = Period.dayOf(now)
+        val switches = ArrayList<Pair<Long, Boolean>>()
+        val charger = ArrayList<Stretch>()
+        for (back in 9L downTo 0) {
+            val start = Period.startOf(today.minusDays(back))
+            fun at(minutes: Int) = start + minutes * Stretches.MINUTE_MS
+            var t = random.nextInt(400, 460)
+            while (t < 1380) {
+                val on = listOf(2, 4, 7, 12, 20, 35).random(random)
+                switches += at(t) to true
+                switches += at(t + on) to false
+                t += on + listOf(6, 12, 25, 40, 70).random(random)
+            }
+            val plugged = arrayListOf(0 to random.nextInt(370, 420))
+            if (random.nextBoolean()) random.nextInt(800, 1000).let { plugged += it to it + random.nextInt(25, 80) }
+            plugged += random.nextInt(1340, 1400) to 1440
+            var last = 0
+            for ((from, to) in plugged) { charger += Stretch(at(last), at(from), false); charger += Stretch(at(from), at(to), true); last = to }
+        }
+        counts.setScreen(0, now, switches.filter { it.first < now }, 0)
+        // One night nothing looked, as after a restart without Shevery.
+        val missing = Period.startOf(today.minusDays(2))
+        counts.add(Batch(2, emptyMap(), charger = Stretches.cut(charger, 0, missing) + Stretches.cut(charger, missing + 5 * hour, now)))
     }
 
     /** One touch where thumbs go: the keyboard, the navigation bar, a scroll on the right, or anywhere. */
     private fun Bucket.touch(random: Random) {
-        fun cell(column: Int, row: Int) = row * HeatGrid.COLUMNS + column
+        // Places are given on 36 x 78 squares and land anywhere in the four small ones there.
+        fun small(column: Int, row: Int) = row * HeatGrid.COLUMNS + column
+        fun cell(column: Int, row: Int) = small(column * 2 + random.nextInt(2), row * 2 + random.nextInt(2))
         when (random.nextInt(10)) {
             in 0..3 -> add(GestureKind.TAP, 0.0, 70, intArrayOf(cell(random.nextInt(1, 35), 56 + 5 * random.nextInt(4) + random.nextInt(2))))
             4 -> add(GestureKind.TAP, 0.0, 70, intArrayOf(cell(listOf(6, 18, 29).random(random), 75)))
             in 5..7 -> {
-                val x = random.nextInt(23, 31)
-                add(GestureKind.SWIPE, 0.04, 200, IntArray(random.nextInt(14, 30)) { cell(x + it / 9, 58 - it) })
+                val x = random.nextInt(46, 62)
+                add(GestureKind.SWIPE, 0.04, 200, IntArray(random.nextInt(28, 60)) { small(x + it / 9, 116 - it) })
             }
             8 -> add(GestureKind.TAP, 0.0, 90, intArrayOf(cell(random.nextInt(36), random.nextInt(8, 70))))
             else -> add(if (random.nextInt(4) == 0) GestureKind.LONG_PRESS else GestureKind.TAP, 0.0, 600, intArrayOf(cell(random.nextInt(14, 24), random.nextInt(24, 44))))

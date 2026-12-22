@@ -77,8 +77,7 @@ def band(spans, until=1440, thick=40, width=372, end=18):
         inner = min(4 if thick > 20 else 2, w / 2)
         l, r = end if i == 0 else inner, end if i == len(parts) - 1 else inner
         out += f'<i style="left:{x:.1f}px;width:{w:.1f}px;background:{c};border-radius:{l}px {r}px {r}px {l}px"></i>'
-    dot = '<u></u>' if until < 1440 and thick > 20 else ""
-    return f'<div class="band" style="height:{thick}px;width:{width}px">{out}{dot}</div>'
+    return f'<div class="band" style="height:{thick}px;width:{width}px">{out}</div>'
 
 
 AXIS = '<div class="hours">' + "".join(f"<span>{h}</span>" for h in ["00", "06", "12", "18", "24"]) + "</div>"
@@ -122,12 +121,12 @@ small = state(True) + '<h1 class="small">Records</h1>'
 low = small + group(["Day", "Week"], 0) + both + dock(LATER, 3)
 scrolled = small + group(["Day", "Week"], 1) + week("Screen", "On", screen) + week("Charger", "On charger", charger) + dock(LATER, 3)
 
-EXTRA = DOCK + '''.band{position:relative}.band i{position:absolute;top:0;bottom:0}.band u{position:absolute;right:8px;top:50%;width:4px;height:4px;margin-top:-2px;border-radius:2px;background:#fff}
+EXTRA = DOCK + '''.band{position:relative}.band i{position:absolute;top:0;bottom:0}
 .sec{font-size:15px;font-weight:600;margin:24px 12px 2px}.pad{padding:0 8px}.num{font-size:52px;font-weight:500;line-height:1.15;margin:0 4px 8px;letter-spacing:-1px}.num small{font-size:16px;letter-spacing:0;margin:0 6px 0 3px}
 .hours{display:flex;justify-content:space-between;color:#A9ACAA;font-size:12px;margin:6px 4px 0}.say{font-size:15px;color:#E3E3E3;margin:8px 4px 0}
 .day{display:flex;align-items:center;gap:8px;margin-top:6px}.day .hours{margin:0}.d{width:32px;font-size:13px;color:#C4C7C5}.v{width:40px;text-align:right;font-size:13px;color:#E3E3E3}'''
 
 if __name__ == "__main__":
-    sheet("Records: only the bests, plus screen and charger", "In the style of the Pixel's battery settings. All numbers are made up. White: on. The darkest part, with the dot: still to come today.", [
+    sheet("Records: only the bests, plus screen and charger", "In the style of the Pixel's battery settings. All numbers are made up. White: on. The darkest part: still to come today.", [
         ("Before", "Next milestone, bests, milestones", before), ("After", "Bests, then the two graphs below", day),
         ("After, scrolled down: Day", "Midnight to midnight, one piece per stretch", low), ("After, scrolled down: Week", "The last seven days under each other", scrolled)], "build/mock6.html", EXTRA)

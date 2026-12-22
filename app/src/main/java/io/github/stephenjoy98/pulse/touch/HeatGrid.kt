@@ -46,8 +46,12 @@ class CellPath(private val widthPx: Int, private val heightPx: Int) {
 
 /** The grid all heatmaps are kept in, and the maths to draw them. Plain Kotlin, unit-tested. */
 object HeatGrid {
-    const val COLUMNS = 36
-    const val ROWS = 78
+    // About 1 mm on a phone.
+    const val COLUMNS = 72
+    const val ROWS = 156
+    /** Until 0.6 the squares were twice as wide and high; see [finer]. */
+    const val OLD_COLUMNS = COLUMNS / 2
+    const val OLD_ROWS = ROWS / 2
     const val CELLS = COLUMNS * ROWS
 
     /**
@@ -70,7 +74,36 @@ object HeatGrid {
         val soft = pass(pass(FloatArray(counts.size) { counts[it].toFloat() }, across = true), across = false)
         val top = soft.maxOrNull() ?: 0f
         if (top <= 0f) return soft
-        return FloatArray(soft.size) { ln(1 + soft[it] * 4) / ln(1 + top * 4) }
+        return FloatArray(soft.size) { ln(1 + soft[it] * 8) / ln(1 + top * 8) }
+    }
+
+    /**
+     * A grid from before 0.7 on today's squares, each count spread over the four that took its square's place. A tap is
+     * in one of them; a swipe [passes] through about two. Where in the old square they were isn't known.
+     */
+    fun finer(old: IntArray, passes: Int): IntArray = IntArray(CELLS).also { grid ->
+        for (cell in old.indices) if (old[cell] != 0) {
+            val column = cell % OLD_COLUMNS * 2
+            val row = cell / OLD_COLUMNS * 2
+            // Starting elsewhere from square to square, so the odd ones don't all end up in the same corner.
+            val order = intArrayOf(0, COLUMNS + 1, 1, COLUMNS)
+            val n = old[cell] * passes
+            for (k in 0..3) grid[row * COLUMNS + column + order[(k + cell) % 4]] += n / 4 + if (k < n % 4) 1 else 0
+        }
+    }
+
+    /** [levels], [columns] wide, with [by] times as many points each way, those between worked out from their neighbours. */
+    fun enlarge(levels: FloatArray, columns: Int, by: Int): FloatArray {
+        val rows = levels.size / columns
+        val wide = columns * by
+        return FloatArray(wide * rows * by) { i ->
+            val x = ((i % wide + 0.5f) / by - 0.5f).coerceIn(0f, columns - 1f)
+            val y = ((i / wide + 0.5f) / by - 0.5f).coerceIn(0f, rows - 1f)
+            val c = x.toInt().coerceAtMost(columns - 2)
+            val r = y.toInt().coerceAtMost(rows - 2)
+            fun across(row: Int) = levels[row * columns + c].let { it + (levels[row * columns + c + 1] - it) * (x - c) }
+            across(r).let { it + (across(r + 1) - it) * (y - r) }
+        }
     }
 
     /** The square half a turn away: for a phone held upside down, or sideways to the right. */

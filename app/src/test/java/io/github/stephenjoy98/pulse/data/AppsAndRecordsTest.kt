@@ -59,7 +59,7 @@ class AppsAndRecordsTest {
     }
 
     @Test
-    fun bestsAndMilestones() {
+    fun bests() {
         val d1 = today.minusDays(3)
         val r = Records.of(mapOf(
             at(d1, 9) to HourTotal(900, 90.0), at(d1, 10) to HourTotal(50, 5.0),
@@ -69,18 +69,13 @@ class AppsAndRecordsTest {
         assertEquals(1000.0, r.busiestDay!!.value, 0.0)
         assertEquals(at(d1, 9), r.busiestHour!!.at.toEpochMilli())
         assertEquals(500.0, r.longestDay!!.value, 1e-9)
-        assertEquals(setOf("1,000 touches", "A 100-metre dash", "Climbed the CN Tower"), r.reached.map { it.milestone.title }.toSet())
-        assertTrue(r.reached.all { it.on == today })
-        assertEquals(4, r.ahead.size)
-        assertEquals("10,000 touches", r.ahead.first().milestone.title)
-        assertEquals(0.195, r.ahead.first().share, 1e-9)
     }
 
     @Test
     fun nothingYet() {
         val r = Records.of(emptyMap(), zone)
         assertNull(r.busiestDay)
-        assertTrue(r.reached.isEmpty())
-        assertEquals(0.0, r.ahead.first().share, 0.0)
+        assertNull(r.busiestHour)
+        assertNull(r.longestDay)
     }
 }

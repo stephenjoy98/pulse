@@ -259,6 +259,7 @@ fun PrivacyScreen(open: (Page) -> Unit, onBack: () -> Unit) = SettingsPage("Priv
     SettingsGroup(null) {
         tile { SettingRow(R.drawable.ic_help_outline, "How Pulse counts", "What is kept and what never is", chevron = true, onClick = { open(Page.HOW) }) }
         tile { SettingRow(R.drawable.ic_shield, "Totals only", "Touches are added up per hour, app and small square of the screen, letters per day. Their order and exact time aren't kept.") }
+        tile { SettingRow(R.drawable.ic_schedule, "Screen and charger", "When they went on and off is kept by the minute") }
         tile { SettingRow(R.drawable.ic_lock, "Always left out", "The lock screen, and typing in password and PIN boxes") }
         tile {
             val left by Prefs.notCounted.collectAsStateWithLifecycle()

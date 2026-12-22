@@ -17,7 +17,7 @@ Expressive motion, app-common haptics and tiles, the shared About page and apps 
   `tools/make_launcher_icon.py`.
 - Signing: `app/signing/dev.keystore` (pkcs12, alias `dev`, password `pulsedev`), debug and release. SHA-1
   `D0:86:FC:42:E6:D9:3E:EC:F1:B8:F2:0C:24:4F:DA:17:7A:D0:7A:40`.
-- Version only in `gradle.properties` → `appVersion` (currently **0.6.0**), with a CHANGELOG entry.
+- Version only in `gradle.properties` → `appVersion` (currently **0.7.0**), with a CHANGELOG entry.
 
 ## Decisions
 
@@ -36,7 +36,7 @@ Expressive motion, app-common haptics and tiles, the shared About page and apps 
   foldable, computer) with them in the backup, never merged when uploaded or restored. Only sums are added up over
   devices; heatmaps are shown per device, as screens differ.
 - **Someday (user, 2026-12-22): a Windows app that counts mouse clicks and keys**, seen in the same Pulse. So the backup
-  format mustn't assume a touchscreen, the 36 x 78 grid or Android package names.
+  format mustn't assume a touchscreen, the 72 x 156 grid or Android package names.
 - **Foldables and tablets, sometime (user, 2026-12-22), in all the apps**; the note is in app-common's CLAUDE.md. For
   Pulse: a foldable has two touchscreens with their own shape, so a heatmap belongs to a screen, not only to a device.
 - **Settings in the dock, and an icon instead of the Shevery tile (user, 2026-12-22):**
@@ -49,10 +49,13 @@ Expressive motion, app-common haptics and tiles, the shared About page and apps 
   plain grey icons** (2026-12-22), built in 0.3.0. **Later the layout goes into
   app-common**, described as a tree (section → pages → tiles), so every app has the sections in the same order.
 - **Records keeps only the bests (user, 2026-12-22): "Only keep the best section and get rid of the rest"**; instead a
-  horizontal ideogram (as chromosomes are drawn: a rounded bar with stripes) of when the screen was on and off, and a
-  separate one for on and off the charger. Then "build it in this style", with the Pixel's battery
-  settings: big number, thick bar in pieces with small gaps, no card. `docs/design/screen-and-charger-mockup.png`,
-  **redrawn that way, not approved yet**.
+  graph of when the screen was on and off, and a separate one for the charger. "Build both and add a toggle" (user,
+  2026-12-22): **Overview** as in the Pixel's battery settings (big number, thick bar in pieces, no card, **no dot at the
+  end**) and **Detailed** as an ideogram (a card with an outlined capsule with stripes). Mockups:
+  `docs/design/screen-and-charger-mockup.png` (Overview) and the same file at commit 6e86f46 (Detailed). Times are kept
+  to the minute and left out of the backup unless turned on: proposed twice, the user didn't object.
+- **Sharper heatmap (user, 2026-12-22: "make this graph a bit higher resolution"):** since 0.7.0 72 x 156 squares
+  instead of 36 x 78. Older databases and backups are converted (`HeatGrid.finer`).
 - Planned: a Basic mode without Shevery (usage access + accessibility, approximate positions).
 
 ## Status
@@ -67,6 +70,9 @@ done early, in 0.3.0.
 - 0.6.0: letter counts, the Keyboard page (opened from a tile on Today; the mockup doesn't say where from), "How Pulse
   counts" (shown once before everything, then Settings, Privacy), and the switches in Counting and Backup. Checked with a
   probe on Android 16 and 17: Gboard names its keys; a one-letter suggestion looks like a key, so wide "keys" are ignored.
+- 0.7.0: Records without milestones, with the Screen and Charger graphs; sharper heatmaps. The screen comes from Android's
+  history (`Usage`), the charger from the reader, which looks at `dumpsys battery` every 15 s (`ChargerLog`): apps can't
+  ask for its history, and the phone wakes when it's plugged in or out.
 - Sent to the user: 0.3.0 and 0.6.0 (not 0.2.0, 0.4.0 or 0.5.0 on their own).
 - Not built yet of the approved mockups: Delete counts in Privacy.
 - Restore only offers backups of the same model: taking over another phone's id would mix two phones. An app-side test

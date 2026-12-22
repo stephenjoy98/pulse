@@ -113,7 +113,7 @@ object Backup {
             // Few enough days for the limits on one write, whatever their size.
             while (waiting.isNotEmpty() && bytes < WRITE_BYTES && written.size < 50) {
                 val (day, stamp) = waiting.removeFirst()
-                val data = counts.day(day, Prefs.backupLetters.value)
+                val data = counts.day(day, Prefs.backupLetters.value, Prefs.backupTimes.value)
                 val blob = data.withNames(names(context, data.apps)).toBytes()
                 val parts = blob.asList().chunked(PART_BYTES)
                 parts.forEachIndexed { i, part ->
@@ -201,9 +201,11 @@ object Backup {
         val days = HashMap<Long, ByteArray>()
         eachDay(devices().document(device.id), null) { day, bytes -> days[day] = bytes }
         var letters = false
-        Counts.get(context).restore(days.values.asSequence().map(DayCounts::fromBytes).onEach { if (it.letters.isNotEmpty()) letters = true }, add = device.id != old)
-        // They chose to have letters in the backup; without this the switch would say they aren't in it.
+        var times = false
+        Counts.get(context).restore(days.values.asSequence().map(DayCounts::fromBytes).onEach { if (it.letters.isNotEmpty()) letters = true; if (it.stretches.isNotEmpty()) times = true }, add = device.id != old)
+        // They chose to have these in the backup; without this the switches would say they aren't in it.
         if (letters) Prefs.setBackupLetters(true)
+        if (times) Prefs.setBackupTimes(true)
         if (device.id != old) {
             Devices.become(device)
             // What this phone backed up under the id it no longer has is part of the counts now.

@@ -3,6 +3,25 @@
 Everything that changes in Pulse, newest first. Versions follow [Semantic Versioning](https://semver.org): the first
 number goes up when something you rely on stops working the same way, the second for new features, the third for fixes.
 
+## [0.7.0] - 2026-12-22
+
+### Added
+
+- Records: when the screen was on and off, and when the phone was on and off the charger, for today or the last seven
+  days. Overview shows it at a glance; Detailed shows every stretch where it was. The screen's last days come from
+  Android's history. The charger is recorded from this version on, while Pulse is counting; time it can't know is left
+  empty.
+- Backup: these times are kept by the minute and stay on this phone unless you turn on "Include screen and charger times".
+
+### Changed
+
+- Heatmaps are sharper: squares half as wide and high, about 1 mm, and less blur. Touches from before are spread over
+  the new squares, so the full detail comes with new touches.
+
+### Removed
+
+- Records: milestones.
+
 ## [0.6.0] - 2026-12-22
 
 ### Added

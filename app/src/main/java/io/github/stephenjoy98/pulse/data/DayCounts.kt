@@ -15,11 +15,12 @@ import java.util.zip.InflaterInputStream
  * shrink to about a tenth). Each part says what it is, so a device without a touchscreen can leave out `touches` and
  * bring parts of its own, which this version skips:
  *
- *     {"grid": [36, 78],
+ *     {"grid": [72, 156],
  *      "touches": [{"h": hour, "app": …, "turned": true, "taps": n, "long": n, "swipes": n, "m": metres, "held": ms,
  *                   "tapCells": [square, n, square, n, …], "swipeCells": […]}],
  *      "use": [{"h": hour, "app": …, "ms": n, "opens": n}], "unlocks": [{"h": hour, "n": n}], "names": {app: name},
- *      "letters": [{"d": when the day began there, "n": {letter: n}}]}  (only if the person wants them in the backup)
+ *      "letters": [{"d": when the day began there, "n": {letter: n}}],  (these two only if the person wants them in the backup)
+ *      "times": {"screen": [from, to, 1 for on or 0 for off, from, to, …], "charger": […]}}
  *
  * Hours are when they began, in ms since 1970. Plain Kotlin, unit-tested.
  */
@@ -28,11 +29,13 @@ class DayCounts(
     /** What the apps are called on their device. */
     val names: Map<String, String> = emptyMap(),
     val letters: Map<LetterKey, Int> = emptyMap(),
+    /** When the screen and the charger were on and off. */
+    val stretches: Map<Switched, List<Stretch>> = emptyMap(),
 ) {
-    val isEmpty get() = touches.isEmpty() && use.isEmpty() && unlocks.isEmpty() && letters.isEmpty()
+    val isEmpty get() = touches.isEmpty() && use.isEmpty() && unlocks.isEmpty() && letters.isEmpty() && stretches.isEmpty()
     val apps: Set<String> get() = touches.keys.mapTo(HashSet()) { it.app } + use.keys.map { it.second }
 
-    fun withNames(names: Map<String, String>) = DayCounts(touches, use, unlocks, names, letters)
+    fun withNames(names: Map<String, String>) = DayCounts(touches, use, unlocks, names, letters, stretches)
 
     fun toBytes(): ByteArray {
         val json = JSONObject()
@@ -47,6 +50,9 @@ class DayCounts(
         if (letters.isNotEmpty()) json.put("letters", JSONArray(letters.entries.groupBy { it.key.day }.toSortedMap().map { (day, of) ->
             JSONObject().put("d", day).put("n", JSONObject(of.sortedBy { it.key.letter }.associate { it.key.letter to it.value }))
         }))
+        if (stretches.isNotEmpty()) json.put("times", JSONObject().also { o ->
+            for ((kind, list) in stretches) o.put(kind.key, JSONArray(list.flatMap { listOf(it.from, it.to, if (it.on) 1 else 0) }))
+        })
         return ByteArrayOutputStream().also { out -> DeflaterOutputStream(out).use { it.write(json.toString().toByteArray()) } }.toByteArray()
     }
 
@@ -59,14 +65,20 @@ class DayCounts(
         fun fromBytes(bytes: ByteArray): DayCounts {
             val json = JSONObject(InflaterInputStream(bytes.inputStream()).use { String(it.readBytes()) })
             fun list(name: String) = json.optJSONArray(name)?.let { a -> List(a.length()) { a.getJSONObject(it) } }.orEmpty()
-            // Another grid can't be put on this one square by square; its totals still count.
-            val sameGrid = json.optJSONArray("grid")?.let { it.optInt(0) == HeatGrid.COLUMNS && it.optInt(1) == HeatGrid.ROWS } ?: false
+            val size = json.optJSONArray("grid")?.let { it.optInt(0) to it.optInt(1) }
+            val sameGrid = size == HeatGrid.COLUMNS to HeatGrid.ROWS
+            val oldGrid = size == HeatGrid.OLD_COLUMNS to HeatGrid.OLD_ROWS
+            // Any other grid can't be put on this one square by square; its totals still count.
+            fun grid(from: JSONArray?, to: IntArray, passes: Int) {
+                if (sameGrid) read(from, to)
+                else if (oldGrid) HeatGrid.finer(IntArray(HeatGrid.OLD_COLUMNS * HeatGrid.OLD_ROWS).also { read(from, it) }, passes).copyInto(to)
+            }
             return DayCounts(
                 list("touches").associate { o ->
                     BucketKey(o.getLong("h"), o.getString("app"), o.optBoolean("turned")) to Bucket().apply {
                         taps = o.optInt("taps"); longPresses = o.optInt("long"); swipes = o.optInt("swipes")
                         metres = o.optDouble("m", 0.0); heldMs = o.optLong("held")
-                        if (sameGrid) { read(o.optJSONArray("tapCells"), tapCells); read(o.optJSONArray("swipeCells"), swipeCells) }
+                        grid(o.optJSONArray("tapCells"), tapCells, 1); grid(o.optJSONArray("swipeCells"), swipeCells, 2)
                     }
                 },
                 list("use").associate { o -> (o.getLong("h") to o.getString("app")) to AppUse(o.optLong("ms"), o.optInt("opens")) },
@@ -75,6 +87,11 @@ class DayCounts(
                 list("letters").flatMap { o ->
                     o.getJSONObject("n").let { n -> n.keys().asSequence().map { LetterKey(o.getLong("d"), it) to n.getInt(it) }.toList() }
                 }.toMap(),
+                json.optJSONObject("times")?.let { o ->
+                    Switched.entries.associateWith { kind ->
+                        o.optJSONArray(kind.key)?.let { a -> List(a.length() / 3) { Stretch(a.getLong(3 * it), a.getLong(3 * it + 1), a.getInt(3 * it + 2) != 0) } }.orEmpty()
+                    }.filterValues { it.isNotEmpty() }
+                }.orEmpty(),
             )
         }
 

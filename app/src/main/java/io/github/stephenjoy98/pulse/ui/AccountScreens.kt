@@ -223,6 +223,17 @@ fun BackupScreen(onBack: () -> Unit) {
                     },
                 )
             }
+            tile {
+                val times by Prefs.backupTimes.collectAsStateWithLifecycle()
+                SettingRow(
+                    R.drawable.ic_schedule, "Include screen and charger times",
+                    if (times) "When they went on and off, by the minute" else "Off: they stay on this phone. The next backup leaves them out.",
+                    checked = times, onChecked = { on ->
+                        Prefs.setBackupTimes(on)
+                        scope.launch(Dispatchers.IO) { Counts.get(context).markAllChanged() }
+                    },
+                )
+            }
         }
         SettingsGroup("What's in it") {
             tile { SettingRow(R.drawable.ic_storage, "On this phone", "Touches, heatmaps, app use" + sizes?.let { " · ${Formatter.formatShortFileSize(context, it.onPhone)}" }.orEmpty()) }

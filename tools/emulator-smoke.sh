@@ -231,8 +231,13 @@ shot 07g-app-month 4
 tap desc "Back"; sleep 1
 tap desc "Records"
 shot 07h-records 3
-adb shell input swipe 540 1900 540 700 400
-shot 07i-records-lower 2
+adb shell input swipe 540 1900 540 500 400
+shot 07i-overview-day 2
+tap text "Week"; shot 07j-overview-week 2
+tap text "Detailed"; shot 07k-detailed-week 2
+tap text "Day"; shot 07l-detailed-day 2
+shows "Off charger" || { note "GRAPHS: Detailed doesn't show the charger"; FAILED=1; }
+tap text "Overview"; sleep 1
 # An app's page opens from Today too, and Back returns there.
 tap desc "Today"; adb shell input swipe 540 1900 540 700 400; sleep 1
 tap text "Chrome"; sleep 2
@@ -276,6 +281,7 @@ if curl -s -o /dev/null http://127.0.0.1:8080/; then
     # Nothing left of an earlier try, which would show up as more devices.
     curl -s -o /dev/null -X DELETE 'http://127.0.0.1:8080/emulator/v1/projects/demo-pulse/databases/(default)/documents'
     test_firebase
+    step upgrade
     step signin
     step devices
     adb shell am start -W -n "$PKG/.ui.MainActivity" > /dev/null; sleep 5
@@ -297,7 +303,19 @@ if curl -s -o /dev/null http://127.0.0.1:8080/; then
     }
     uploaded 0
     tap text "Include letter counts"; sleep 2; tap text "Back up now"; uploaded "$LETTERS"
-    shot 14b-backup-letters 1
+    # The same for when the screen and the charger were on.
+    TIMES=$(cloud times | sed 's/.*: //')
+    [ "${TIMES:-0}" -gt 0 ] 2> /dev/null || { note "TIMES: none on the phone, so this tests nothing"; FAILED=1; }
+    N=$(cloud uploaded-times | sed 's/.*: //'); [ "$N" = 0 ] || { note "TIMES: $N ms in the backup without being asked for"; FAILED=1; }
+    adb shell input swipe 540 1700 540 1100 400; sleep 1
+    tap text "Include screen and charger times"; sleep 2
+    shot 14b-backup-more 1
+    adb shell input swipe 540 700 540 1900 400; sleep 1
+    tap text "Back up now"
+    for _ in 1 2 3 4 5 6; do N=$(cloud uploaded-times | sed 's/.*: //'); [ "$N" -gt 0 ] 2> /dev/null && break; sleep 3; done
+    note "screen and charger times: $TIMES ms on the phone, $N ms in the backup"
+    [ "$N" -gt 0 ] 2> /dev/null || FAILED=1
+    adb shell input swipe 540 700 540 1900 400; sleep 1
     tap desc "Back"; tap text "Devices"
     shot 15-devices 2
     tap desc "Back"; sleep 1; tap desc "Back"; sleep 1; tap desc "Today"
@@ -331,6 +349,9 @@ if curl -s -o /dev/null http://127.0.0.1:8080/; then
     AFTER=$(cloud totals); note "cloud after restoring: $AFTER"
     [ "$BEFORE" = "$AFTER" ] || { note "RESTORE: not what was backed up"; FAILED=1; }
     [ "$(cloud letters | sed 's/.*: //')" = "$LETTERS" ] || { note "RESTORE: not the letters that were backed up"; FAILED=1; }
+    N=$(cloud times | sed 's/.*: //'); note "screen and charger times after restoring: $N ms, before $TIMES ms"
+    # The screen's go on, so there may be a few minutes more.
+    [ "$N" -ge "$TIMES" ] 2> /dev/null || { note "RESTORE: screen and charger times are missing"; FAILED=1; }
     # Turned off again, they go from the backup too.
     tap text "Include letter counts"; sleep 2; tap text "Back up now"; uploaded 0
     # Someone else mustn't get at it.
@@ -348,6 +369,7 @@ adb shell getevent -p > "$OUT/getevent.txt" 2>&1
 CP=$(adb shell pm path "$PKG" | tr -d '\r' | head -n1 | sed 's/^package://')
 adb shell rm -f /data/local/tmp/pulse-stop
 adb shell settings put secure show_ime_with_hard_keyboard 1
+adb shell dumpsys battery set ac 1
 adb shell "CLASSPATH=$CP app_process /system/bin $PKG.touch.ReaderMain 1080 2400 240" > "$OUT/reader.txt" 2>&1 &
 READER=$!
 sleep 5
@@ -361,6 +383,7 @@ adb shell input keyevent KEYCODE_BACK; sleep 1 # the sheet that opens on a new p
 taps 3 180 1230
 press 300 1800 1; for y in 1600 1400 1200 1000 800; do press 300 $y 1; done; press 300 800 0; sleep 1
 # Typing: two keys in an ordinary box count, in a password or PIN box they don't.
+adb shell dumpsys battery unplug
 field plain; shot 10-typing 1; taps 2 540 1900
 field password; taps 2 540 1900
 field pin; taps 2 540 1900
@@ -380,10 +403,13 @@ adb shell input text 1234; adb shell input keyevent KEYCODE_ENTER; sleep 3
 adb shell locksettings clear --old 1234 | tee -a "$NOTES"
 adb shell touch /data/local/tmp/pulse-stop
 wait "$READER"
+adb shell dumpsys battery reset
 sed 's/^/reader: /' "$OUT/reader.txt" | tee -a "$NOTES"
 tr -d '\r' < "$OUT/reader.txt" > "$OUT/.reader"
 expect() { grep -q "^$1" "$OUT/.reader" || { note "WRONG COUNT: expected \"$1\""; FAILED=1; }; }
 expect 'taps: 6$'
+# Off the charger halfway through.
+grep -qE '^charger: (on=[0-9]+ )?off=[1-9]' "$OUT/.reader" || { note "CHARGER: expected off at the end"; FAILED=1; }
 # The two in the ordinary box, none in the others.
 expect 'letters: g=2$'
 expect 'swipes: 1$'

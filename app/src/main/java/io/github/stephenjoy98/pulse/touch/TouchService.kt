@@ -12,7 +12,7 @@ import kotlin.system.exitProcess
 @Keep
 class TouchService : ITouchReader.Stub() {
     private val surroundings = Surroundings()
-    private val reader = TouchReader(surroundings::look, KeyboardWindow()::read)
+    private val reader = TouchReader(surroundings::look, surroundings::charger, KeyboardWindow()::read)
 
     override fun destroy() {
         reader.stop()

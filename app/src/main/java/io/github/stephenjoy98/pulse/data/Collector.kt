@@ -39,7 +39,7 @@ class Collector(context: Context, params: WorkerParameters) : CoroutineWorker(co
                 while (true) {
                     val batch = Connection.take() ?: break
                     val leftOut = Prefs.notCounted.value
-                    counts.add(Batch(batch.id, batch.buckets.filterKeys { it.app !in leftOut }, batch.letters))
+                    counts.add(Batch(batch.id, batch.buckets.filterKeys { it.app !in leftOut }, batch.letters, batch.charger))
                     if (!Connection.taken(batch.id)) break
                 }
             }

@@ -61,6 +61,17 @@ class DayCountsTest {
         assertEquals("squares of another grid", 0, other.tapCells.sum())
     }
 
+    /** Backups made up to 0.6.0. */
+    @Test
+    fun squaresFromBefore() {
+        val json = """{"grid": [36, 78], "touches": [{"h": 0, "app": "a.b", "taps": 3, "swipes": 2, "tapCells": [2807, 3], "swipeCells": [0, 2]}]}"""
+        val bytes = java.io.ByteArrayOutputStream().also { out -> java.util.zip.DeflaterOutputStream(out).use { it.write(json.toByteArray()) } }.toByteArray()
+        val b = DayCounts.fromBytes(bytes).touches.values.single()
+        assertEquals(3, b.tapCells.sum())
+        assertTrue(b.tapCells.last() > 0)
+        assertEquals(listOf(1, 1), b.swipeCells.take(2))
+    }
+
     @Test
     fun daysAreOfUtc() {
         assertEquals(0L, DayCounts.dayOf(23 * hour))

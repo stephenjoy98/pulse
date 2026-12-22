@@ -17,7 +17,8 @@ of WhatPulse.
   swipes.
 - **Apps**: by touches, time, touches a minute or how often you opened them, with a page for each: its own heatmap, how
   much is swiping, finger travel, day by day. You can leave apps out of the counts.
-- **Records**: your busiest day and hour, longest day of scrolling, and milestones.
+- **Records**: your busiest day and hour and longest day of scrolling, and when the screen was on and off and the phone on
+  and off the charger, today or over the week, as an overview or in detail.
 - **Report** by the hour, day, week or month, to save as CSV or PDF or to share.
 - **Keyboard**: how often you press each letter, added up per day. Never the order, the words or the app. Works with
   keyboards that tell a screen reader where their letters are.
@@ -34,6 +35,8 @@ of WhatPulse.
 - Touches on the lock screen are left out, and so are those in the lower part of the screen (all of it when it's turned)
   while a password or PIN box is open.
 - Screen time, opens and unlocks come from Android's usage history, if you allow it.
+- When the screen and the charger went on and off is kept by the minute, for the graphs in Records. It only goes into your
+  backup if you turn that on.
 - Counts stay in Pulse's private storage unless you sign in. Then the same totals, with the names of the apps, your
   devices' names and models, also go to a Firebase database, where only you can read them. You can delete them there, or
   sign out, at any time.

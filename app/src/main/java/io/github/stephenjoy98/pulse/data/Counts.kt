@@ -33,12 +33,13 @@ enum class HeatKind { ALL, TAPS, SWIPES }
  * - `app_use`: per hour and app, how long it was in front and how often it was opened
  * - `unlocks`: per hour
  * - `letters`: how often each letter was pressed on a day, without the app
+ * - `stretches`: when the screen and the charger were on and off, by the minute; time in no row isn't known
  * - `names`: what the apps of another device are called, as they may not be installed here
  * - `changed`: the days not backed up yet, and `uploaded`: how large each day is in the backup
  *
- * There's no row for a single touch, and nothing finer than an hour. Call from a background thread.
+ * There's no row for a single touch, and nothing about touches finer than an hour. Call from a background thread.
  */
-class Counts private constructor(context: Context, file: String) : SQLiteOpenHelper(context, file, null, 3) {
+class Counts private constructor(context: Context, file: String) : SQLiteOpenHelper(context, file, null, 4) {
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL(
             """CREATE TABLE touches (hour INTEGER NOT NULL, app TEXT NOT NULL, turned INTEGER NOT NULL,
@@ -50,6 +51,7 @@ class Counts private constructor(context: Context, file: String) : SQLiteOpenHel
         db.execSQL("CREATE TABLE meta (name TEXT NOT NULL PRIMARY KEY, value INTEGER NOT NULL)")
         createBackupTables(db)
         createLetters(db)
+        createStretches(db)
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
@@ -58,7 +60,26 @@ class Counts private constructor(context: Context, file: String) : SQLiteOpenHel
             db.markAllChanged()
         }
         if (oldVersion < 3) createLetters(db)
+        if (oldVersion < 4) {
+            createStretches(db)
+            db.refineGrids()
+        }
     }
+
+    /** To the squares half as wide and high of 0.7. A row at a time, as all grids together may not fit in memory. */
+    private fun SQLiteDatabase.refineGrids() {
+        val rows = rawQuery("SELECT rowid FROM touches", null).use { c -> buildList { while (c.moveToNext()) add(c.getLong(0)) } }
+        fun finer(old: ByteArray, passes: Int) =
+            Cells.encode(HeatGrid.finer(IntArray(HeatGrid.OLD_COLUMNS * HeatGrid.OLD_ROWS).also { Cells.addTo(it, old) }, passes))
+        for (id in rows) {
+            val (taps, swipes) = rawQuery("SELECT tap_cells, swipe_cells FROM touches WHERE rowid = ?", arrayOf(id.toString()))
+                .use { it.moveToFirst(); it.getBlob(0) to it.getBlob(1) }
+            update("touches", ContentValues().apply { put("tap_cells", finer(taps, 1)); put("swipe_cells", finer(swipes, 2)) }, "rowid = ?", arrayOf(id.toString()))
+        }
+    }
+
+    private fun createStretches(db: SQLiteDatabase) =
+        db.execSQL("CREATE TABLE stretches (kind TEXT NOT NULL, start INTEGER NOT NULL, until INTEGER NOT NULL, is_on INTEGER NOT NULL, PRIMARY KEY (kind, start)) WITHOUT ROWID")
 
     private fun createLetters(db: SQLiteDatabase) =
         db.execSQL("CREATE TABLE letters (day INTEGER NOT NULL, letter TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (day, letter)) WITHOUT ROWID")
@@ -98,6 +119,10 @@ class Counts private constructor(context: Context, file: String) : SQLiteOpenHel
             }
             for ((key, n) in batch.letters) putLetters(key, storedLetters(key) + n)
             batch.letters.keys.map { DayCounts.dayOf(it.day) }.toSet().forEach { markChanged(it) }
+            for (s in batch.charger) {
+                putStretches(Switched.CHARGER, s.from, s.to, listOf(s))
+                markChanged(s)
+            }
             setMeta("batch", batch.id)
         }
     }
@@ -136,6 +161,34 @@ class Counts private constructor(context: Context, file: String) : SQLiteOpenHel
     private fun SQLiteDatabase.storedLetters(key: LetterKey): Int =
         rawQuery("SELECT n FROM letters WHERE day = ? AND letter = ?", arrayOf(key.day.toString(), key.letter)).use { if (it.moveToFirst()) it.getInt(0) else 0 }
 
+    /** Takes the stretches of [kind] from [from] to [to] from [new], joined to what's stored on both sides. */
+    private fun SQLiteDatabase.putStretches(kind: Switched, from: Long, to: Long, new: List<Stretch>) {
+        if (to <= from) return
+        val near = arrayOf(kind.key, from.toString(), to.toString())
+        val old = rawQuery("SELECT start, until, is_on FROM stretches WHERE kind = ? AND until >= ? AND start <= ?", near).use { it.stretches() }
+        delete("stretches", "kind = ? AND until >= ? AND start <= ?", near)
+        for (s in Stretches.replace(old, from, to, new)) {
+            insertOrThrow("stretches", null, ContentValues().apply { put("kind", kind.key); put("start", s.from); put("until", s.to); put("is_on", if (s.on) 1 else 0) })
+        }
+    }
+
+    private fun Cursor.stretches(): List<Stretch> = buildList { while (moveToNext()) add(Stretch(getLong(0), getLong(1), getInt(2) != 0)) }
+
+    /** When [kind] was on and off between [from] and [to], in order. */
+    fun stretches(kind: Switched, from: Long, to: Long): List<Stretch> = readableDatabase.rawQuery(
+        "SELECT start, until, is_on FROM stretches WHERE kind = ? AND until > ? AND start < ? ORDER BY start", arrayOf(kind.key, *range(from, to)),
+    ).use { Stretches.cut(it.stretches(), from, to) }
+
+    /** Takes the screen's times from [from] to [until] from Android's history, read from [since] on; see [Stretches.screen]. */
+    fun setScreen(from: Long, until: Long, switches: List<Pair<Long, Boolean>>, since: Long) = inTransaction {
+        val last = rawQuery("SELECT start, until, is_on FROM stretches WHERE kind = ? ORDER BY start DESC LIMIT 1", arrayOf(Switched.SCREEN.key)).use { it.stretches().firstOrNull() }
+        val new = Stretches.screen(switches, since, until, last)
+        // Up to the first thing the history knows, what's stored stays.
+        val start = maxOf(from, new.firstOrNull()?.from ?: return@inTransaction)
+        putStretches(Switched.SCREEN, start, maxOf(new.last().to, last?.to ?: 0), new)
+        Stretches.cut(new, start, Long.MAX_VALUE).forEach { markChanged(it) }
+    }
+
     /** Until when app use has been stored, or null. */
     val useStoredUntil: Long? get() = meta("use_until")
 
@@ -159,10 +212,13 @@ class Counts private constructor(context: Context, file: String) : SQLiteOpenHel
     private fun SQLiteDatabase.markChanged(day: Long) =
         execSQL("INSERT OR REPLACE INTO changed VALUES (?, 1 + IFNULL((SELECT stamp FROM changed WHERE day = ?), 0))", arrayOf<Any>(day, day))
 
+    private fun SQLiteDatabase.markChanged(s: Stretch) = (DayCounts.dayOf(s.from)..DayCounts.dayOf(s.to - 1)).forEach { markChanged(it) }
+
     private fun SQLiteDatabase.markAllChanged() {
         execSQL("DELETE FROM uploaded")
         rawQuery("SELECT hour FROM touches UNION SELECT hour FROM app_use UNION SELECT hour FROM unlocks UNION SELECT day FROM letters", null)
             .use { c -> buildSet { while (c.moveToNext()) add(DayCounts.dayOf(c.getLong(0))) } }.forEach { markChanged(it) }
+        rawQuery("SELECT start, until, is_on FROM stretches", null).use { it.stretches() }.forEach { markChanged(it) }
     }
 
     /** Everything has to be uploaded again: to another account, or because the backup was deleted. */
@@ -184,8 +240,8 @@ class Counts private constructor(context: Context, file: String) : SQLiteOpenHel
     val since: Long? get() = readableDatabase.rawQuery("SELECT MIN(hour) FROM touches", null)
         .use { if (it.moveToFirst() && !it.isNull(0)) it.getLong(0) else null }
 
-    /** All of one day; its letters only [withLetters]. */
-    fun day(day: Long, withLetters: Boolean): DayCounts {
+    /** All of one day; its letters only [withLetters], when the screen and charger were on only [withTimes]. */
+    fun day(day: Long, withLetters: Boolean, withTimes: Boolean): DayCounts {
         val hours = range(day * DayCounts.DAY_MS, (day + 1) * DayCounts.DAY_MS)
         val db = readableDatabase
         return DayCounts(
@@ -201,6 +257,7 @@ class Counts private constructor(context: Context, file: String) : SQLiteOpenHel
             letters = if (!withLetters) emptyMap() else db.rawQuery("SELECT day, letter, n FROM letters WHERE day >= ? AND day < ?", hours).use { c ->
                 buildMap { while (c.moveToNext()) put(LetterKey(c.getLong(0), c.getString(1)), c.getInt(2)) }
             },
+            stretches = if (!withTimes) emptyMap() else Switched.entries.associateWith { stretches(it, day * DayCounts.DAY_MS, (day + 1) * DayCounts.DAY_MS) }.filterValues { it.isNotEmpty() },
         )
     }
 
@@ -210,6 +267,7 @@ class Counts private constructor(context: Context, file: String) : SQLiteOpenHel
         for (table in listOf("touches", "app_use", "unlocks")) delete(table, "hour >= ? AND hour < ?", hours)
         delete("letters", "day >= ? AND day < ?", hours)
         for ((key, n) in counts.letters) putLetters(key, n)
+        for (kind in Switched.entries) putStretches(kind, day * DayCounts.DAY_MS, (day + 1) * DayCounts.DAY_MS, counts.stretches[kind].orEmpty())
         for ((key, b) in counts.touches) put(key, b)
         for ((key, v) in counts.use) putUse(key.first, key.second, v)
         for ((hour, n) in counts.unlocks) putUnlocks(hour, n)
@@ -235,6 +293,13 @@ class Counts private constructor(context: Context, file: String) : SQLiteOpenHel
                 if (v.ms > here) putUse(key.first, key.second, v)
             }
             for ((key, n) in day.letters) storedLetters(key).let { here -> putLetters(key, if (add) here + n else maxOf(here, n)) }
+            // These are times, not counts: they're only missing or not.
+            for ((kind, there) in day.stretches) {
+                val (from, to) = there.minOf { it.from } to there.maxOf { it.to }
+                val here = rawQuery("SELECT start, until, is_on FROM stretches WHERE kind = ? AND until > ? AND start < ? ORDER BY start", arrayOf(kind.key, *range(from, to)))
+                    .use { Stretches.cut(it.stretches(), from, to) }
+                putStretches(kind, from, to, Stretches.fill(here, there))
+            }
             for ((hour, n) in day.unlocks) {
                 val here = rawQuery("SELECT n FROM unlocks WHERE hour = ?", arrayOf(hour.toString())).use { if (it.moveToFirst()) it.getInt(0) else -1 }
                 if (n > here) putUnlocks(hour, n)

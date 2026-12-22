@@ -16,7 +16,7 @@ app/src/main/
       Touchscreens  parses `getevent -p`                                      (plain Kotlin)
       TouchParser   kernel events → taps, long presses, swipes                (plain Kotlin)
       Bucket        totals of one hour, app and way of holding; Batch, Cells: their bytes (plain Kotlin)
-      HeatGrid      36 x 78 squares: a finger's path, smoothing, turning      (plain Kotlin)
+      HeatGrid      72 x 156 squares: a finger's path, smoothing, turning      (plain Kotlin)
     data/
       Counts        a database with one device's counts, and every question the pages ask it
       DayCounts     a day of counts as it's backed up                         (plain Kotlin)
@@ -26,7 +26,8 @@ app/src/main/
       Period        Today, This week…; Today: what that page shows
       Apps          AppTotals, AppDetail, Bars: what the Apps page and an app's own page show
       Report        lines by hour, day, week or month, and the CSV         (plain Kotlin)
-      Records       bests and milestones, worked out from all hours each time
+      Records       bests, worked out from all hours each time
+      Stretch       times something was on or off: joining, cutting, a week of days   (plain Kotlin)
       Prefs, AppNames
     cloud/          FirebaseGate (is there a project?), Account (sign-in), Backup, SyncWorker (daily and on opening)
     update/         Updater, UpdateWorker, InstallReceiver: new versions from GitHub's releases
@@ -96,6 +97,18 @@ than one character, and is open for well under a second each time.
 Shevery needs `com.hamondev.shevery.permission.PRIVILEGED_API` in the manifest: it serves apps that only ask for
 Shizuku's permission just when its compatibility stub is installed.
 
+## When the screen and the charger were on
+
+Kept as `Stretch`es (from, to, on) of whole minutes, rounded to the nearest; time without one isn't known.
+
+- Screen: Android's usage history, read by `Usage` together with app use, from Android 9.
+- Charger: Android keeps no history apps can read, and doesn't start an app when it's plugged in. So the reader asks
+  `dumpsys battery` every 15 seconds (`ChargerLog`) and hands the minutes over with the next batch. It sleeps with the phone,
+  which wakes when it's plugged in or out. Nothing is known while the reader isn't running.
+- In the backup only with `Prefs.backupTimes`, which works like the letters' switch. Restoring only fills what isn't known here.
+- `ui/StretchGraphs.kt` draws them as an overview or in detail (`Prefs.detailedGraphs`). The overview widens what would be too
+  narrow to see and joins what's too close together (`BarPieces`); the times beside it come from the stretches themselves.
+
 ## Android quirks
 
 - The touchscreen's coordinates don't turn with the picture and have their own range, often not the screen's pixels.
@@ -109,7 +122,8 @@ Shizuku's permission just when its compatibility stub is installed.
 ## Storage and background jobs
 
 `counts.db` (see `Counts`): `touches` per hour, app and turned, with the grids as (square, count) pairs; `app_use` and
-`unlocks` per hour; `letters` per day; `meta` for the last batch and how far usage was read; `changed` and `uploaded` for the backup.
+`unlocks` per hour; `letters` per day; `stretches` for the screen and charger; `meta` for the last batch and how far usage was read; `changed` and `uploaded` for the backup.
+Grids from before 0.7.0 had squares twice as wide and high; the database and `DayCounts` convert them (`HeatGrid.finer`).
 Every other device in the account has a file of its own with the same tables, `device-<id>.db`. Settings and the list of
 devices are in the `pulse` preferences. WorkManager jobs: `collect` every 15 minutes, `backup` every day, `update-check`
 every 6 hours, and the last two also when Pulse is opened.

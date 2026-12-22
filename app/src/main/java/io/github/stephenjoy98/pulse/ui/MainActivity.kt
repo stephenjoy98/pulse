@@ -44,6 +44,7 @@ import io.github.stephenjoy98.pulse.data.AppSort
 import io.github.stephenjoy98.pulse.data.AppTotals
 import io.github.stephenjoy98.pulse.data.Devices
 import io.github.stephenjoy98.pulse.data.Records
+import io.github.stephenjoy98.pulse.data.Through
 import io.github.stephenjoy98.pulse.update.UpdateWorker
 import io.github.stephenjoy98.pulse.update.Updater
 import io.github.stephenjoy98.pulse.data.Collector
@@ -204,6 +205,10 @@ private fun App(requested: String?, onHandled: () -> Unit) {
     val records by produceState<Records?>(null, version, day, viewed, others, page == Page.RECORDS) {
         if (page == Page.RECORDS) value = withContext(Dispatchers.IO) { Records.load(Devices.sources(context, viewed)) }
     }
+    // Asked again every minute as the version goes up: the reader hands the charger's minutes over as they pass.
+    val through by produceState<Through?>(null, version, day, pictured, others, page == Page.RECORDS) {
+        if (page == Page.RECORDS) value = withContext(Dispatchers.IO) { Through.load(Devices.sources(context, pictured).first()) }
+    }
     // With its app and period, so the page never shows one app's name over another's counts.
     val detail by produceState<Triple<String, Int, AppDetail>?>(null, version, day, viewed, others, app, appPeriod) {
         val (a, p) = app to appPeriod
@@ -272,7 +277,7 @@ private fun App(requested: String?, onHandled: () -> Unit) {
                     Page.REPORT -> ReportScreen(viewed, other, day, ::back)
                     Page.KEYBOARD -> KeyboardScreen(viewed, other, day, connection, ::open, ::back)
                     Page.HOW -> HowScreen(::back, onDone = null)
-                    Page.RECORDS -> RecordsScreen(records, other, corner)
+                    Page.RECORDS -> RecordsScreen(records, through, other, viewed == Devices.ALL, corner)
                     Page.NOT_COUNTED -> NotCountedScreen(::back)
                     Page.SETTINGS -> SettingsScreen(connection, counting, icon, ::open)
                     Page.ACCOUNT -> AccountScreen(::open, ::back)

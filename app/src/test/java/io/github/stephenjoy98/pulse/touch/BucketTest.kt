@@ -11,7 +11,7 @@ class BucketTest {
     @Test fun batchSurvivesTheTrip() {
         val b = Bucket()
         b.add(GestureKind.TAP, 0.0, 80, intArrayOf(5))
-        b.add(GestureKind.LONG_PRESS, 0.0, 900, intArrayOf(2807))
+        b.add(GestureKind.LONG_PRESS, 0.0, 900, intArrayOf(HeatGrid.CELLS - 1))
         b.add(GestureKind.SWIPE, 0.12, 200, intArrayOf(5, 41, 77))
         val back = Batch.fromBytes(Batch(42, mapOf(BucketKey(3_600_000, "a.b", true) to b, BucketKey(0, "?", false) to Bucket())).toBytes())
         assertEquals(42L, back.id)
@@ -44,6 +44,23 @@ class BucketTest {
         // Turned to the left (ROTATION_90), the phone's top right corner is at the top left.
         val grid = FloatArray(HeatGrid.CELLS).also { it[HeatGrid.COLUMNS - 1] = 1f }
         assertEquals(0, HeatGrid.sideways(grid).indexOfFirst { it == 1f })
+    }
+
+    @Test fun oldSquaresOnTheNewGrid() {
+        val old = IntArray(HeatGrid.OLD_COLUMNS * HeatGrid.OLD_ROWS).also { it[HeatGrid.OLD_COLUMNS + 3] = 6 }
+        val new = HeatGrid.finer(old, 1)
+        assertEquals(6, new.sum())
+        assertEquals(setOf(6, 7), new.indices.filter { new[it] > 0 }.map { it % HeatGrid.COLUMNS }.toSet())
+        assertEquals(setOf(2, 3), new.indices.filter { new[it] > 0 }.map { it / HeatGrid.COLUMNS }.toSet())
+        assertEquals(12, HeatGrid.finer(old, 2).sum())
+    }
+
+    @Test fun enlargingKeepsTheLevels() {
+        val big = HeatGrid.enlarge(floatArrayOf(0f, 1f, 0f, 1f), 2, 4)
+        assertEquals(64, big.size)
+        assertEquals(0f, big.first(), 0f)
+        assertEquals(1f, big.last(), 0f)
+        assertTrue(big.toList().chunked(8).all { it == it.sorted() })
     }
 
     private fun sample(name: String) = javaClass.getResource("/input_method/$name.txt")!!.readText()

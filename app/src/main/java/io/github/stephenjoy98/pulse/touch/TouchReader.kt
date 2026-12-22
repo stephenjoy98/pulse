@@ -7,6 +7,7 @@ import android.system.Os
 import android.system.OsConstants
 import android.system.StructPollfd
 import android.view.Surface
+import io.github.stephenjoy98.pulse.data.Stretch
 import java.io.FileDescriptor
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -30,9 +31,10 @@ import kotlin.concurrent.thread
  * Android won't say whether the phone is locked, it's thrown away without being counted.
  *
  * @param look finds the scene for a touch; its argument says whether the finger is low enough to be on a keyboard
+ * @param power whether the phone is on a charger, null if Android doesn't say
  * @param keys asks the open keyboard for its keys, in the coordinates of the picture as it's turned
  */
-class TouchReader(private val look: (Boolean) -> Scene, private val keys: () -> List<Key>?) {
+class TouchReader(private val look: (Boolean) -> Scene, private val power: () -> Boolean?, private val keys: () -> List<Key>?) {
     private val lock = Any()
     private var screens = emptyList<Touchscreen>()
     private var parsers = emptyList<TouchParser>()
@@ -60,6 +62,9 @@ class TouchReader(private val look: (Boolean) -> Scene, private val keys: () -> 
     private var noLettersIn = emptySet<String>()
     private var letters = HashMap<LetterKey, Int>()
     private var lettersTotal = 0
+
+    private val charger = ChargerLog()
+    private var chargerWatch: Thread? = null
 
     /** Writing to this wakes the reading threads so they can stop; closing a file doesn't interrupt a poll. */
     private var stopPipe: Array<FileDescriptor>? = null
@@ -103,6 +108,7 @@ class TouchReader(private val look: (Boolean) -> Scene, private val keys: () -> 
             threads = opened.mapIndexed { i, (screen, file) ->
                 thread(name = "touch-$i") { read(file, pipe[0], parsers[i], screen) }
             }
+            chargerWatch = thread(name = "charger") { watchCharger() }
         }
         return null
     }
@@ -115,8 +121,25 @@ class TouchReader(private val look: (Boolean) -> Scene, private val keys: () -> 
         if (pipe == null) return
         Os.write(pipe[1], byteArrayOf(1), 0, 1) // never read, so it wakes every thread
         running.forEach { it.join(1000) }
+        chargerWatch?.run { interrupt(); join(1000) }
+        chargerWatch = null
+        seeCharger(null)
         pipe.forEach { runCatching { Os.close(it) } }
     }
+
+    /** Android tells only apps it runs itself when the charger changes, so this looks. While the phone sleeps, so does this. */
+    private fun watchCharger() {
+        try {
+            while (true) {
+                seeCharger(runCatching(power).getOrNull())
+                Thread.sleep(CHARGER_MS)
+            }
+        } catch (_: InterruptedException) {
+            // Stopped.
+        }
+    }
+
+    private fun seeCharger(on: Boolean?) = synchronized(lock) { charger.see(System.currentTimeMillis(), SystemClock.elapsedRealtime(), on) }
 
     private fun read(file: FileDescriptor, stop: FileDescriptor, parser: TouchParser, screen: Touchscreen) {
         // struct input_event is a timeval (two longs), then type, code and value: 24 bytes, or 16 in a 32-bit process.
@@ -250,11 +273,12 @@ class TouchReader(private val look: (Boolean) -> Scene, private val keys: () -> 
      */
     fun take(): ByteArray? = synchronized(lock) {
         val batch = pending ?: run {
-            if (buckets.isEmpty() && letters.isEmpty()) return null
+            val times = charger.take()
+            if (buckets.isEmpty() && letters.isEmpty() && times.isEmpty()) return null
             // A few at a time: a call between processes can carry about 1 MB.
             val some = buckets.entries.take(BATCH).associate { it.key to it.value }
             buckets = LinkedHashMap(buckets.filterKeys { it !in some })
-            Batch(nextBatch++, some, letters).also { pending = it; letters = HashMap() }
+            Batch(nextBatch++, some, letters, times).also { pending = it; letters = HashMap() }
         }
         batch.toBytes()
     }
@@ -277,6 +301,7 @@ class TouchReader(private val look: (Boolean) -> Scene, private val keys: () -> 
             putInt(PASSWORD_UNKNOWN, passwordUnknown)
             putInt(APP_UNKNOWN, appUnknown)
             putInt(WAITING, buckets.size + (pending?.buckets?.size ?: 0))
+            charger.current?.let { putBoolean(CHARGER, it) }
             putInt(LETTERS, lettersTotal)
             putInt(KEY_READS, letterCounter.reads)
             putLong(KEY_READ_MS, letterCounter.readMs)
@@ -297,6 +322,8 @@ class TouchReader(private val look: (Boolean) -> Scene, private val keys: () -> 
 
     fun waitingLetters(): Map<LetterKey, Int> = synchronized(lock) { letters.toMap() }
 
+    fun waitingCharger(): List<Stretch> = synchronized(lock) { charger.take() }
+
     companion object {
         const val RUNNING = "running"
         const val TAPS = "taps"
@@ -311,6 +338,8 @@ class TouchReader(private val look: (Boolean) -> Scene, private val keys: () -> 
         const val APP_UNKNOWN = "appUnknown"
         const val WAITING = "waiting"
         const val MOST_FINGERS = "mostFingers"
+        /** Whether the phone is on a charger; missing if that isn't known. */
+        const val CHARGER = "charger"
         const val LETTERS = "letters"
         /** How often a keyboard was asked for its keys, how long that took, and how often it told no letters. */
         const val KEY_READS = "keyReads"
@@ -327,7 +356,8 @@ class TouchReader(private val look: (Boolean) -> Scene, private val keys: () -> 
 
         /** The app's name when Android didn't tell which one was in front. */
         const val UNKNOWN_APP = "?"
-        private const val BATCH = 8
+        private const val BATCH = 3
+        private const val CHARGER_MS = 15_000L
         /** Touches above this part of the upright screen can't be on a keyboard. */
         private const val KEYBOARD_FROM = 0.4f
         private const val LATE_MS = 300L

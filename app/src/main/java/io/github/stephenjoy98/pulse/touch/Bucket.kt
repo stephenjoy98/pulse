@@ -1,9 +1,11 @@
 package io.github.stephenjoy98.pulse.touch
 
+import io.github.stephenjoy98.pulse.data.Stretch
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.DataInputStream
 import java.io.DataOutputStream
+import java.nio.ByteBuffer
 
 /**
  * What a count belongs to: the hour it happened in ([hour], when that hour began in ms), the app in front, and whether
@@ -52,7 +54,11 @@ class Bucket {
 data class LetterKey(val day: Long, val letter: String)
 
 /** A handful of buckets on their way from the reader to the app; [id] lets the app store each batch only once. */
-class Batch(val id: Long, val buckets: Map<BucketKey, Bucket>, val letters: Map<LetterKey, Int> = emptyMap()) {
+class Batch(
+    val id: Long, val buckets: Map<BucketKey, Bucket>, val letters: Map<LetterKey, Int> = emptyMap(),
+    /** When the phone was on and off the charger. */
+    val charger: List<Stretch> = emptyList(),
+) {
     fun toBytes(): ByteArray = ByteArrayOutputStream().also { bytes ->
         DataOutputStream(bytes).run {
             writeLong(id)
@@ -65,6 +71,8 @@ class Batch(val id: Long, val buckets: Map<BucketKey, Bucket>, val letters: Map<
             writeInt(letters.size)
             // By the alphabet, so not even which letter came first is passed on.
             for ((key, n) in letters.entries.sortedWith(compareBy({ it.key.day }, { it.key.letter }))) { writeLong(key.day); writeUTF(key.letter); writeInt(n) }
+            writeInt(charger.size)
+            for (s in charger) { writeLong(s.from); writeLong(s.to); writeBoolean(s.on) }
         }
     }.toByteArray()
 
@@ -78,7 +86,8 @@ class Batch(val id: Long, val buckets: Map<BucketKey, Bucket>, val letters: Map<
                 for (cells in listOf(b.tapCells, b.swipeCells)) Cells.addTo(cells, ByteArray(readInt()).also { readFully(it) })
                 key to b
             }.toMap()
-            Batch(id, buckets, List(readInt()) { LetterKey(readLong(), readUTF()) to readInt() }.toMap())
+            val letters = List(readInt()) { LetterKey(readLong(), readUTF()) to readInt() }.toMap()
+            Batch(id, buckets, letters, List(readInt()) { Stretch(readLong(), readLong(), readBoolean()) })
         }
     }
 }
@@ -93,10 +102,10 @@ object Cells {
 
     /** Adds what [encode] wrote to [cells]. */
     fun addTo(cells: IntArray, bytes: ByteArray) {
-        val from = DataInputStream(ByteArrayInputStream(bytes))
+        val from = ByteBuffer.wrap(bytes)
         repeat(bytes.size / 6) {
-            val i = from.readUnsignedShort()
-            val n = from.readInt()
+            val i = from.getShort().toInt() and 0xffff
+            val n = from.getInt()
             if (i < cells.size) cells[i] += n
         }
     }
