@@ -1,0 +1,51 @@
+Pulse 0.1.0 on Android 16
+Performing Streamed Install
+Success
+Starting: Intent { cmp=io.github.stephenjoy98.pulse/.ui.MainActivity }
+Status: ok
+LaunchState: COLD
+Activity: io.github.stephenjoy98.pulse/.ui.MainActivity
+TotalTime: 3626
+WaitTime: 4193
+Complete
+screenshot 01-not-connected
+tapped text "Copy report" at 799 976
+screenshot 02-copied
+screenshot 03-light
+reader: reading
+reader: error: null
+reader: grid: (9,25)=1, (9,26)=1, (9,27)=1, (9,28)=1, (9,29)=1, (9,30)=1, (9,31)=1, (9,32)=1, (9,33)=1, (9,34)=1, (9,35)=1, (9,36)=1, (9,37)=1, (9,38)=1, (17,38)=3, (9,39)=1, (9,40)=1, (9,41)=1, (9,42)=1, (9,43)=1, (9,44)=1, (9,45)=1, (9,46)=1, (9,47)=1, (9,48)=1, (9,49)=1, (9,50)=1, (9,51)=1, (9,52)=1, (9,53)=1, (9,54)=1, (9,55)=1, (9,56)=1, (9,57)=1, (9,58)=1
+reader: heldMs: 19
+reader: leftOut: 0
+reader: lockUnknown: 0
+reader: longPresses: 0
+reader: metres: 0.06047471400669643
+reader: mostFingers: 1
+reader: overflows: 0
+reader: reports: 9
+reader: running: false
+reader: screens: 11 virtio_input_multi_touch_1 /dev/input/event2 x 0..32767 y 0..32767
+reader: swipes: 1
+reader: taps: 3
+reader: uid: 2000
+Performing Streamed Install
+Success
+info: starter begin
+info: killing old process...
+info: apk path is /data/app/~~j5ZoXsL7hgA_6DY3pWWiig==/com.hamondev.shevery-ayYenC19Mw_RmAU5YWXS-Q==/base.apk
+info: starting server...
+info: shizuku_server pid is 4235
+info: shizuku_starter exit with 0
+screenshot 04-shevery-running
+tapped text "Allow Pulse to use Shevery" at 441 729
+screenshot 05-shevery-asks
+tapped text "Allow all the time" at 540 1309
+screenshot 06-allowed
+tapped text "Start counting" at 280 976
+screenshot 07-counted
+shell         4234 libshizuku.so
+shell         4235 shizuku_server
+u0_a217       4299 com.hamondev.shevery
+u0_a216       4348 io.github.stephenjoy98.pulse
+shell         4723 io.github.stephenjoy98.pulse:touch
+SHEVERY: the page doesn't show 3 taps
