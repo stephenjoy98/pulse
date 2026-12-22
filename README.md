@@ -1,1 +1,67 @@
-# pulse
+# Pulse
+
+An Android app that counts your taps and swipes in every app and draws them as a heatmap of your screen, in the spirit
+of WhatPulse.
+
+**0.6 is a test version.**
+
+## What it does now
+
+- **Counts** taps, long presses and swipes in every app, and how far your fingers travelled, also while Pulse is closed.
+  It needs [Shevery](https://github.com/HmnDev-Tech/shevery) or [Shizuku](https://shizuku.rikka.app), which give it the
+  rights of an ADB shell without root: Android lets no ordinary app see touches in other apps. After a restart, counting
+  goes on once Shevery runs.
+- **Today**: touches so far, compared with your usual by this time, finger travel, screen time, unlocks, the hours of
+  the day and your most touched apps.
+- **Heatmap** of where you touch: all apps or one, today, the last 7 or 30 days or all time, upright or sideways, taps or
+  swipes.
+- **Apps**: by touches, time, touches a minute or how often you opened them, with a page for each: its own heatmap, how
+  much is swiping, finger travel, day by day. You can leave apps out of the counts.
+- **Records**: your busiest day and hour and longest day of scrolling, and when the screen was on and off and the phone on
+  and off the charger, today or over the week, as an overview or in detail.
+- **Report** by the hour, day, week or month, to save as CSV or PDF or to share.
+- **Keyboard**: how often you press each letter, added up per day. Never the order, the words or the app. Works with
+  keyboards that tell a screen reader where their letters are.
+- **Backup**, if you sign in with Google: every day and when you open Pulse, or by hand. After reinstalling, Restore
+  brings your counts back.
+- **Several devices** in one account: look at each device's counts, or at all of them added up. Heatmaps are shown per
+  device, since screens differ.
+- **Updates** from this page's releases, by hand or automatically.
+
+## Privacy
+
+- Pulse keeps totals per hour, per app and per small square of the screen. It doesn't keep single touches, their order or
+  their exact time, so what you typed can't be read back. Taps on the keyboard are part of the heatmap.
+- Touches on the lock screen are left out, and so are those in the lower part of the screen (all of it when it's turned)
+  while a password or PIN box is open.
+- Screen time, opens and unlocks come from Android's usage history, if you allow it.
+- When the screen and the charger went on and off is kept by the minute, for the graphs in Records. It only goes into your
+  backup if you turn that on.
+- You can delete a day, an app or everything in Settings, Privacy, Delete counts. The next backup removes it there too.
+- Counts stay in Pulse's private storage unless you sign in. Then the same totals, with the names of the apps, your
+  devices' names and models, also go to a Firebase database, where only you can read them. You can delete them there, or
+  sign out, at any time.
+- Besides the backup, Pulse uses the internet to ask GitHub for updates and for the list of my other apps. There are no
+  ads and no tracking.
+
+## Install
+
+Android 8.0 or newer. Get `pulse-X.Y.Z.apk` from the releases, start Shevery, open Pulse and allow it.
+
+## Build
+
+```
+git clone --recurse-submodules https://github.com/stephenjoy98/pulse
+./gradlew assembleDebug testDebugUnitTest
+```
+
+Backup needs a Firebase project of your own: add an Android app `io.github.stephenjoy98.pulse` with your signing key's
+SHA-1, turn on Google sign-in, make a Firestore database, publish [firestore.rules](firestore.rules), and put
+`google-services.json` in `app/`. Without it Pulse builds and works, only without backup.
+
+More: [how the code is laid out](docs/ARCHITECTURE.md), [contributing](CONTRIBUTING.md),
+[changes](CHANGELOG.md), [other people's work in Pulse](THIRD_PARTY_NOTICES.md).
+
+## Licence
+
+GPL-3.0-or-later, see [LICENSE](LICENSE).

@@ -1,0 +1,4 @@
+[submodule "app-common"]
+	path = app-common
+	url = https://github.com/stephenjoy98/app-common.git
+	branch = main

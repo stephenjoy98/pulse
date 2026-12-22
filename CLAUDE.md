@@ -1,0 +1,93 @@
+# CLAUDE.md — Pulse
+
+Working notes for Claude. Read this first; it keeps decisions from earlier sessions. README.md describes features for
+users, docs/ARCHITECTURE.md the code, CHANGELOG.md every release.
+
+## The project
+
+**Pulse**: an Android app that tracks taps, swipes and app use and draws heatmaps, "similar to WhatPulse" (user,
+2026-12-22). Same owner and **same rules as heat-map, mycopi, recipes, toolkit and waypoint** (read heat-map's
+CLAUDE.md): mockup first, before/after pictures, SemVer, beta/stable CI, wide dialogs, Material Round icons, M3
+Expressive motion, app-common haptics and tiles, the shared About page and apps list.
+
+- Owner **@stephenjoy98** (Canada). Repo **`stephenjoy98/pulse`**, public, default branch `main`. GPL-3.0-or-later.
+  Commit trailers from the session's system reminder; no model names in commits or code.
+- Package `io.github.stephenjoy98.pulse`, single `app` module, APK `pulse-X.Y.Z.apk`. Toolchain as the other apps.
+- **Icon: the user's own picture** `docs/design/logo-source.png` (transparent), unchanged on #101820;
+  `tools/make_launcher_icon.py`.
+- Signing: `app/signing/dev.keystore` (pkcs12, alias `dev`, password `pulsedev`), debug and release. SHA-1
+  `D0:86:FC:42:E6:D9:3E:EC:F1:B8:F2:0C:24:4F:DA:17:7A:D0:7A:40`.
+- Version only in `gradle.properties` → `appVersion` (currently **0.8.0**), with a CHANGELOG entry.
+
+## Decisions
+
+- **Exact touches through Shevery** (user, 2026-12-22: uses Shevery, a Shizuku fork that stays connected to wireless
+  debugging after a reboot). It needs its own permission in the manifest; see docs/ARCHITECTURE.md. Its source was read
+  to check this; it isn't in this repo.
+- **What is counted (user, 2026-12-22):** totals only, never the order; **one hour is the smallest step**. Keyboard taps
+  stay in the heatmap ("you don't have to show the order"), and count which letters were pressed, not the sequence. A
+  passage must explain this to people ("How Pulse counts"). The lock screen is left out.
+  Approved with the mockup: password boxes not counted at all (a password typed alone in an hour
+  would give away its letters), letters added up per day without the app, letters left out of backups unless turned on.
+- **Internet (user, 2026-12-22):** Firebase sign-in for backups and in-app updates, like the other apps. Built in 0.3.0;
+  README and the Privacy page say what is sent.
+- **Several devices (user, 2026-12-22): "an option to switch devices being viewed", for people with Pulse on more than
+  one.** **Approved** (2026-12-22). Built in 0.3.0 with Backup, since each device uploads its own counts to the same account (`docs/design/devices-mockup.png`). Keep every device's counts apart: a random device id, a name and a kind (phone, tablet,
+  foldable, computer) with them in the backup, never merged when uploaded or restored. Only sums are added up over
+  devices; heatmaps are shown per device, as screens differ.
+- **Someday (user, 2026-12-22): a Windows app that counts mouse clicks and keys**, seen in the same Pulse. So the backup
+  format mustn't assume a touchscreen, the 72 x 156 grid or Android package names.
+- **Foldables and tablets, sometime (user, 2026-12-22), in all the apps**; the note is in app-common's CLAUDE.md. For
+  Pulse: a foldable has two touchscreens with their own shape, so a heatmap belongs to a screen, not only to a device.
+- **Settings in the dock, and an icon instead of the Shevery tile (user, 2026-12-22):**
+  `docs/design/dock-and-connection-mockup.png`, **approved**, incl. an amber dot when counting is off. Never a tile for
+  the connection: `ui/ConnectionIcon.kt` has the icon and its sheet, which opens by itself once on a new phone.
+- **Settings is a tree (user, 2026-12-22): "have the individual settings nested in each section … instead of having the
+  user scroll through the entire list".** One short page of sections, each opening its own page, in this order: account
+  first as in the Pixel's settings (inside it Backup and Devices), "Look and feel" second, the rest in the middle,
+  Updates and About last. `docs/design/settings-mockup.png`, **approved with the
+  plain grey icons** (2026-12-22), built in 0.3.0. **Later the layout goes into
+  app-common**, described as a tree (section → pages → tiles), so every app has the sections in the same order.
+- **Records keeps only the bests (user, 2026-12-22): "Only keep the best section and get rid of the rest"**; instead a
+  graph of when the screen was on and off, and a separate one for the charger. "Build both and add a toggle" (user,
+  2026-12-22): **Overview** as in the Pixel's battery settings (big number, thick bar in pieces, no card, **no dot at the
+  end**) and **Detailed** as an ideogram (a card with an outlined capsule with stripes). Mockups:
+  `docs/design/screen-and-charger-mockup.png` (Overview) and the same file at commit 6e86f46 (Detailed). Times are kept
+  to the minute and left out of the backup unless turned on: proposed twice, the user didn't object.
+- **Sharper heatmap (user, 2026-12-22: "make this graph a bit higher resolution"):** since 0.7.0 72 x 156 squares
+  instead of 36 x 78. Older databases and backups are converted (`HeatGrid.finer`).
+- Planned: a Basic mode without Shevery (usage access + accessibility, approximate positions).
+
+## Status
+
+0.1.x were test builds with one throwaway page. **0.1.1 works on the user's Pixel 9 Pro XL, Android 17** (2026-12-22):
+taps, swipes, no lost events. Order of the rest, all in 0.x: (1) 0.2.0 hourly counts, Today, Heatmap; (2) Apps, Records,
+hourly report; (3) letter counts and "How Pulse counts"; (4) Backup, updates, full Settings, About:
+done early, in 0.3.0.
+- 0.4.0: Apps, one app's page, Records, apps not counted. **"Busiest hour" instead of the mockup's "Fastest minute"**
+  (user, 2026-12-22), since an hour is the smallest step.
+- 0.5.0: the hourly report (mockup 9), opened from "Hour by hour" on Today.
+- 0.6.0: letter counts, the Keyboard page (opened from a tile on Today; the mockup doesn't say where from), "How Pulse
+  counts" (shown once before everything, then Settings, Privacy), and the switches in Counting and Backup. Checked with a
+  probe on Android 16 and 17: Gboard names its keys; a one-letter suggestion looks like a key, so wide "keys" are ignored.
+- 0.7.0: Records without milestones, with the Screen and Charger graphs; sharper heatmaps. The screen comes from Android's
+  history (`Usage`), the charger from the reader, which looks at `dumpsys battery` every 15 s (`ChargerLog`): apps can't
+  ask for its history, and the phone wakes when it's plugged in or out.
+- 0.8.0: Delete counts in Privacy (user, 2026-12-22: "build Delete counts in Privacy next with the updater section so the app
+  can be updated from within the app"). The updater was there since 0.3.0 but had nothing to offer: releases are only made
+  from `main`, and nothing had been merged. The emulator test updates the app through `tools/fake_releases.py`.
+- Sent to the user: 0.3.0 and 0.6.0 (not 0.2.0, 0.4.0 or 0.5.0 on their own).
+- Restore only offers backups of the same model: taking over another phone's id would mix two phones. An app-side test
+  against the real Firebase needs a Google account, so sign-in itself is only tested by the user.
+- 0.1.0 got stuck at "Starting the touch reader" on the user's phone (2026-12-22). Reproduced on the Android 17
+  emulator: `KeyguardManager` can't be made in the reader's process there, and Shevery doesn't report a reader that
+  crashes. 0.1.1 asks the window service (now `touch/Surroundings.kt`), gives up after 20 s and puts Shevery's log of the
+  start in Copy report. In the reader's process, expect any system manager to fail on 17: wrap and test it there.
+- CI runs `tools/emulator-smoke.sh` on Android 16 and 17 with the real Shevery; pictures on the branches
+  `ci-screenshots-36` and `ci-screenshots-37.2`.
+- Mockups: `docs/design/pulse-1.0-mockup.png` **approved** ("look amazing", 2026-12-22);
+  `pulse-1.0-additions-mockup.png` (`mock_additions.py`) **approved** with its three limits (2026-12-22).
+- **No 1.0 until the user says the app is complete** (2026-12-22). Build it in 0.x versions.
+- Firebase: the user made the project and saved the `GOOGLE_SERVICES_JSON` secret (2026-12-22). CI writes the file and
+  `tools/check_firebase.py` checks it (never prints values; the log is public). Rules: `firestore.rules`, which the
+  user has published; real Google sign-in works on their phone with 0.3.0 (user, 2026-12-22). `firebase.json` is for the local emulators the test uses.

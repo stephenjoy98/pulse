@@ -1,0 +1,536 @@
+#!/usr/bin/env bash
+# Emulator smoke test, run by CI on a booted emulator: installs the debug APK, takes screenshots of the pages with
+# made-up counts, then runs the touch reader itself from an ADB shell (the same rights Shevery gives it) while the emulator's touchscreen is
+# tapped and swiped, and checks what it counted. Then the same through the real Shevery: start it over ADB, allow Pulse, count.
+#
+# The backup is tested against Firebase's own emulators, which have to run on this computer (see the workflow):
+#   npx firebase-tools emulators:start --only auth,firestore --project demo-pulse
+#
+#   tools/emulator-smoke.sh <debug.apk> <version> [output dir] [shevery.apk]
+set -uo pipefail
+
+APK=$1
+VERSION=$2
+OUT=${3:-emulator-output}
+SHEVERY=${4:-}
+PKG=io.github.stephenjoy98.pulse
+mkdir -p "$OUT"
+NOTES="$OUT/steps.txt"
+: > "$NOTES"
+# Set to 1 by anything that isn't as it should be, a button that isn't there included.
+FAILED=0
+MISSED=0
+
+note() { echo "$*" | tee -a "$NOTES"; }
+
+shot() {
+    sleep "${2:-3}"
+    adb exec-out screencap -p > "$OUT/$1.png" && note "screenshot $1"
+}
+
+# The emulator itself sometimes shows "… isn't responding" (often the launcher); tap Wait so it doesn't block.
+dismiss_system_dialogs() {
+    # A slow emulator can take a swipe for one that pulls the notifications down over the app.
+    adb shell cmd statusbar collapse > /dev/null 2>&1
+    adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1
+    if adb shell cat /sdcard/ui.xml | grep -q "isn't responding\|keeps stopping"; then
+        local xy
+        xy=$(adb shell cat /sdcard/ui.xml | python3 -I -c "
+import re, sys
+for m in re.finditer(r'text=\"(Wait|Close app|OK)\"[^>]*bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]', sys.stdin.read()):
+    x1, y1, x2, y2 = map(int, m.groups()[1:])
+    print((x1 + x2) // 2, (y1 + y2) // 2)
+    break
+")
+        if [ -n "$xy" ]; then
+            # shellcheck disable=SC2086
+            adb shell input tap $xy
+            note "dismissed a system 'not responding' dialog"
+            sleep 2
+        fi
+    fi
+}
+
+# Taps the centre of the first on-screen element whose text (mode text) or content description (mode desc)
+# is exactly $2. Saves the UI tree and notes it if there's no such element.
+# A slow emulator can still be drawing (or showing the launcher) at the first look, so it looks again for ~15 s.
+tap() {
+    local mode=$1 label=$2 xy="" try
+    for try in 1 2 3 4 5 6; do
+    dismiss_system_dialogs
+    # A failed dump would leave the previous tree behind; start from none.
+    adb shell rm -f /sdcard/ui.xml
+    adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1
+    adb pull /sdcard/ui.xml "$OUT/.ui.xml" > /dev/null 2>&1
+    xy=$(python3 -I - "$OUT/.ui.xml" "$mode" "$label" <<'PY'
+import re, sys, xml.etree.ElementTree as ET
+path, mode, label = sys.argv[1:4]
+attr = "text" if mode == "text" else "content-desc"
+try:
+    root = ET.parse(path).getroot()
+except Exception:
+    sys.exit(0)
+for node in root.iter("node"):
+    if node.get(attr) == label:
+        x1, y1, x2, y2 = map(int, re.findall(r"\d+", node.get("bounds", "")))
+        print((x1 + x2) // 2, (y1 + y2) // 2)
+        break
+PY
+)
+    [ -n "$xy" ] && break
+    sleep 2
+    done
+    if [ -n "$xy" ]; then
+        # shellcheck disable=SC2086
+        adb shell input tap $xy
+        note "tapped $mode \"$label\" at $xy"
+    else
+        local name
+        name="missing-$(echo "$label" | tr -c 'A-Za-z0-9' '-')"
+        cp "$OUT/.ui.xml" "$OUT/$name.xml" 2>/dev/null
+        note "MISSING $mode \"$label\" (UI tree saved as $name.xml)"
+        FAILED=1
+        # Then something is in the way for good: leave the time to the second try.
+        MISSED=$((MISSED + 1))
+        if [ "$MISSED" -ge 6 ]; then note "Gave up: too much is missing"; adb logcat -d > "$OUT/logcat.txt"; exit 1; fi
+    fi
+}
+
+# Whether the screen shows a text that begins with $1; waits up to ~20 s for it.
+shows() {
+    local try
+    for try in 1 2 3 4 5 6 7 8; do
+        adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1
+        adb shell cat /sdcard/ui.xml > "$OUT/.ui.xml"
+        grep -q "text=\"$1" "$OUT/.ui.xml" && return 0
+        sleep 2
+    done
+    return 1
+}
+
+# Prints "x y" for the centre of the first element whose text is exactly $1 (nothing if there's none).
+centre_of() {
+    adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1
+    adb pull /sdcard/ui.xml "$OUT/.ui.xml" > /dev/null 2>&1
+    python3 -I - "$OUT/.ui.xml" "$1" <<'PY'
+import re, sys, xml.etree.ElementTree as ET
+try:
+    root = ET.parse(sys.argv[1]).getroot()
+except Exception:
+    sys.exit(0)
+for node in root.iter("node"):
+    if node.get("text") == sys.argv[2]:
+        x1, y1, x2, y2 = map(int, re.findall(r"\d+", node.get("bounds", "")))
+        print((x1 + x2) // 2, (y1 + y2) // 2)
+        break
+PY
+}
+
+note "Pulse $VERSION on Android $(adb shell getprop ro.build.version.release | tr -d '\r')"
+adb install -r "$APK" | tee -a "$NOTES"
+adb logcat -c
+# What the device is called in Pulse, so the pictures and the taps below know it.
+adb shell settings put global device_name "Test-phone"
+# Else a page on writing with a stylus can cover the keyboard.
+adb shell settings put secure stylus_handwriting_enabled 0
+adb shell cmd uimode night yes
+adb shell am start -W -n "$PKG/.ui.MainActivity" | tee -a "$NOTES"
+sleep 5
+dismiss_system_dialogs
+shows "How Pulse counts"; shot 00-how 2
+adb shell input swipe 540 1900 540 700 400; shot 00-how-lower 1
+tap text "Got it"
+shot 01-not-connected 2
+adb shell input keyevent KEYCODE_BACK
+# The pages with ten made-up days in them.
+adb shell appops set "$PKG" GET_USAGE_STATS allow
+adb shell am start -W -n "$PKG/.data.DemoActivity" > /dev/null
+adb shell am start -W -n "$PKG/.ui.MainActivity" > /dev/null
+shot 02-today 6
+adb shell input swipe 540 1900 540 700 400
+shot 03-today-lower 2
+tap desc "Heatmap"
+shot 04-heatmap 3
+tap text "Swipes"
+shot 05-heatmap-swipes 2
+tap text "All"
+tap text "Upright"; tap text "Sideways"
+shot 06-heatmap-sideways 3
+tap text "All apps"
+shot 07-heatmap-apps 3
+adb shell input keyevent KEYCODE_BACK
+tap desc "Today"
+adb shell input swipe 540 700 540 1900 400
+# The report, and what it saves.
+tap text "Hour by hour"
+shot 07j-report 4
+tap desc "Earlier week"; sleep 1
+shot 07k-report-earlier 2
+tap desc "Later week"
+tap desc "Share"; shot 07l-report-share 2
+adb shell input keyevent KEYCODE_BACK; sleep 1
+save_as() { # Saves the page shown as $1 through Android's own file picker, and fetches it as $2.
+    local try file=""
+    adb shell 'rm -f /sdcard/Download/pulse-by-*'
+    # The buttons are at the end of the list.
+    for try in 1 2 3 4 5 6 7 8 9 10 11 12; do
+        [ -n "$(centre_of "Save as $1")" ] && break
+        for _ in 1 2 3; do adb shell input swipe 540 1900 540 500 100; done; sleep 1
+    done
+    tap text "Save as $1"; sleep 4
+    [ -n "$(centre_of "SAVE")" ] && tap text "SAVE" || tap text "Save"
+    sleep 4
+    file=$(adb shell 'ls /sdcard/Download/pulse-by-*' | tr -d '\r' | head -n1)
+    adb pull "$file" "$OUT/$2" > /dev/null 2>&1 || { note "REPORT: no $1 was saved"; FAILED=1; }
+}
+save_as PDF report-hour.pdf
+shot 07m-report-end 1
+save_as CSV report-hour.csv
+adb logcat -c; adb shell am start -W -n "$PKG/.cloud.CloudTestActivity" --es do totals > /dev/null; sleep 4
+ALL=$(adb logcat -d -s CloudTest:I | sed -n 's/.*touches \([0-9]*\) heat.*/\1/p' | tail -n1)
+SUM=$(tr -d '\r' < "$OUT/report-hour.csv" | awk -F, 'NR > 1 { n += $2 } END { print n + 0 }')
+note "report: the CSV has $SUM touches, Pulse has $ALL"
+[ -n "$ALL" ] && [ "$SUM" = "$ALL" ] || { note "REPORT: they should be the same"; FAILED=1; }
+[ "$(head -c 4 "$OUT/report-hour.pdf")" = "%PDF" ] || { note "REPORT: that's no PDF"; FAILED=1; }
+adb shell am start -W -n "$PKG/.ui.MainActivity" > /dev/null; sleep 2
+# A week of hours is a long list.
+for _ in 1 2 3 4 5 6 7 8 9 10; do
+    for _ in 1 2 3 4; do adb shell input swipe 540 600 540 2000 100; done; sleep 1
+    [ -n "$(centre_of "Month")" ] && break
+done
+tap text "Day"; shot 07n-report-day 3
+tap text "Month"; shot 07o-report-month 3
+tap desc "Back"; sleep 1
+# Letters, and from there how Pulse counts; Back returns the same way.
+tap text "Keyboard"; shot 07p-keyboard 3
+tap text "All"; sleep 2
+adb shell input swipe 540 1900 540 500 400; shot 07q-keyboard-lower 1
+tap text "How Pulse counts"; shot 07r-how 2
+tap desc "Back"; sleep 1
+[ -n "$(centre_of "Most pressed")" ] || { note "BACK: expected Keyboard after How Pulse counts"; FAILED=1; }
+tap desc "Back"; sleep 1
+# Apps, one app upright and one mostly held sideways, and Records.
+tap desc "Apps"
+shot 07b-apps 3
+for sort in Time "Per minute" Opened; do
+    tap text "$sort"
+    shot "07c-apps-$(echo "$sort" | tr 'A-Z ' 'a-z-')" 2
+done
+tap text "Touches"
+tap desc "Search"; adb shell input text you; sleep 2
+[ -n "$(centre_of "YouTube")" ] && [ -z "$(centre_of "Chrome")" ] || { note "SEARCH: expected YouTube alone"; FAILED=1; }
+shot 07d-apps-search 1
+tap desc "Close search"; sleep 1
+tap text "Chrome"
+shot 07e-app 4
+adb shell input swipe 540 1900 540 700 400
+shot 07f-app-lower 2
+tap desc "Back"; sleep 1
+tap text "Month"; tap text "YouTube"
+shot 07g-app-month 4
+tap desc "Back"; sleep 1
+tap desc "Records"
+shot 07h-records 3
+adb shell input swipe 540 1900 540 500 400
+shot 07i-overview-day 2
+tap text "Week"; shot 07j-overview-week 2
+tap text "Detailed"; shot 07k-detailed-week 2
+tap text "Day"; shot 07l-detailed-day 2
+shows "Off charger" || { note "GRAPHS: Detailed doesn't show the charger"; FAILED=1; }
+tap text "Overview"; sleep 1
+# An app's page opens from Today too, and Back returns there.
+tap desc "Today"; adb shell input swipe 540 1900 540 700 400; sleep 1
+tap text "Chrome"; sleep 2
+adb shell input keyevent KEYCODE_BACK; sleep 2
+[ -n "$(centre_of "Most touched")" ] || { note "BACK: expected Today after an app opened from it"; FAILED=1; }
+adb shell input swipe 540 700 540 1900 400
+tap desc "Settings"
+shot 08-settings 3
+for page in "Look and feel" Counting Privacy Updates "About Pulse"; do
+    tap text "$page"
+    shot "08-$(echo "$page" | tr 'A-Z ' 'a-z-')" 3
+    tap desc "Back"
+    sleep 1
+done
+tap text "Privacy"; tap text "Apps not counted"
+shot 08c-not-counted 4
+tap desc "Back"; sleep 1; tap desc "Back"; sleep 1
+adb shell input keyevent KEYCODE_BACK
+sleep 1
+tap desc "Connection: Not active"
+shot 08b-sheet 2
+adb shell input keyevent KEYCODE_BACK
+adb shell cmd uimode night no
+shot 09-today-light 5
+
+# Backup, other devices and restoring, with a made-up person in the Firebase emulators.
+if curl -s -o /dev/null http://127.0.0.1:8080/; then
+    adb shell cmd uimode night yes
+    cloud() { # Runs a step of CloudTestActivity and prints its answer.
+        adb logcat -c
+        adb shell am start -W -n "$PKG/.cloud.CloudTestActivity" --es do "$1" > /dev/null
+        local try
+        for try in $(seq 20); do
+            sleep 2
+            adb logcat -d -s CloudTest:I | grep -o "$1: .*" | tr -d '\r' && return
+        done
+        echo "$1: no answer"
+    }
+    test_firebase() { adb shell am force-stop "$PKG"; adb shell run-as "$PKG" sh -c "'mkdir -p files && touch files/test-firebase'"; }
+    step() { local a; a=$(cloud "$1"); note "cloud $a"; case "$a" in *": ok"*) ;; *) FAILED=1 ;; esac; }
+    # Nothing left of an earlier try, which would show up as more devices.
+    curl -s -o /dev/null -X DELETE 'http://127.0.0.1:8080/emulator/v1/projects/demo-pulse/databases/(default)/documents'
+    test_firebase
+    step upgrade
+    step signin
+    step devices
+    adb shell am start -W -n "$PKG/.ui.MainActivity" > /dev/null; sleep 5
+    tap desc "Settings"; sleep 1
+    shot 12-signed-in 2
+    tap text "Test Person"; sleep 3
+    shot 13-account 2
+    tap text "Backup"
+    tap text "Back up now"
+    shows "Backed up: " || { note "BACKUP: it didn't finish"; FAILED=1; }
+    shot 14-backup 2
+    # Letters only go into the backup once that's turned on.
+    LETTERS=$(cloud letters | sed 's/.*: //')
+    [ "${LETTERS:-0}" -gt 0 ] 2> /dev/null || { note "LETTERS: none on the phone, so this tests nothing"; FAILED=1; }
+    uploaded() { # Waits until the backup has $1 letters.
+        local n="" try
+        for try in 1 2 3 4 5 6; do n=$(cloud uploaded | sed 's/.*: //'); [ "$n" = "$1" ] && break; sleep 3; done
+        note "letters in the backup: $n, expected $1"; [ "$n" = "$1" ] || FAILED=1
+    }
+    uploaded 0
+    tap text "Include letter counts"; sleep 2; tap text "Back up now"; uploaded "$LETTERS"
+    # The same for when the screen and the charger were on.
+    TIMES=$(cloud times | sed 's/.*: //')
+    [ "${TIMES:-0}" -gt 0 ] 2> /dev/null || { note "TIMES: none on the phone, so this tests nothing"; FAILED=1; }
+    N=$(cloud uploaded-times | sed 's/.*: //'); [ "$N" = 0 ] || { note "TIMES: $N ms in the backup without being asked for"; FAILED=1; }
+    adb shell input swipe 540 1700 540 1100 400; sleep 1
+    tap text "Include screen and charger times"; sleep 2
+    shot 14b-backup-more 1
+    adb shell input swipe 540 700 540 1900 400; sleep 1
+    tap text "Back up now"
+    for _ in 1 2 3 4 5 6; do N=$(cloud uploaded-times | sed 's/.*: //'); [ "$N" -gt 0 ] 2> /dev/null && break; sleep 3; done
+    note "screen and charger times: $TIMES ms on the phone, $N ms in the backup"
+    [ "$N" -gt 0 ] 2> /dev/null || FAILED=1
+    adb shell input swipe 540 700 540 1900 400; sleep 1
+    tap desc "Back"; tap text "Devices"
+    shot 15-devices 2
+    tap desc "Back"; sleep 1; tap desc "Back"; sleep 1; tap desc "Today"
+    tap desc "Showing Test-phone. Change"
+    shot 16-pick-device 2
+    tap text "All devices"; sleep 3
+    shot 17-all-devices 1
+    adb shell input swipe 540 1900 540 700 400
+    shot 18-all-devices-lower 2
+    adb shell input swipe 540 700 540 1900 400
+    tap desc "Showing All devices. Change"; tap text "Galaxy S22 Ultra"; sleep 3
+    shot 19-other-device 1
+    tap desc "Heatmap"
+    shot 19b-other-heatmap 3
+    BEFORE=$(cloud totals); note "cloud $BEFORE"
+    case "$BEFORE" in *"others 2") ;; *) note "DEVICES: expected 2 others"; FAILED=1 ;; esac
+    # As after reinstalling: nothing on the phone, and a new device id. The old backup is offered by itself.
+    adb shell pm clear "$PKG" > /dev/null
+    adb shell settings put global device_name "Test-phone"
+    test_firebase
+    step signin
+    adb shell am start -W -n "$PKG/.ui.MainActivity" > /dev/null; sleep 4
+    tap text "Got it"; sleep 2
+    adb shell input keyevent KEYCODE_BACK; sleep 1 # the sheet that opens on a new phone
+    tap desc "Settings"; tap text "Test Person"
+    shows "Restore from your backup" || { note "RESTORE: it wasn't offered"; FAILED=1; }
+    shot 19c-restore 1
+    tap text "Restore"
+    shows "Backed up: " || { note "RESTORE: it didn't finish"; FAILED=1; }
+    shot 19d-restored 2
+    AFTER=$(cloud totals); note "cloud after restoring: $AFTER"
+    [ "$BEFORE" = "$AFTER" ] || { note "RESTORE: not what was backed up"; FAILED=1; }
+    [ "$(cloud letters | sed 's/.*: //')" = "$LETTERS" ] || { note "RESTORE: not the letters that were backed up"; FAILED=1; }
+    N=$(cloud times | sed 's/.*: //'); note "screen and charger times after restoring: $N ms, before $TIMES ms"
+    # The screen's go on, so there may be a few minutes more.
+    [ "$N" -ge "$TIMES" ] 2> /dev/null || { note "RESTORE: screen and charger times are missing"; FAILED=1; }
+    # Turned off again, they go from the backup too.
+    tap text "Include letter counts"; sleep 2; tap text "Back up now"; uploaded 0
+    # Deleting an app, a day and everything, on the phone and then in the backup.
+    count() { cloud "$1" | sed 's/.*: //'; }
+    tap desc "Back"; sleep 1; tap desc "Back"; sleep 1
+    tap text "Privacy"; shot 19e-privacy 1; tap text "Delete counts"
+    shot 19f-delete-days 3
+    ALL=$(count touches)
+    tap text "Apps"; shot 19g-delete-apps 3
+    tap text "Chrome"; shot 19h-delete-ask 1; tap text "Delete"; sleep 3
+    NOAPP=$(count touches)
+    tap text "Days"; tap text "Yesterday"; sleep 1; tap text "Delete"; sleep 3
+    NODAY=$(count touches)
+    note "touches: $ALL, without Chrome $NOAPP, without yesterday $NODAY"
+    { [ "$NODAY" -gt 0 ] && [ "$NODAY" -lt "$NOAPP" ] && [ "$NOAPP" -lt "$ALL" ]; } 2> /dev/null || { note "DELETE: an app or a day didn't go"; FAILED=1; }
+    tap text "Delete everything"; sleep 1; tap text "Delete"; sleep 3
+    shot 19i-deleted 1
+    N=$(count touches); [ "$N" = 0 ] || { note "DELETE: $N touches left after deleting everything"; FAILED=1; }
+    tap desc "Back"; sleep 1; tap desc "Back"; sleep 1; tap text "Test Person"; sleep 2; tap text "Backup"; tap text "Back up now"
+    for _ in 1 2 3 4 5 6; do N=$(count uploaded-touches); [ "$N" = 0 ] && break; sleep 3; done
+    note "touches left in the backup: $N"; [ "$N" = 0 ] || FAILED=1
+    # Someone else mustn't get at it.
+    CODE=$(curl -s -o /dev/null -w '%{http_code}' 'http://127.0.0.1:8080/v1/projects/demo-pulse/databases/(default)/documents/users/someone/devices')
+    note "backup asked for without signing in: $CODE"; [ "$CODE" = 403 ] || FAILED=1
+else
+    note "CLOUD: the Firebase emulators aren't running, so the backup wasn't tested"; FAILED=1
+fi
+
+# Updating from within Pulse: a made-up GitHub offers this same APK as a newer version.
+python3 -I tools/fake_releases.py "$APK" 8091 > "$OUT/releases.txt" 2>&1 &
+RELEASES=$!
+updated() { adb shell dumpsys package "$PKG" | tr -d '\r' | sed -n 's/.*lastUpdateTime=//p' | head -n1; }
+adb shell am force-stop "$PKG"
+adb shell run-as "$PKG" sh -c "'mkdir -p files && touch files/test-updates'"
+adb shell appops set "$PKG" REQUEST_INSTALL_PACKAGES allow
+BEFORE=$(updated)
+adb shell am start -W -n "$PKG/.ui.MainActivity" > /dev/null
+shows "A new version is available" || { note "UPDATE: it wasn't offered"; FAILED=1; }
+shot 19j-update-offered 1
+tap text "Update now"
+shows "Update" # Android's own question, after the download
+shot 19k-update-android 4
+tap text "Update"
+for _ in $(seq 15); do sleep 2; AFTER=$(updated); [ "$AFTER" != "$BEFORE" ] && break; done
+note "installed $BEFORE, after updating $AFTER"
+[ -n "$AFTER" ] && [ "$AFTER" != "$BEFORE" ] || { note "UPDATE: Android didn't install it"; FAILED=1; }
+adb shell am start -W -n "$PKG/.ui.MainActivity" > /dev/null
+shot 19l-updated 4
+kill "$RELEASES"
+
+adb shell pm clear "$PKG" > /dev/null
+adb shell appops set "$PKG" GET_USAGE_STATS default
+
+# The reader against the real kernel. "adb emu event mouse" goes through the emulated touchscreen, unlike
+# "adb shell input tap", which Android injects further up where /dev/input never sees it.
+adb shell getevent -p > "$OUT/getevent.txt" 2>&1
+CP=$(adb shell pm path "$PKG" | tr -d '\r' | head -n1 | sed 's/^package://')
+adb shell rm -f /data/local/tmp/pulse-stop
+adb shell settings put secure show_ime_with_hard_keyboard 1
+adb shell dumpsys battery set ac 1
+adb shell "CLASSPATH=$CP app_process /system/bin $PKG.touch.ReaderMain 1080 2400 240" > "$OUT/reader.txt" 2>&1 &
+READER=$!
+sleep 5
+press() { adb emu event mouse "$1" "$2" 0 "$3" > /dev/null; }
+taps() { for _ in $(seq "$1"); do press "$2" "$3" 1; press "$2" "$3" 0; sleep 0.8; done; }
+field() { adb shell am force-stop "$PKG"; adb shell am start -W -n "$PKG/.touch.FieldsActivity" --ez "$1" true > /dev/null; sleep 5; }
+adb shell am start -W -n "$PKG/.ui.MainActivity" > /dev/null; sleep 4
+tap text "Got it"; sleep 2
+adb shell input keyevent KEYCODE_BACK; sleep 1 # the sheet that opens on a new phone
+# On the "finger travel" card, which does nothing.
+taps 3 180 1230
+press 300 1800 1; for y in 1600 1400 1200 1000 800; do press 300 $y 1; done; press 300 800 0; sleep 1
+# Typing: two keys in an ordinary box count, in a password or PIN box they don't.
+adb shell dumpsys battery unplug
+field plain; shot 10-typing 1; taps 2 540 1900
+field password; taps 2 540 1900
+field pin; taps 2 540 1900
+# The PIN box is gone: the home screen counts again.
+adb shell input keyevent KEYCODE_HOME; sleep 5; taps 1 540 1250
+# Two on the lock screen don't count. The emulator has none until there's a PIN.
+adb shell locksettings set-pin 1234 | tee -a "$NOTES"
+adb shell input keyevent KEYCODE_SLEEP; sleep 3
+adb shell input keyevent KEYCODE_WAKEUP; sleep 3
+shot 11-locked 1
+# To a file first: with pipefail, grep -q ending early would make the pipe fail although it found the line.
+adb shell dumpsys window > "$OUT/.window"
+grep -q 'isKeyguardShowing=true' "$OUT/.window" || { note "LOCK SCREEN: it isn't up, so this tests nothing"; FAILED=1; }
+taps 2 540 1000
+adb shell wm dismiss-keyguard; sleep 2
+adb shell input text 1234; adb shell input keyevent KEYCODE_ENTER; sleep 3
+adb shell locksettings clear --old 1234 | tee -a "$NOTES"
+adb shell touch /data/local/tmp/pulse-stop
+wait "$READER"
+adb shell dumpsys battery reset
+sed 's/^/reader: /' "$OUT/reader.txt" | tee -a "$NOTES"
+tr -d '\r' < "$OUT/reader.txt" > "$OUT/.reader"
+expect() { grep -q "^$1" "$OUT/.reader" || { note "WRONG COUNT: expected \"$1\""; FAILED=1; }; }
+expect 'taps: 6$'
+# Off the charger halfway through.
+grep -qE '^charger: (on=[0-9]+ )?off=[1-9]' "$OUT/.reader" || { note "CHARGER: expected off at the end"; FAILED=1; }
+# The two in the ordinary box, none in the others.
+expect 'letters: g=2$'
+expect 'swipes: 1$'
+expect 'passwordsOut: 4$'
+expect 'lockedOut: 2$'
+expect "app: $PKG sideways false taps 5 swipes 1$"
+expect 'app: .*launcher.* taps 1 '
+
+# The whole way through Shevery.
+if [ -n "$SHEVERY" ]; then
+    adb shell cmd uimode night yes
+    adb install -r -g "$SHEVERY" | tee -a "$NOTES"
+    # What its "start by computer" step runs.
+    LIB=$(adb shell dumpsys package com.hamondev.shevery | tr -d '\r' | sed -n 's/.*legacyNativeLibraryDir=//p' | head -n1)
+    ABI=$(adb shell ls "$LIB" | tr -d '\r' | head -n1)
+    adb shell "$LIB/$ABI/libshizuku.so" 2>&1 | tail -n 15 | tee -a "$NOTES"
+    # From here the release build, the one people install. Reinstalled so its request for Shevery's permission, unknown to Android until now, takes effect.
+    adb shell am force-stop "$PKG"
+    adb install -r "$(find "$(dirname "$APK")/.." -name app-release.apk | head -n1)" | tee -a "$NOTES"
+    adb shell am start -W -n "$PKG/.ui.MainActivity" > /dev/null
+    shot 20-shevery-running 5
+    # Today has an "Allow" of its own, for screen time; the one for Shevery is in the icon's sheet.
+    tap desc "Connection: Not active"
+    sleep 2
+    tap text "Allow"
+    shot 21-shevery-asks 3
+    tap text "Allow all the time"
+    sleep 12
+    tap text "Start counting"
+    shot 22-counting 3
+    # On the "finger travel" card, which does nothing.
+    taps 3 180 1230
+    press 300 2000 1; for y in 1900 1800 1700 1600; do press 300 $y 1; done; press 300 1600 0
+    shot 23-counted 8
+    adb shell ps -A -o USER,PID,NAME | grep -i 'shizuku\|shevery\|pulse' | tee -a "$NOTES"
+    adb logcat -d | grep -iE 'shizuku|shevery|UserService|TouchService' | tail -n 400 > "$OUT/shevery-log.txt"
+    grep -E 'ServiceStarter|UserServiceManager|UserServiceRecord' "$OUT/shevery-log.txt" | sed 's/^/log: /' | tail -n 80 | tee -a "$NOTES"
+    [ -n "$(centre_of "3 taps")" ] || { note "SHEVERY: the page doesn't show 3 taps"; FAILED=1; }
+    # The reader goes on while Pulse is closed, and what it counted is there when it's opened again.
+    adb shell am kill "$PKG"; adb shell input keyevent KEYCODE_HOME; sleep 3; adb shell am kill "$PKG"; sleep 1
+    adb shell pidof "$PKG" > /dev/null && note "Pulse was still running in the background"
+    taps 2 540 1250
+    adb shell am start -W -n "$PKG/.ui.MainActivity" > /dev/null
+    # Screen time through the reader, without Android's settings page.
+    shot 24-again 8
+    [ -n "$(centre_of "5 taps")" ] || { note "CLOSED: expected 5 taps after opening it again"; FAILED=1; }
+    adb shell appops get "$PKG" GET_USAGE_STATS | tee -a "$NOTES" | grep -q allow && { note "USAGE: already allowed, so this tests nothing"; FAILED=1; }
+    tap text "for screen time"
+    shot 25-usage 4
+    [ -n "$(centre_of "screen time")" ] || { note "USAGE: screen time isn't there"; FAILED=1; }
+    adb shell appops get "$PKG" GET_USAGE_STATS > "$OUT/.ops"; grep -q allow "$OUT/.ops" || { note "USAGE: not allowed"; FAILED=1; }
+    # Letters, typed in Pulse's own search.
+    tap desc "Apps"; sleep 1; tap desc "Search"; sleep 4
+    taps 2 540 1900; sleep 5
+    shot 25b-typed 1
+    adb shell input keyevent KEYCODE_BACK; sleep 1; tap desc "Close search"; sleep 1; tap desc "Today"
+    shows "2 letters pressed" || { note "LETTERS: expected 2 on Today"; FAILED=1; }
+    tap text "Keyboard"; shot 25c-keyboard 3; tap desc "Back"; sleep 1
+    # An app that's left out: two taps in it don't count, and one on the home screen after that does.
+    adb shell input swipe 540 1900 540 700 400; sleep 1
+    tap text "Pulse"; sleep 2
+    adb shell input swipe 540 1900 540 700 400; sleep 1
+    tap text "Don't count this app"
+    shot 26-left-out 3
+    taps 2 800 1250; sleep 4
+    tap desc "Back"; sleep 1
+    adb shell input swipe 540 700 540 1900 400
+    shot 27-after-left-out 5
+    [ -n "$(centre_of "7 taps")" ] || { note "LEFT OUT: expected still 7 taps"; FAILED=1; }
+    adb shell input keyevent KEYCODE_HOME; sleep 4; taps 1 540 1250
+    adb shell am start -W -n "$PKG/.ui.MainActivity" > /dev/null
+    shot 28-others-count 8
+    [ -n "$(centre_of "8 taps")" ] || { note "LEFT OUT: expected 8 taps, as other apps still count"; FAILED=1; }
+fi
+
+adb logcat -d > "$OUT/logcat.txt"
+adb logcat -d -b crash > "$OUT/crash.txt"
+rm -f "$OUT/.window" "$OUT/.ops" "$OUT/.ui.xml" "$OUT/.reader"
+if grep -q "Process: $PKG" "$OUT/crash.txt"; then note "CRASH: see crash.txt"; exit 1; fi
+if ! adb shell pidof "$PKG" > /dev/null; then note "The app isn't running at the end of the test"; exit 1; fi
+[ "$FAILED" = 0 ] && note "Passed"
+exit $FAILED

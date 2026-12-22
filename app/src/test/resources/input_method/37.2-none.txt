@@ -1,0 +1,130 @@
+Input Method Manager Service state:
+  mSystemReady=true
+  mInteractive=true
+  mConcurrentMultiUserModeEnabled=false
+  mPreventImeStartupUnlessTextEditor=false
+  mCurrentImeUserId=0
+  mStylusIds=[4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]
+  mClientController:
+    ClientState{ed88884 mUid=10198 mPid=1332 mSelfReportedDisplayId=0}:
+      client=com.android.server.inputmethod.IInputMethodClientInvoker@8b869ed
+      fallbackInputConnection=com.android.internal.inputmethod.IRemoteInputConnection$Stub$Proxy@c737c6e
+      sessionRequested=false
+      sessionRequestedForAccessibility=false
+      curSession=SessionState{uid=10198 pid=1332 ime=f034550 session=f631349 channel=ClientState{ed88884 mUid=10198 mPid=1332 mSelfReportedDisplayId=0} userId=0}
+      selfReportedDisplayId=0
+      uid=10198
+      pid=1332
+    ClientState{829af0f mUid=10109 mPid=1857 mSelfReportedDisplayId=0}:
+      client=com.android.server.inputmethod.IInputMethodClientInvoker@1b04b9c
+      fallbackInputConnection=com.android.internal.inputmethod.IRemoteInputConnection$Stub$Proxy@5c1e9a5
+      sessionRequested=false
+      sessionRequestedForAccessibility=false
+      curSession=null
+      selfReportedDisplayId=0
+      uid=10109
+      pid=1857
+    ClientState{5748548 mUid=10237 mPid=2472 mSelfReportedDisplayId=0}:
+      client=com.android.server.inputmethod.IInputMethodClientInvoker@35ef17a
+      fallbackInputConnection=com.android.internal.inputmethod.IRemoteInputConnection$Stub$Proxy@b5c2d2b
+      sessionRequested=false
+      sessionRequestedForAccessibility=true
+      curSession=SessionState{uid=10237 pid=2472 ime=f034550 session=cf76877 channel=ClientState{5748548 mUid=10237 mPid=2472 mSelfReportedDisplayId=0} userId=0}
+      selfReportedDisplayId=0
+      uid=10237
+      pid=2472
+    ClientState{6448588 mUid=10169 mPid=1654 mSelfReportedDisplayId=0}:
+      client=com.android.server.inputmethod.IInputMethodClientInvoker@b0c7b21
+      fallbackInputConnection=com.android.internal.inputmethod.IRemoteInputConnection$Stub$Proxy@e5aab46
+      sessionRequested=false
+      sessionRequestedForAccessibility=false
+      curSession=null
+      selfReportedDisplayId=0
+      uid=10169
+      pid=1654
+    ClientState{aee7107 mUid=10197 mPid=1070 mSelfReportedDisplayId=0}:
+      client=com.android.server.inputmethod.IInputMethodClientInvoker@607234
+      fallbackInputConnection=com.android.internal.inputmethod.IRemoteInputConnection$Stub$Proxy@414a85d
+      sessionRequested=false
+      sessionRequestedForAccessibility=false
+      curSession=null
+      selfReportedDisplayId=0
+      uid=10197
+      pid=1070
+  mUserDataRepository:
+    userId=0
+      unlocked=true
+      hasMainConnection=true
+      hasVisibleConnection=true
+      boundToMethod=true
+      curClient=ClientState{5748548 mUid=10237 mPid=2472 mSelfReportedDisplayId=0}
+      curEditorInfo:
+        inputType=0x200001 imeOptions=0x6 privateImeOptions=null
+        actionLabel=null actionId=0
+        initialSelStart=0 initialSelEnd=0 initialToolType=0 initialCapsMode=0x0
+        hintText=Type here label=null
+        packageName=io.github.stephenjoy98.pulse autofillId=1073741825 fieldId=-1 fieldName=null
+        hintLocales=null
+        supportedHandwritingGestureTypes=SELECT|SELECT_RANGE|INSERT|DELETE|DELETE_RANGE|REMOVE_SPACE|JOIN_OR_SPLIT
+        supportedHandwritingGesturePreviewTypes=SELECT|SELECT_RANGE|DELETE|DELETE_RANGE
+        isStylusHandwritingEnabled=true
+        writingToolsEnabled=true
+        contentMimeTypes=null
+      imeBindingState:
+        mFocusedWindow=android.os.BinderProxy@94253b3
+        mFocusedWindowSoftInputMode=STATE_ALWAYS_VISIBLE|ADJUST_PAN|IS_FORWARD_NAVIGATION
+        mFocusedWindowClient=ClientState{5748548 mUid=10237 mPid=2472 mSelfReportedDisplayId=0}
+      enabledSession=SessionState{uid=10237 pid=2472 ime=f034550 session=cf76877 channel=ClientState{5748548 mUid=10237 mPid=2472 mSelfReportedDisplayId=0} userId=0}
+      inFullscreenMode=false
+      imeDrawsNavBar=true
+      imeSwitcherMenuDisplayId=-1
+      imeSwitcherMenuVisible=false
+      switchingController:
+        mRotationList:
+          Static order:
+            i=0 item=ImeSubtypeListItem{mImeName=Gboard mSubtypeName=English (US) mSubtypeShortLabel=US mSubtypeIconResId=0 mLayoutName= mSubtypeIndex=144 mShowInImeSwitcherMenu=true mIsAuxiliary=false mSuitableForHardware=true}
+          Recency order:
+            i=0 item=ImeSubtypeListItem{mImeName=Gboard mSubtypeName=English (US) mSubtypeShortLabel=US mSubtypeIconResId=0 mLayoutName= mSubtypeIndex=144 mShowInImeSwitcherMenu=true mIsAuxiliary=false mSuitableForHardware=true}
+        mEnabledItems:
+          i=0 item=ImeSubtypeListItem{mImeName=Gboard mSubtypeName=English (US) mSubtypeShortLabel=US mSubtypeIconResId=0 mLayoutName= mSubtypeIndex=144 mShowInImeSwitcherMenu=true mIsAuxiliary=false mSuitableForHardware=true}
+          i=1 item=ImeSubtypeListItem{mImeName=Google Voice Typing mSubtypeName=null mSubtypeShortLabel= mSubtypeIconResId=0 mLayoutName=null mSubtypeIndex=0 mShowInImeSwitcherMenu=true mIsAuxiliary=true mSuitableForHardware=false}
+        User action since last switch: false
+      mLastEnabledInputMethodsStr=com.google.android.inputmethod.latin/com.android.inputmethod.latin.LatinIME;1594443099:com.google.android.tts/com.google.android.apps.speech.tts.googletts.settings.asr.voiceime.VoiceInputMethodService
+      active computer control input connections on display ids:[]
+  mStartInputHistory:
+    StartInput #0:
+      time=2026-12-22 04:30:08.316 (timestamp=43938) reason=SESSION_CREATED_BY_IME restarting=false
+      imeToken=android.os.Binder@33e0656 [com.google.android.inputmethod.latin/com.android.inputmethod.latin.LatinIME] imeUserId=0 imeDisplayId=0
+      targetWin=android.os.BinderProxy@bc2036d [com.google.android.apps.nexuslauncher] targetUserId=0 targetDisplayId=0 clientBindSeq=1
+      softInputMode=STATE_UNSPECIFIED|ADJUST_PAN
+      inputType=0x0 imeOptions=0x0 fieldId=0x0 fieldName=null actionId=0 actionLabel=null
+    StartInput #1:
+      time=2026-12-22 04:30:08.766 (timestamp=44387) reason=BOUND_TO_IMMS restarting=false
+      imeToken=android.os.Binder@33e0656 [com.google.android.inputmethod.latin/com.android.inputmethod.latin.LatinIME] imeUserId=0 imeDisplayId=0
+      targetWin=android.os.BinderProxy@bc2036d [com.google.android.apps.nexuslauncher] targetUserId=0 targetDisplayId=0 clientBindSeq=2
+      softInputMode=STATE_UNSPECIFIED|ADJUST_PAN
+      inputType=0x0 imeOptions=0x0 fieldId=0x0 fieldName=null actionId=0 actionLabel=null
+    StartInput #2:
+      time=2026-12-22 04:30:22.492 (timestamp=58114) reason=SESSION_CREATED_BY_IME restarting=false
+      imeToken=android.os.Binder@33e0656 [com.google.android.inputmethod.latin/com.android.inputmethod.latin.LatinIME] imeUserId=0 imeDisplayId=0
+      targetWin=android.os.BinderProxy@94253b3 [io.github.stephenjoy98.pulse] targetUserId=0 targetDisplayId=0 clientBindSeq=3
+      softInputMode=STATE_ALWAYS_VISIBLE|ADJUST_PAN|IS_FORWARD_NAVIGATION
+      inputType=0x200001 imeOptions=0x6 fieldId=0xffffffff fieldName=null actionId=0 actionLabel=null
+  mSoftInputShowHideHistory:
+    SoftInputShowHide[0] #0:
+      time=2026-12-22 04:30:22.500 (timestamp=58122)
+      reason=SHOW_SOFT_INPUT inFullscreenMode=false
+      requestClient=ClientState{5748548 mUid=10237 mPid=2472 mSelfReportedDisplayId=0}
+      focusedWindowName=Window{6305d70 u0 io.github.stephenjoy98.pulse/io.github.stephenjoy98.pulse.touch.FieldsActivity}
+      requestWindowName=Window{6305d70 u0 io.github.stephenjoy98.pulse/io.github.stephenjoy98.pulse.touch.FieldsActivity}
+      imeLayeringTargetName=Window{6305d70 u0 io.github.stephenjoy98.pulse/io.github.stephenjoy98.pulse.touch.FieldsActivity}
+      imeInputTargetName=Window{6305d70 u0 io.github.stephenjoy98.pulse/io.github.stephenjoy98.pulse.touch.FieldsActivity}
+      imeControlTargetName=Window{6305d70 u0 io.github.stephenjoy98.pulse/io.github.stephenjoy98.pulse.touch.FieldsActivity}
+      imeParentName=ActivityRecord{67636597 u0 io.github.stephenjoy98.pulse/.touch.FieldsActivity t8}
+      editorInfo: inputType=2097153 privateImeOptions=null fieldId (viewId)=-1
+      focusedWindowSoftInputMode=STATE_ALWAYS_VISIBLE|ADJUST_PAN|IS_FORWARD_NAVIGATION
+  mImeTrackerService#History:
+    mActiveEntries: 0 elements
+    mCompletedEntries: 9 elements
+      #0 TYPE_HIDE - STATUS_FAIL - system_server:cd643e48 (18ms):
+        startTime=2026-12-22 04:30:03.769 (timestamp=39391) ORIGIN_SERVER

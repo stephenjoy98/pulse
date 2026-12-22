@@ -1,0 +1,123 @@
+# Changelog
+
+Everything that changes in Pulse, newest first. Versions follow [Semantic Versioning](https://semver.org): the first
+number goes up when something you rely on stops working the same way, the second for new features, the third for fixes.
+
+## [0.8.0] - 2026-12-22
+
+### Added
+
+- Privacy, Delete counts: delete a day, an app or everything from this phone, after a question. The next backup deletes it
+  from your account too.
+
+## [0.7.0] - 2026-12-22
+
+### Added
+
+- Records: when the screen was on and off, and when the phone was on and off the charger, for today or the last seven
+  days. Overview shows it at a glance; Detailed shows every stretch where it was. The screen's last days come from
+  Android's history. The charger is recorded from this version on, while Pulse is counting; time it can't know is left
+  empty.
+- Backup: these times are kept by the minute and stay on this phone unless you turn on "Include screen and charger times".
+
+### Changed
+
+- Heatmaps are sharper: squares half as wide and high, about 1 mm, and less blur. Touches from before are spread over
+  the new squares, so the full detail comes with new touches.
+
+### Removed
+
+- Records: milestones.
+
+## [0.6.0] - 2026-12-22
+
+### Added
+
+- Keyboard: how often you press each letter, by day, week, month or all time. Only the number per day is kept, never the
+  order, the words or the app, and nothing in password boxes. It needs a keyboard that tells where its letters are; if
+  yours doesn't, the page says so. Words you swipe aren't counted.
+- How Pulse counts: what is counted, what is never kept and where it stays. It opens once, and no letter is counted
+  before you have closed it. Later it's in Settings, Privacy.
+- Settings, Counting: turn counting letters off.
+- Backup: letters stay on this phone unless you turn on "Include letter counts".
+
+## [0.5.0] - 2026-12-22
+
+### Added
+
+- Report: touches, taps and swipes, screen time and top app by the hour, day, week or month. A grid shows which hours of
+  the week you touch the phone most, and arrows go back to earlier weeks. Tap "Hour by hour" on Today to open it.
+- Save the report as a CSV for a spreadsheet or as a PDF, or share it.
+
+## [0.4.0] - 2026-12-22
+
+### Added
+
+- Apps: every app you use, by touches, time on screen, touches a minute or how often you opened it, for the day, week,
+  month or all time, with search.
+- A page for each app: where you touch it, how much of it is swiping, finger travel, touches a minute, day by day, and
+  time on screen. Tap an app on Today or Apps to open it.
+- Records: your busiest day and hour, your longest day of scrolling, and milestones such as climbing the CN Tower with
+  your finger.
+- Leave apps out: "Don't count this app" on its page, or Settings, Privacy, Apps not counted.
+
+### Changed
+
+- Tapping an app on Today opens its page. Its heatmap is one tap further.
+
+## [0.3.0] - 2026-12-22
+
+### Added
+
+- Sign in with Google to back up your counts: by itself every day and when you open Pulse, or by hand. Only you can read
+  the backup. After reinstalling, Restore brings your counts back.
+- Several devices: with Pulse on more than one, pick at the top of Today and Heatmap whose counts you see, or see all of
+  them added up with each device's share. Give each device a name, hide it from the others, or remove it.
+- Updates: Pulse looks for new versions on GitHub, shows what's new and installs them if you like.
+- About, with everything Pulse does, the changelog and my other apps.
+
+### Changed
+
+- Settings is a short list. Each section has its own page: your account first, then look and feel, counting, privacy,
+  updates and About.
+- Pulse now uses the internet, for the backup, updates and the list of my other apps. Signed out, your counts still
+  don't leave the phone.
+
+## [0.2.0] - 2026-12-22
+
+### Added
+
+- Counting that lasts: touches are added up per hour and app, saved on the phone, and counting goes on while Pulse is
+  closed. After a restart it goes on by itself once Shevery runs.
+- Today: touches so far, compared with your usual, finger travel, screen time, unlocks, the busiest hours and your most
+  touched apps.
+- Heatmap: for all apps or one, for today, the last 7 or 30 days or all time, held upright or sideways, and for taps or
+  swipes alone.
+- Settings, in the dock, with the theme and vibration choices of the other apps.
+- An icon at the top of every page shows whether counting is active. Tap it to see what's needed.
+
+### Changed
+
+- Typing in password and PIN boxes isn't counted at all, like the lock screen.
+
+## [0.1.1] - 2026-12-22
+
+### Fixed
+
+- Pulse works on Android 17. "Starting the touch reader" stayed on screen forever there, because the way Pulse checked
+  for the lock screen stopped the reader as it started.
+- If the reader doesn't answer in 20 seconds for any other reason, the page says so and lets you try again.
+
+### Added
+
+- Copy report includes the Shevery version and, when the reader didn't start, what Shevery logged about it.
+
+## [0.1.0] - 2026-12-22
+
+### Added
+
+- A test build, to find out whether Pulse can read the touchscreen on your phone. It connects to Shevery (or Shizuku),
+  counts taps, long presses and swipes in every app until you stop it, and draws them as a heatmap.
+- Touches on the lock screen are left out, only totals per small square of the screen are kept (in memory, gone when
+  the reader stops), and the app has no internet permission.
+- Copy report puts what the phone's touchscreen reported on the clipboard, without any positions.

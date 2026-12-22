@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What FileProvider may hand to other apps: only reports made for sharing. -->
+<paths>
+    <cache-path name="share" path="share/" />
+</paths>
