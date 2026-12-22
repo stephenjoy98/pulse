@@ -113,7 +113,7 @@ object Backup {
             // Few enough days for the limits on one write, whatever their size.
             while (waiting.isNotEmpty() && bytes < WRITE_BYTES && written.size < 50) {
                 val (day, stamp) = waiting.removeFirst()
-                val data = counts.day(day)
+                val data = counts.day(day, Prefs.backupLetters.value)
                 val blob = data.withNames(names(context, data.apps)).toBytes()
                 val parts = blob.asList().chunked(PART_BYTES)
                 parts.forEachIndexed { i, part ->

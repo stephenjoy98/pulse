@@ -10,6 +10,7 @@ import io.github.stephenjoy98.pulse.touch.Bucket
 import io.github.stephenjoy98.pulse.touch.BucketKey
 import io.github.stephenjoy98.pulse.touch.Cells
 import io.github.stephenjoy98.pulse.touch.HeatGrid
+import io.github.stephenjoy98.pulse.touch.LetterKey
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
@@ -31,12 +32,13 @@ enum class HeatKind { ALL, TAPS, SWIPES }
  * - `touches`: one row per hour, app and way of holding the phone, with the totals and the two grids ([Cells])
  * - `app_use`: per hour and app, how long it was in front and how often it was opened
  * - `unlocks`: per hour
+ * - `letters`: how often each letter was pressed on a day, without the app
  * - `names`: what the apps of another device are called, as they may not be installed here
  * - `changed`: the days not backed up yet, and `uploaded`: how large each day is in the backup
  *
  * There's no row for a single touch, and nothing finer than an hour. Call from a background thread.
  */
-class Counts private constructor(context: Context, file: String) : SQLiteOpenHelper(context, file, null, 2) {
+class Counts private constructor(context: Context, file: String) : SQLiteOpenHelper(context, file, null, 3) {
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL(
             """CREATE TABLE touches (hour INTEGER NOT NULL, app TEXT NOT NULL, turned INTEGER NOT NULL,
@@ -47,6 +49,7 @@ class Counts private constructor(context: Context, file: String) : SQLiteOpenHel
         db.execSQL("CREATE TABLE unlocks (hour INTEGER NOT NULL PRIMARY KEY, n INTEGER NOT NULL)")
         db.execSQL("CREATE TABLE meta (name TEXT NOT NULL PRIMARY KEY, value INTEGER NOT NULL)")
         createBackupTables(db)
+        createLetters(db)
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
@@ -54,7 +57,11 @@ class Counts private constructor(context: Context, file: String) : SQLiteOpenHel
             createBackupTables(db)
             db.markAllChanged()
         }
+        if (oldVersion < 3) createLetters(db)
     }
+
+    private fun createLetters(db: SQLiteDatabase) =
+        db.execSQL("CREATE TABLE letters (day INTEGER NOT NULL, letter TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (day, letter)) WITHOUT ROWID")
 
     private fun createBackupTables(db: SQLiteDatabase) {
         db.execSQL("CREATE TABLE names (app TEXT NOT NULL PRIMARY KEY, name TEXT NOT NULL)")
@@ -89,6 +96,8 @@ class Counts private constructor(context: Context, file: String) : SQLiteOpenHel
                 put(key, stored(key)?.apply { add(b) } ?: b)
                 markChanged(DayCounts.dayOf(key.hour))
             }
+            for ((key, n) in batch.letters) putLetters(key, storedLetters(key) + n)
+            batch.letters.keys.map { DayCounts.dayOf(it.day) }.toSet().forEach { markChanged(it) }
             setMeta("batch", batch.id)
         }
     }
@@ -120,6 +129,13 @@ class Counts private constructor(context: Context, file: String) : SQLiteOpenHel
         replaceOrThrow("unlocks", null, ContentValues().apply { put("hour", hour); put("n", n) })
     }
 
+    private fun SQLiteDatabase.putLetters(key: LetterKey, n: Int) {
+        replaceOrThrow("letters", null, ContentValues().apply { put("day", key.day); put("letter", key.letter); put("n", n) })
+    }
+
+    private fun SQLiteDatabase.storedLetters(key: LetterKey): Int =
+        rawQuery("SELECT n FROM letters WHERE day = ? AND letter = ?", arrayOf(key.day.toString(), key.letter)).use { if (it.moveToFirst()) it.getInt(0) else 0 }
+
     /** Until when app use has been stored, or null. */
     val useStoredUntil: Long? get() = meta("use_until")
 
@@ -145,7 +161,7 @@ class Counts private constructor(context: Context, file: String) : SQLiteOpenHel
 
     private fun SQLiteDatabase.markAllChanged() {
         execSQL("DELETE FROM uploaded")
-        rawQuery("SELECT hour FROM touches UNION SELECT hour FROM app_use UNION SELECT hour FROM unlocks", null)
+        rawQuery("SELECT hour FROM touches UNION SELECT hour FROM app_use UNION SELECT hour FROM unlocks UNION SELECT day FROM letters", null)
             .use { c -> buildSet { while (c.moveToNext()) add(DayCounts.dayOf(c.getLong(0))) } }.forEach { markChanged(it) }
     }
 
@@ -168,8 +184,8 @@ class Counts private constructor(context: Context, file: String) : SQLiteOpenHel
     val since: Long? get() = readableDatabase.rawQuery("SELECT MIN(hour) FROM touches", null)
         .use { if (it.moveToFirst() && !it.isNull(0)) it.getLong(0) else null }
 
-    /** All of one day. */
-    fun day(day: Long): DayCounts {
+    /** All of one day; its letters only [withLetters]. */
+    fun day(day: Long, withLetters: Boolean): DayCounts {
         val hours = range(day * DayCounts.DAY_MS, (day + 1) * DayCounts.DAY_MS)
         val db = readableDatabase
         return DayCounts(
@@ -182,6 +198,9 @@ class Counts private constructor(context: Context, file: String) : SQLiteOpenHel
             db.rawQuery("SELECT hour, n FROM unlocks WHERE hour >= ? AND hour < ?", hours).use { c ->
                 buildMap { while (c.moveToNext()) put(c.getLong(0), c.getInt(1)) }
             },
+            letters = if (!withLetters) emptyMap() else db.rawQuery("SELECT day, letter, n FROM letters WHERE day >= ? AND day < ?", hours).use { c ->
+                buildMap { while (c.moveToNext()) put(LetterKey(c.getLong(0), c.getString(1)), c.getInt(2)) }
+            },
         )
     }
 
@@ -189,6 +208,8 @@ class Counts private constructor(context: Context, file: String) : SQLiteOpenHel
     fun setDay(day: Long, counts: DayCounts) = inTransaction {
         val hours = range(day * DayCounts.DAY_MS, (day + 1) * DayCounts.DAY_MS)
         for (table in listOf("touches", "app_use", "unlocks")) delete(table, "hour >= ? AND hour < ?", hours)
+        delete("letters", "day >= ? AND day < ?", hours)
+        for ((key, n) in counts.letters) putLetters(key, n)
         for ((key, b) in counts.touches) put(key, b)
         for ((key, v) in counts.use) putUse(key.first, key.second, v)
         for ((hour, n) in counts.unlocks) putUnlocks(hour, n)
@@ -213,6 +234,7 @@ class Counts private constructor(context: Context, file: String) : SQLiteOpenHel
                     .use { if (it.moveToFirst()) it.getLong(0) else -1 }
                 if (v.ms > here) putUse(key.first, key.second, v)
             }
+            for ((key, n) in day.letters) storedLetters(key).let { here -> putLetters(key, if (add) here + n else maxOf(here, n)) }
             for ((hour, n) in day.unlocks) {
                 val here = rawQuery("SELECT n FROM unlocks WHERE hour = ?", arrayOf(hour.toString())).use { if (it.moveToFirst()) it.getInt(0) else -1 }
                 if (n > here) putUnlocks(hour, n)
@@ -255,6 +277,10 @@ class Counts private constructor(context: Context, file: String) : SQLiteOpenHel
         readableDatabase.rawQuery("SELECT hour, app, ms FROM app_use WHERE hour >= ? AND hour < ?", range(from, to))
             .use { c -> while (c.moveToNext()) add(AppHour(c.getLong(0), c.getString(1), ms = c.getLong(2))) }
     }
+
+    /** How often each letter was pressed. Days begin at midnight, so [from] and [to] should too. */
+    fun letters(from: Long, to: Long): Map<String, Int> = readableDatabase.rawQuery("SELECT letter, SUM(n) FROM letters WHERE day >= ? AND day < ? GROUP BY letter", range(from, to))
+        .use { c -> buildMap { while (c.moveToNext()) put(c.getString(0), c.getInt(1)) } }
 
     fun unlocksByHour(from: Long, to: Long): Map<Long, Int> = readableDatabase.rawQuery("SELECT hour, n FROM unlocks WHERE hour >= ? AND hour < ?", range(from, to))
         .use { c -> buildMap { while (c.moveToNext()) put(c.getLong(0), c.getInt(1)) } }

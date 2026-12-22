@@ -48,8 +48,11 @@ class Bucket {
     }
 }
 
+/** What a letter's count belongs to: the day (when it began, in ms) and the letter. Not the app and not the hour. */
+data class LetterKey(val day: Long, val letter: String)
+
 /** A handful of buckets on their way from the reader to the app; [id] lets the app store each batch only once. */
-class Batch(val id: Long, val buckets: Map<BucketKey, Bucket>) {
+class Batch(val id: Long, val buckets: Map<BucketKey, Bucket>, val letters: Map<LetterKey, Int> = emptyMap()) {
     fun toBytes(): ByteArray = ByteArrayOutputStream().also { bytes ->
         DataOutputStream(bytes).run {
             writeLong(id)
@@ -59,19 +62,23 @@ class Batch(val id: Long, val buckets: Map<BucketKey, Bucket>) {
                 writeInt(b.taps); writeInt(b.longPresses); writeInt(b.swipes); writeDouble(b.metres); writeLong(b.heldMs)
                 for (cells in listOf(b.tapCells, b.swipeCells)) Cells.encode(cells).let { writeInt(it.size); write(it) }
             }
+            writeInt(letters.size)
+            // By the alphabet, so not even which letter came first is passed on.
+            for ((key, n) in letters.entries.sortedWith(compareBy({ it.key.day }, { it.key.letter }))) { writeLong(key.day); writeUTF(key.letter); writeInt(n) }
         }
     }.toByteArray()
 
     companion object {
         fun fromBytes(bytes: ByteArray): Batch = DataInputStream(ByteArrayInputStream(bytes)).run {
             val id = readLong()
-            Batch(id, List(readInt()) {
+            val buckets = List(readInt()) {
                 val key = BucketKey(readLong(), readUTF(), readBoolean())
                 val b = Bucket()
                 b.taps = readInt(); b.longPresses = readInt(); b.swipes = readInt(); b.metres = readDouble(); b.heldMs = readLong()
                 for (cells in listOf(b.tapCells, b.swipeCells)) Cells.addTo(cells, ByteArray(readInt()).also { readFully(it) })
                 key to b
-            }.toMap())
+            }.toMap()
+            Batch(id, buckets, List(readInt()) { LetterKey(readLong(), readUTF()) to readInt() }.toMap())
         }
     }
 }

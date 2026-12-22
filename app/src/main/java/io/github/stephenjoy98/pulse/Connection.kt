@@ -147,10 +147,17 @@ object Connection {
         val turned = display.rotation == Surface.ROTATION_90 || display.rotation == Surface.ROTATION_270
         val width = if (turned) m.heightPixels else m.widthPixels
         val height = if (turned) m.widthPixels else m.heightPixels
+        sendLetterChoice(reader)
         val error = reader.start(width, height, m.density, m.xdpi)
         _state.update { it.copy(error = error, status = reader.status()) }
         error == null
     }
+
+    private fun sendLetterChoice(reader: ITouchReader) =
+        reader.letters(Prefs.countLetters.value && Prefs.howShown.value, Prefs.notCounted.value.toTypedArray())
+
+    /** Tells the reader whether to count letters, and in which apps not to. Without a reader it's told when it starts. */
+    suspend fun sendLetterChoice() { call { sendLetterChoice(it); true } }
 
     /** The reader's next totals, or null when there are none or it can't be reached. */
     fun take(): Batch? = runCatching { reader?.take()?.let(Batch::fromBytes) }.getOrNull()

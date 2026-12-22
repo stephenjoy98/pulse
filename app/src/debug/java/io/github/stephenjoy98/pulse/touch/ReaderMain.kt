@@ -1,5 +1,6 @@
 package io.github.stephenjoy98.pulse.touch
 
+import android.os.Looper
 import java.io.File
 import kotlin.system.exitProcess
 
@@ -15,9 +16,11 @@ object ReaderMain {
 
     @JvmStatic
     fun main(args: Array<String>) {
+        // Shevery's processes have one too, and asking the keyboard needs it.
+        @Suppress("DEPRECATION") Looper.prepareMainLooper()
         val (width, height, seconds) = args.map { it.toInt() }
         val surroundings = Surroundings()
-        val reader = TouchReader(surroundings::look)
+        val reader = TouchReader(surroundings::look, KeyboardWindow()::read).apply { letters(true, emptySet()) }
         val error = reader.start(width, height, 2.625f, 420f)
         println(if (error == null) "reading" else "ERROR $error")
         if (error != null) exitProcess(1)
@@ -33,6 +36,7 @@ object ReaderMain {
             }
         }
         println("lookups: ${surroundings.lookups} in ${surroundings.lookupMs} ms")
+        println("letters: " + reader.waitingLetters().entries.sortedBy { it.key.letter }.joinToString(" ") { "${it.key.letter}=${it.value}" })
         for ((key, b) in reader.waiting()) {
             println("app: ${key.app} sideways ${key.turned} taps ${b.taps} swipes ${b.swipes}")
             println("tap squares: " + b.tapCells.withIndex().filter { it.value > 0 }

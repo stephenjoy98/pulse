@@ -19,6 +19,7 @@ NOTES="$OUT/steps.txt"
 : > "$NOTES"
 # Set to 1 by anything that isn't as it should be, a button that isn't there included.
 FAILED=0
+MISSED=0
 
 note() { echo "$*" | tee -a "$NOTES"; }
 
@@ -29,6 +30,8 @@ shot() {
 
 # The emulator itself sometimes shows "… isn't responding" (often the launcher); tap Wait so it doesn't block.
 dismiss_system_dialogs() {
+    # A slow emulator can take a swipe for one that pulls the notifications down over the app.
+    adb shell cmd statusbar collapse > /dev/null 2>&1
     adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1
     if adb shell cat /sdcard/ui.xml | grep -q "isn't responding\|keeps stopping"; then
         local xy
@@ -87,6 +90,9 @@ PY
         cp "$OUT/.ui.xml" "$OUT/$name.xml" 2>/dev/null
         note "MISSING $mode \"$label\" (UI tree saved as $name.xml)"
         FAILED=1
+        # Then something is in the way for good: leave the time to the second try.
+        MISSED=$((MISSED + 1))
+        if [ "$MISSED" -ge 6 ]; then note "Gave up: too much is missing"; adb logcat -d > "$OUT/logcat.txt"; exit 1; fi
     fi
 }
 

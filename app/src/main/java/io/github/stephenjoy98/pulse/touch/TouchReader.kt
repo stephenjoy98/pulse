@@ -6,10 +6,13 @@ import android.os.SystemClock
 import android.system.Os
 import android.system.OsConstants
 import android.system.StructPollfd
+import android.view.Surface
 import java.io.FileDescriptor
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.security.SecureRandom
+import java.time.Instant
+import java.time.ZoneId
 import java.util.TimeZone
 import java.util.concurrent.Executors
 import java.util.concurrent.Future
@@ -27,8 +30,9 @@ import kotlin.concurrent.thread
  * Android won't say whether the phone is locked, it's thrown away without being counted.
  *
  * @param look finds the scene for a touch; its argument says whether the finger is low enough to be on a keyboard
+ * @param keys asks the open keyboard for its keys, in the coordinates of the picture as it's turned
  */
-class TouchReader(private val look: (Boolean) -> Scene) {
+class TouchReader(private val look: (Boolean) -> Scene, private val keys: () -> List<Key>?) {
     private val lock = Any()
     private var screens = emptyList<Touchscreen>()
     private var parsers = emptyList<TouchParser>()
@@ -48,6 +52,14 @@ class TouchReader(private val look: (Boolean) -> Scene) {
 
     /** Looks scenes up and counts, one after the other: a touch's scene is always there before it's counted. */
     private val counting = Executors.newSingleThreadExecutor()
+
+    /** Asking the keyboard can take a while, so letters have a thread of their own. */
+    private val lettering = Executors.newSingleThreadExecutor()
+    private val letterCounter = LetterCounter(SystemClock::elapsedRealtime, { synchronized(lock) { countLetters }.let { if (it) keys() else null } }, ::addLetter)
+    private var countLetters = false
+    private var noLettersIn = emptySet<String>()
+    private var letters = HashMap<LetterKey, Int>()
+    private var lettersTotal = 0
 
     /** Writing to this wakes the reading threads so they can stop; closing a file doesn't interrupt a poll. */
     private var stopPipe: Array<FileDescriptor>? = null
@@ -146,11 +158,13 @@ class TouchReader(private val look: (Boolean) -> Scene) {
 
     /** Follows the fingers on one touchscreen. */
     private inner class Counter(private val widthPx: Int, private val heightPx: Int) : TouchParser.Listener {
+        private val starts = Array(TouchParser.MAX_FINGERS) { FloatArray(2) }
         private val paths = arrayOfNulls<CellPath>(TouchParser.MAX_FINGERS)
         private val scenes = arrayOfNulls<Future<Scene>>(TouchParser.MAX_FINGERS)
 
         override fun onDown(finger: Int, x: Float, y: Float) {
             paths[finger] = CellPath(widthPx, heightPx).apply { add(x, y) }
+            starts[finger] = floatArrayOf(x, y)
             // Upright, a keyboard is in the lower part; sideways or upside down it can be anywhere on the panel.
             val low = y > heightPx * KEYBOARD_FROM
             val touched = SystemClock.elapsedRealtime()
@@ -158,8 +172,25 @@ class TouchReader(private val look: (Boolean) -> Scene) {
                 // Asked late (the thread was busy), a password box may be closed again: then it can't be ruled out.
                 val late = SystemClock.elapsedRealtime() - touched > LATE_MS
                 val scene = look(low).let { if (low || it.rotation == 0) it else look(true) }
-                if (late && scene.password == false) Scene(scene.locked, scene.app, scene.rotation, null) else scene
+                if (late && scene.password == false) Scene(scene.locked, scene.app, scene.rotation, null, scene.field) else scene
             }
+        }
+
+        /** Hands a press on the keyboard to the letter counter. Not where it might have been a password. */
+        private fun letter(gesture: Gesture, start: FloatArray, scene: Scene) {
+            val field = scene.field ?: return
+            if (scene.locked != false || scene.password != false || scene.app == null) return
+            synchronized(lock) { if (!countLetters || scene.app in noLettersIn) return }
+            val (x, y) = start.map { it.toInt() }
+            // The touchscreen doesn't turn with the picture; the keyboard's keys do.
+            val (sx, sy) = when (scene.rotation) {
+                Surface.ROTATION_90 -> y to widthPx - 1 - x
+                Surface.ROTATION_180 -> widthPx - 1 - x to heightPx - 1 - y
+                Surface.ROTATION_270 -> heightPx - 1 - y to x
+                else -> x to y
+            }
+            letterCounter.put(Press(sx, sy, gesture.kind == GestureKind.TAP, "${scene.rotation} $field"))
+            lettering.execute(letterCounter::next)
         }
 
         override fun onMove(finger: Int, x: Float, y: Float) {
@@ -169,8 +200,9 @@ class TouchReader(private val look: (Boolean) -> Scene) {
         override fun onGesture(finger: Int, gesture: Gesture) {
             val path = paths[finger] ?: return
             val scene = scenes[finger] ?: return
+            val start = starts[finger]
             paths[finger] = null
-            counting.execute { runCatching { scene.get() }.getOrNull()?.let { count(gesture, path, it) } }
+            counting.execute { runCatching { scene.get() }.getOrNull()?.let { count(gesture, path, it); letter(gesture, start, it) } }
         }
     }
 
@@ -198,17 +230,31 @@ class TouchReader(private val look: (Boolean) -> Scene) {
         total.add(gesture.kind, metres, gesture.durationMs, cells)
     }
 
+    /** Turns counting letters on or off. Those in the apps [leaveOut] never count. */
+    fun letters(count: Boolean, leaveOut: Set<String>) = synchronized(lock) {
+        countLetters = count
+        noLettersIn = leaveOut
+    }
+
+    private fun addLetter(letter: String) = synchronized(lock) {
+        if (!countLetters) return@synchronized
+        val zone = ZoneId.systemDefault()
+        val day = Instant.ofEpochMilli(System.currentTimeMillis()).atZone(zone).toLocalDate().atStartOfDay(zone).toInstant().toEpochMilli()
+        letters.merge(LetterKey(day, letter), 1, Int::plus)
+        lettersTotal++
+    }
+
     /**
      * The next few totals to store, or null if there are none. The same ones come again until [taken] confirms them,
      * so nothing is lost when the app is closed halfway.
      */
     fun take(): ByteArray? = synchronized(lock) {
         val batch = pending ?: run {
-            if (buckets.isEmpty()) return null
+            if (buckets.isEmpty() && letters.isEmpty()) return null
             // A few at a time: a call between processes can carry about 1 MB.
             val some = buckets.entries.take(BATCH).associate { it.key to it.value }
             buckets = LinkedHashMap(buckets.filterKeys { it !in some })
-            Batch(nextBatch++, some).also { pending = it }
+            Batch(nextBatch++, some, letters).also { pending = it; letters = HashMap() }
         }
         batch.toBytes()
     }
@@ -231,6 +277,10 @@ class TouchReader(private val look: (Boolean) -> Scene) {
             putInt(PASSWORD_UNKNOWN, passwordUnknown)
             putInt(APP_UNKNOWN, appUnknown)
             putInt(WAITING, buckets.size + (pending?.buckets?.size ?: 0))
+            putInt(LETTERS, lettersTotal)
+            putInt(KEY_READS, letterCounter.reads)
+            putLong(KEY_READ_MS, letterCounter.readMs)
+            putInt(KEYS_SILENT, letterCounter.silent)
             putInt(MOST_FINGERS, mostFingers)
             putLong(REPORTS, parsers.sumOf { it.reports })
             putInt(OVERFLOWS, parsers.sumOf { it.overflows })
@@ -244,6 +294,8 @@ class TouchReader(private val look: (Boolean) -> Scene) {
 
     /** All that's waiting, for the emulator test. */
     fun waiting(): Map<BucketKey, Bucket> = synchronized(lock) { buckets.toMap() }
+
+    fun waitingLetters(): Map<LetterKey, Int> = synchronized(lock) { letters.toMap() }
 
     companion object {
         const val RUNNING = "running"
@@ -259,6 +311,11 @@ class TouchReader(private val look: (Boolean) -> Scene) {
         const val APP_UNKNOWN = "appUnknown"
         const val WAITING = "waiting"
         const val MOST_FINGERS = "mostFingers"
+        const val LETTERS = "letters"
+        /** How often a keyboard was asked for its keys, how long that took, and how often it told no letters. */
+        const val KEY_READS = "keyReads"
+        const val KEY_READ_MS = "keyReadMs"
+        const val KEYS_SILENT = "keysSilent"
         const val REPORTS = "reports"
         const val OVERFLOWS = "overflows"
         const val ERROR = "error"

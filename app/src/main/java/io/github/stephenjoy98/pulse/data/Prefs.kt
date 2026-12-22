@@ -45,6 +45,15 @@ object Prefs {
     /** Apps that are left out of the counts. Change it with [Collector.leaveOut]. */
     val notCounted: StateFlow<Set<String>> = _notCounted
 
+    private val _countLetters = MutableStateFlow(true)
+    /** Whether to count which letters are pressed. Nothing is, until the person has seen how ([howShown]). */
+    val countLetters: StateFlow<Boolean> = _countLetters
+    private val _backupLetters = MutableStateFlow(false)
+    val backupLetters: StateFlow<Boolean> = _backupLetters
+    private val _howShown = MutableStateFlow(false)
+    /** Whether "How Pulse counts" was shown and closed. */
+    val howShown: StateFlow<Boolean> = _howShown
+
     fun init(context: Context) {
         prefs = context.getSharedPreferences("pulse", Context.MODE_PRIVATE)
         _counting.value = prefs.getBoolean("counting", false)
@@ -57,6 +66,9 @@ object Prefs {
         _autoBackup.value = prefs.getBoolean("auto_backup", true)
         _backupWifiOnly.value = prefs.getBoolean("backup_wifi_only", true)
         _lastBackup.value = prefs.getLong("last_backup", 0)
+        _countLetters.value = prefs.getBoolean("count_letters", true)
+        _backupLetters.value = prefs.getBoolean("backup_letters", false)
+        _howShown.value = prefs.getBoolean("how_shown", false)
         _notCounted.value = prefs.getStringSet("not_counted", null)?.toSet().orEmpty()
     }
 
@@ -94,6 +106,9 @@ object Prefs {
         prefs.edit().putStringSet("not_counted", _notCounted.value).apply()
     }
 
+    fun setCountLetters(v: Boolean) { _countLetters.value = v; prefs.edit().putBoolean("count_letters", v).apply() }
+    fun setBackupLetters(v: Boolean) { _backupLetters.value = v; prefs.edit().putBoolean("backup_letters", v).apply() }
+    fun setHowShown() { _howShown.value = true; prefs.edit().putBoolean("how_shown", true).apply() }
     fun setCounting(v: Boolean) { _counting.value = v; prefs.edit().putBoolean("counting", v).apply() }
     fun setTheme(v: ThemeMode) { _theme.value = v; prefs.edit().putString("theme", v.name).apply() }
     fun setDynamicColor(v: Boolean) { _dynamicColor.value = v; prefs.edit().putBoolean("dynamic_color", v).apply() }

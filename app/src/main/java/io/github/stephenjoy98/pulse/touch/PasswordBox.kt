@@ -23,6 +23,22 @@ object PasswordBox {
         return if (type == null) null else false
     }
 
+    /**
+     * What tells one text box from another, while a keyboard is open for it; null if none is. Kept in memory only, to
+     * notice that the keyboard may have changed.
+     */
+    fun field(dump: String): String? {
+        if (SHOWN.find(dump)?.groupValues?.get(1) == "false") return null
+        val lines = dump.lineSequence().map { it.trim() }.iterator()
+        while (lines.hasNext()) {
+            if (lines.next() in HEADINGS && lines.hasNext()) {
+                val box = lines.next()
+                if (TYPE.containsMatchIn(box)) return box + if (lines.hasNext()) " " + lines.next() else ""
+            }
+        }
+        return null
+    }
+
     /** Android's InputType: the kind of text in the lowest 4 bits, its variation in the next 8. */
     fun isPassword(inputType: Int): Boolean {
         val variation = inputType and 0xff0
@@ -35,5 +51,6 @@ object PasswordBox {
 
     // The service's own (Android 14+), then the app's and the keyboard's, for older versions.
     private val HEADINGS = setOf("curEditorInfo:", "mCurEditorInfo:", "mCurrentEditorInfo:", "mCurrentTextBoxAttribute:", "mInputEditorInfo:")
+    private val SHOWN = Regex("""\bm?[iI]nputShown=(true|false)""")
     private val TYPE = Regex("inputType=0x([0-9a-f]+)")
 }

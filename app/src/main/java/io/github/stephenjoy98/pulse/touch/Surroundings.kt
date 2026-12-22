@@ -14,9 +14,10 @@ import android.system.StructPollfd
  * What was going on when a finger touched. Null means Android didn't say.
  *
  * @param rotation Surface.ROTATION_*: which way the picture was turned
+ * @param field which text box a keyboard is open for, only to notice when it changes; null if none is open
  * @param password a password or PIN box was open; not looked up for touches above the keyboard
  */
-class Scene(val locked: Boolean?, val app: String?, val rotation: Int, val password: Boolean?)
+class Scene(val locked: Boolean?, val app: String?, val rotation: Int, val password: Boolean?, val field: String? = null)
 
 /**
  * Looks up the [Scene] from inside the reader's process.
@@ -43,11 +44,13 @@ class Surroundings {
     /** The scene now. [keyboardArea]: the touch is low enough to be on a keyboard. */
     fun look(keyboardArea: Boolean): Scene {
         val locked = runCatching { windows.call("isKeyguardLocked") as Boolean }.getOrNull()
+        // Together, so the box and whether it's for a password are of the same moment.
+        val (password, field) = if (locked == false && keyboardArea) runCatching { textBox() }.getOrDefault(null to null) else false to null
         return Scene(
             locked,
             if (locked == false) runCatching { appInFront() }.getOrNull() else null,
             runCatching { windows.call("getDefaultDisplayRotation") as Int }.getOrDefault(0),
-            if (locked == false && keyboardArea) runCatching { passwordOpen() }.getOrNull() else false,
+            password, field,
         )
     }
 
@@ -56,13 +59,15 @@ class Surroundings {
         return (task.javaClass.getField("topActivity").get(task) as ComponentName?)?.packageName
     }
 
-    private fun passwordOpen(): Boolean? {
+    /** Whether a password box is open, and which box a keyboard is open for. */
+    private fun textBox(): Pair<Boolean?, String?> {
         val from = SystemClock.elapsedRealtime()
         // The service's short form is enough from Android 14; before, only the whole dump names the box.
-        val open = PasswordBox.isOpen(dump("input_method", "--dump-priority", "CRITICAL")) ?: PasswordBox.isOpen(dump("input_method"))
+        var dump = dump("input_method", "--dump-priority", "CRITICAL")
+        val open = PasswordBox.isOpen(dump) ?: run { dump = dump("input_method"); PasswordBox.isOpen(dump) }
         lookups++
         lookupMs += SystemClock.elapsedRealtime() - from
-        return open
+        return open to PasswordBox.field(dump)
     }
 
     /** What `dumpsys [service] [args]` prints, without starting a process for it. */

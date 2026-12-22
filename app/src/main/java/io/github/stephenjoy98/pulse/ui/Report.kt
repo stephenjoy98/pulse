@@ -29,5 +29,6 @@ fun report(context: Context, state: Connection.State): String = buildString {
     appendLine("Android didn't say: locked ${int(TouchReader.LOCK_UNKNOWN)}, password ${int(TouchReader.PASSWORD_UNKNOWN)}, app ${int(TouchReader.APP_UNKNOWN)}")
     val lookups = int(TouchReader.LOOKUPS)
     if (lookups > 0) appendLine("Password lookups: $lookups, ${s.getLong(TouchReader.LOOKUP_MS) / lookups} ms each")
+    appendLine("Letters ${int(TouchReader.LETTERS)}, keyboard asked ${int(TouchReader.KEY_READS)} times in ${s.getLong(TouchReader.KEY_READ_MS)} ms, no letters told ${int(TouchReader.KEYS_SILENT)} times")
     appendLine("Queue overflows ${int(TouchReader.OVERFLOWS)}")
 }

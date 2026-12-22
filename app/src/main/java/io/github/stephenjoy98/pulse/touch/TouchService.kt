@@ -12,7 +12,7 @@ import kotlin.system.exitProcess
 @Keep
 class TouchService : ITouchReader.Stub() {
     private val surroundings = Surroundings()
-    private val reader = TouchReader(surroundings::look)
+    private val reader = TouchReader(surroundings::look, KeyboardWindow()::read)
 
     override fun destroy() {
         reader.stop()
@@ -34,6 +34,8 @@ class TouchService : ITouchReader.Stub() {
     override fun taken(id: Long) {
         reader.taken(id)
     }
+
+    override fun letters(count: Boolean, leaveOut: Array<String>) = reader.letters(count, leaveOut.toSet())
 
     /** What "Allow usage access" does in Android's settings, asked for by a tap in Pulse. */
     override fun allowUsageAccess(packageName: String) {

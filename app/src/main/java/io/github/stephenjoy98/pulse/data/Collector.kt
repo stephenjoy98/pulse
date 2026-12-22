@@ -39,7 +39,7 @@ class Collector(context: Context, params: WorkerParameters) : CoroutineWorker(co
                 while (true) {
                     val batch = Connection.take() ?: break
                     val leftOut = Prefs.notCounted.value
-                    counts.add(Batch(batch.id, batch.buckets.filterKeys { it.app !in leftOut }))
+                    counts.add(Batch(batch.id, batch.buckets.filterKeys { it.app !in leftOut }, batch.letters))
                     if (!Connection.taken(batch.id)) break
                 }
             }
@@ -50,6 +50,8 @@ class Collector(context: Context, params: WorkerParameters) : CoroutineWorker(co
             fetch(context)
             withContext(Dispatchers.IO) { runCatching { Usage.store(context) } }
             Prefs.setNotCounted(app, out)
+            // Letters come without their app, so the reader itself has to leave them out.
+            Connection.sendLetterChoice()
         }
 
         fun schedule(context: Context) {

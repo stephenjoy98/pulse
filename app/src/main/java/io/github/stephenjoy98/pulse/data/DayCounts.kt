@@ -3,6 +3,7 @@ package io.github.stephenjoy98.pulse.data
 import io.github.stephenjoy98.pulse.touch.Bucket
 import io.github.stephenjoy98.pulse.touch.BucketKey
 import io.github.stephenjoy98.pulse.touch.HeatGrid
+import io.github.stephenjoy98.pulse.touch.LetterKey
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
@@ -17,7 +18,8 @@ import java.util.zip.InflaterInputStream
  *     {"grid": [36, 78],
  *      "touches": [{"h": hour, "app": …, "turned": true, "taps": n, "long": n, "swipes": n, "m": metres, "held": ms,
  *                   "tapCells": [square, n, square, n, …], "swipeCells": […]}],
- *      "use": [{"h": hour, "app": …, "ms": n, "opens": n}], "unlocks": [{"h": hour, "n": n}], "names": {app: name}}
+ *      "use": [{"h": hour, "app": …, "ms": n, "opens": n}], "unlocks": [{"h": hour, "n": n}], "names": {app: name},
+ *      "letters": [{"d": when the day began there, "n": {letter: n}}]}  (only if the person wants them in the backup)
  *
  * Hours are when they began, in ms since 1970. Plain Kotlin, unit-tested.
  */
@@ -25,11 +27,12 @@ class DayCounts(
     val touches: Map<BucketKey, Bucket>, val use: Map<Pair<Long, String>, AppUse>, val unlocks: Map<Long, Int>,
     /** What the apps are called on their device. */
     val names: Map<String, String> = emptyMap(),
+    val letters: Map<LetterKey, Int> = emptyMap(),
 ) {
-    val isEmpty get() = touches.isEmpty() && use.isEmpty() && unlocks.isEmpty()
+    val isEmpty get() = touches.isEmpty() && use.isEmpty() && unlocks.isEmpty() && letters.isEmpty()
     val apps: Set<String> get() = touches.keys.mapTo(HashSet()) { it.app } + use.keys.map { it.second }
 
-    fun withNames(names: Map<String, String>) = DayCounts(touches, use, unlocks, names)
+    fun withNames(names: Map<String, String>) = DayCounts(touches, use, unlocks, names, letters)
 
     fun toBytes(): ByteArray {
         val json = JSONObject()
@@ -41,6 +44,9 @@ class DayCounts(
         json.put("use", JSONArray(use.map { (key, v) -> JSONObject().put("h", key.first).put("app", key.second).put("ms", v.ms).put("opens", v.opens) }))
         json.put("unlocks", JSONArray(unlocks.map { (hour, n) -> JSONObject().put("h", hour).put("n", n) }))
         json.put("names", JSONObject(names))
+        if (letters.isNotEmpty()) json.put("letters", JSONArray(letters.entries.groupBy { it.key.day }.toSortedMap().map { (day, of) ->
+            JSONObject().put("d", day).put("n", JSONObject(of.sortedBy { it.key.letter }.associate { it.key.letter to it.value }))
+        }))
         return ByteArrayOutputStream().also { out -> DeflaterOutputStream(out).use { it.write(json.toString().toByteArray()) } }.toByteArray()
     }
 
@@ -66,6 +72,9 @@ class DayCounts(
                 list("use").associate { o -> (o.getLong("h") to o.getString("app")) to AppUse(o.optLong("ms"), o.optInt("opens")) },
                 list("unlocks").associate { o -> o.getLong("h") to o.optInt("n") },
                 json.optJSONObject("names")?.let { o -> o.keys().asSequence().associateWith { o.getString(it) } }.orEmpty(),
+                list("letters").flatMap { o ->
+                    o.getJSONObject("n").let { n -> n.keys().asSequence().map { LetterKey(o.getLong("d"), it) to n.getInt(it) }.toList() }
+                }.toMap(),
             )
         }
 

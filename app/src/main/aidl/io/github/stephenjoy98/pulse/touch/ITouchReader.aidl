@@ -22,4 +22,7 @@ interface ITouchReader {
 
     /** Gives the app Android's usage access, for screen time and unlocks. */
     void allowUsageAccess(String packageName) = 6;
+
+    /** Whether to count letters (not until this is called), and the apps to leave out, as letters come without their app. */
+    void letters(boolean count, in String[] leaveOut) = 7;
 }

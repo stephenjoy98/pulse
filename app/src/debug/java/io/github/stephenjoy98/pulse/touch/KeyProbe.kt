@@ -6,6 +6,7 @@ import kotlin.system.exitProcess
 object KeyProbe {
     @JvmStatic
     fun main(args: Array<String>) {
+        @Suppress("DEPRECATION") android.os.Looper.prepareMainLooper()
         val window = KeyboardWindow()
         repeat(3) { i ->
             val from = System.nanoTime()

@@ -7,6 +7,7 @@ import android.graphics.Rect
 import android.os.HandlerThread
 import android.os.Looper
 import android.os.SystemClock
+import android.util.Log
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
 
@@ -19,10 +20,29 @@ import android.view.accessibility.AccessibilityWindowInfo
  */
 @SuppressLint("PrivateApi", "DiscouragedPrivateApi", "SoonBlockedPrivateApi", "BlockedPrivateApi")
 class KeyboardWindow {
-    private val looper: Looper by lazy { HandlerThread("keyboard").apply { start() }.looper }
+    private val looper: Looper by lazy {
+        keepGoing()
+        HandlerThread(THREAD).apply { start() }.looper
+    }
+
+    /** Set when Android's side of this failed, which it would again; letters then aren't counted, everything else is. */
+    @Volatile private var broken = false
+
+    /** An error on a thread of the connection would end the whole process, and counting touches with it. */
+    private fun keepGoing() {
+        val usual = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, e ->
+            if (thread.name == THREAD || thread.name == "UiAutomation") {
+                broken = true
+                Log.w("Pulse", "Can't read the keyboard's keys", e)
+            } else usual?.uncaughtException(thread, e)
+        }
+    }
 
     /** The keys in screen coordinates as the picture is turned now; null if no keyboard is open or it doesn't say. */
     fun read(): List<Key>? {
+        if (broken) return null
+        val looper = looper
         val connection = Class.forName("android.app.UiAutomationConnection").getDeclaredConstructor().newInstance()
         val automation = UiAutomation::class.java.getDeclaredConstructor(Looper::class.java, Class.forName("android.app.IUiAutomationConnection"))
             .apply { isAccessible = true }.newInstance(looper, connection)
@@ -54,11 +74,9 @@ class KeyboardWindow {
     }
 
     private companion object {
+        const val THREAD = "keyboard"
         const val WAIT_MS = 1000L
         const val MAX_DEPTH = 30
         const val MAX_KEYS = 200
     }
 }
-
-/** A key on the screen and what the keyboard calls it. */
-data class Key(val label: String, val left: Int, val top: Int, val right: Int, val bottom: Int)
