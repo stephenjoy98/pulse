@@ -136,7 +136,7 @@ adb shell settings put secure stylus_handwriting_enabled 0
 adb shell cmd uimode night yes
 # Not the real GitHub: a published Pulse would be offered over the pages. This one has no releases until the update test.
 python3 -I tools/fake_releases.py "$APK" 8091 > "$OUT/releases.txt" 2>&1 &
-trap 'kill %1 2> /dev/null; adb shell settings put global http_proxy :0' EXIT
+trap 'kill %1 2> /dev/null; adb shell "svc wifi enable; svc data enable"' EXIT
 adb shell setprop debug.pulse.releases http://10.0.2.2:8091/none
 adb shell am start -W -n "$PKG/.ui.MainActivity" | tee -a "$NOTES"
 sleep 5
@@ -473,8 +473,12 @@ if [ -n "$SHEVERY" ]; then
     ABI=$(adb shell ls "$LIB" | tr -d '\r' | head -n1)
     adb shell "$LIB/$ABI/libshizuku.so" 2>&1 | tail -n 15 | tee -a "$NOTES"
     # From here the release build, the one people install. Reinstalled so its request for Shevery's permission, unknown to Android until now, takes effect.
-    # It always asks the real GitHub for updates, and a published beta would be offered over the pages: a proxy that isn't there.
-    adb shell settings put global http_proxy 127.0.0.1:9
+    # It always asks the real GitHub for updates, and a published beta would be offered over the pages. So no network from
+    # here on; nothing below needs one. (A proxy that isn't there doesn't help: Android then connects without it.)
+    adb shell "svc wifi disable; svc data disable"
+    for _ in $(seq 20); do adb shell dumpsys connectivity > "$OUT/.net"; grep -q 'Active default network: none' "$OUT/.net" && break; sleep 1; done
+    grep -m1 'Active default network' "$OUT/.net" | tee -a "$NOTES"
+    grep -q 'Active default network: none' "$OUT/.net" || { note "NETWORK: it's still on, so a real update may cover the pages"; FAILED=1; }
     adb shell am force-stop "$PKG"
     adb install -r "$(find "$(dirname "$APK")/.." -name app-release.apk | head -n1)" | tee -a "$NOTES"
     adb shell am start -W -n "$PKG/.ui.MainActivity" > /dev/null
@@ -535,7 +539,7 @@ fi
 
 adb logcat -d > "$OUT/logcat.txt"
 adb logcat -d -b crash > "$OUT/crash.txt"
-rm -f "$OUT/.window" "$OUT/.ops" "$OUT/.ui.xml" "$OUT/.reader"
+rm -f "$OUT/.net" "$OUT/.window" "$OUT/.ops" "$OUT/.ui.xml" "$OUT/.reader"
 if grep -q "Process: $PKG" "$OUT/crash.txt"; then note "CRASH: see crash.txt"; exit 1; fi
 if ! adb shell pidof "$PKG" > /dev/null; then note "The app isn't running at the end of the test"; exit 1; fi
 [ "$FAILED" = 0 ] && note "Passed"
