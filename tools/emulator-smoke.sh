@@ -139,9 +139,9 @@ if [ -n "$SHEVERY" ]; then
     LIB=$(adb shell dumpsys package com.hamondev.shevery | tr -d '\r' | sed -n 's/.*legacyNativeLibraryDir=//p' | head -n1)
     ABI=$(adb shell ls "$LIB" | tr -d '\r' | head -n1)
     adb shell "$LIB/$ABI/libshizuku.so" 2>&1 | tail -n 15 | tee -a "$NOTES"
-    # Reinstalled so its request for Shevery's permission, unknown to Android until now, takes effect.
+    # From here the release build, the one people install. Reinstalled so its request for Shevery's permission, unknown to Android until now, takes effect.
     adb shell am force-stop "$PKG"
-    adb install -r "$APK" > /dev/null
+    adb install -r "$(find "$(dirname "$APK")/.." -name app-release.apk | head -n1)" | tee -a "$NOTES"
     adb shell am start -W -n "$PKG/.ui.MainActivity" > /dev/null
     shot 04-shevery-running 5
     tap text "Allow Pulse to use Shevery"
@@ -156,7 +156,11 @@ if [ -n "$SHEVERY" ]; then
     shot 07-counted 2
     adb shell ps -A -o USER,PID,NAME | grep -i 'shizuku\|shevery\|pulse' | tee -a "$NOTES"
     adb logcat -d | grep -iE 'shizuku|shevery|UserService|TouchService' | tail -n 400 > "$OUT/shevery-log.txt"
+    grep -E 'ServiceStarter|UserServiceManager|UserServiceRecord' "$OUT/shevery-log.txt" | sed 's/^/log: /' | tail -n 80 | tee -a "$NOTES"
     # The counts are on the page: 3 taps (and the tap on Stop doesn't happen).
+    # The drag above also scrolled the page; go back up (injected touches never reach the kernel, so they don't count).
+    adb shell input swipe 540 900 540 2000; sleep 1; adb shell input swipe 540 900 540 2000
+    shot 08-counts 2
     [ -n "$(centre_of "3 taps")" ] || { note "SHEVERY: the page doesn't show 3 taps"; FAILED=1; }
 fi
 

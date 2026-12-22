@@ -1,6 +1,6 @@
 """Draws the mockup of Pulse 1.0 (docs/design/pulse-1.0-mockup.png) as HTML in Chromium. All numbers are made up.
 
-    python3 docs/design/mock.py && node docs/design/mock.js   (needs Playwright; run from the repo root)
+    python3 docs/design/mock.py && node docs/design/mock.js build/mock.html docs/design/pulse-1.0-mockup.png   (needs Playwright; run from the repo root)
 """
 import base64
 import re
@@ -97,11 +97,9 @@ settings = f'''<div class="bar">{ic("arrow_back")}</div><h1 style="margin-top:4p
     row(ic("delete"), "Delete counts", "A day, an app or everything", CHEVRON)]) + '<div class="head">Look</div>' + tiles([
     row(ic("palette"), "Theme", "Dark", CHEVRON), row(ic("info"), "About Pulse", "Version 1.0.0", CHEVRON)])
 
-PAGES = [("1  Today", "Counts, time and busiest hours", today), ("2  Heatmap", "Any app, period and way of holding the phone", heat), ("3  Apps", "Sorted by touches, time or taps a minute", apps),
-         ("4  One app", "Tap any app, anywhere", one), ("5  Records", "Bests and milestones", records), ("6  Settings", "What's counted, and what never is", settings)]
 STATUS = f'<div class="status"><span>21:34</span><span>{ic("wifi", 17, "#E3E3E3")}{ic("battery_charging_full", 17, "#E3E3E3")}</span></div>'
 logo = base64.b64encode(open("docs/design/icon-256.png", "rb").read()).decode()
-html = '''<!doctype html><meta charset="utf-8"><style>
+CSS = '''<!doctype html><meta charset="utf-8"><style>
 *{box-sizing:border-box}body{margin:0;background:#FAFAFA;font-family:Inter;color:#1C1C1E;width:1420px;padding:44px}
 .top{display:flex;gap:18px;align-items:center;margin-bottom:34px}.top img{width:64px;border-radius:16px}.top h2{margin:0;font-size:30px}.top p{margin:4px 0 0;color:#6B6B70;font-size:16px}
 .sheet{display:grid;grid-template-columns:repeat(3,412px);gap:44px 48px}.cap{font-size:20px;font-weight:600}.sub{color:#6B6B70;font-size:15px;margin:4px 0 14px}
@@ -123,13 +121,26 @@ h1{font-size:34px;font-weight:500;margin:34px 12px 18px}h1.small{margin-top:14px
 .apphead{display:flex;gap:16px;align-items:center;padding:4px 12px 16px}.t{font-size:26px;font-weight:500}.two{display:flex;gap:8px;margin-bottom:8px}.mini{width:180px;height:390px;margin:0;flex:none}.col{flex:1;display:flex;flex-direction:column;gap:8px}.col .card{flex:1;margin:0;justify-content:center}
 .switch{width:52px;height:32px;border-radius:16px;border:2px solid #8E918F;background:#333537;position:relative;flex:none}.switch i{position:absolute;left:6px;top:6px;width:16px;height:16px;border-radius:8px;background:#8E918F}.switch.on{background:#E3E3E3;border-color:#E3E3E3}.switch.on i{left:22px;top:2px;width:24px;height:24px;border-radius:12px;background:#1B1B1B}
 .ring{width:84px;height:84px;border-radius:50%;background:conic-gradient(#2E93A0 62%,#333537 0);display:grid;place-items:center}.ring span{width:64px;height:64px;border-radius:50%;background:#1E1F20;display:grid;place-items:center;font-weight:600}
-</style><div class="top"><img src="data:image/png;base64,LOGO"><div><h2>Pulse 1.0 mockup</h2><p>All numbers are made up. App pictures will be the real icons.</p></div></div><div class="sheet">'''.replace("LOGO", logo)
-html += "".join(f'<div><div class="cap">{t}</div><div class="sub">{s}</div><div class="ph">{STATUS}{p}</div></div>' for t, s, p in PAGES)
-html += '''</div><script>
+EXTRA</style>'''
+
+
+def sheet(title, note, pages, out, extra=""):
+    """Writes one page of phone screens: (heading, what it shows, the screen's HTML)."""
+    body = "".join(f'<div><div class="cap">{t}</div><div class="sub">{s}</div><div class="ph">{STATUS}{p}</div></div>' for t, s, p in pages)
+    top = f'<div class="top"><img src="data:image/png;base64,{logo}"><div><h2>{title}</h2><p>{note}</p></div></div>'
+    open(out, "w").write(CSS.replace("EXTRA", extra) + top + '<div class="sheet">' + body + SCRIPT)
+
+
+SCRIPT = '''</div><script>
 const R=[[33,182,201,0],[33,182,201,255],[99,201,111,255],[247,208,56,255],[245,114,42,255],[194,24,63,255]];
 const S={all:[[.8,.72,.10,1],[.72,.62,.13,.8],[.5,.97,.07,1],[.2,.97,.05,.45],[.8,.97,.05,.5],[.12,.07,.05,.45],[.9,.07,.05,.4],[.5,.45,.14,.35],[.45,.3,.1,.22],[.25,.6,.08,.2]],
+keys:[[.8,.60,.10,1],[.72,.50,.13,.7],[.5,.97,.05,.9],[.2,.97,.05,.45],[.8,.97,.05,.5],[.12,.07,.05,.45],[.9,.07,.05,.4],[.5,.45,.14,.35],[.5,.89,.12,.75],[.26,.765,.05,.8],[.47,.765,.05,.65],[.86,.765,.05,.6],[.1,.81,.05,.6],[.55,.81,.05,.45],[.75,.86,.05,.5],[.95,.86,.04,.7]],
 feed:[[.74,.66,.09,1],[.71,.56,.09,.9],[.68,.46,.09,.7],[.64,.36,.09,.4],[.1,.95,.05,.5],[.5,.95,.05,.3],[.9,.95,.05,.45],[.12,.7,.05,.4],[.5,.12,.07,.25]]};
 document.querySelectorAll('canvas').forEach(c=>{const w=c.width=180,h=c.height=390,x=c.getContext('2d'),d=x.createImageData(w,h);
 for(let j=0;j<h;j++)for(let i=0;i<w;i++){let v=0;for(const[a,b,r,k]of S[c.dataset.heat]){const dx=i/w-a,dy=(j/h-b)*h/w;v+=k*Math.exp(-(dx*dx+dy*dy)/(2*r*r*1.6))}
 v=Math.min(1,v)*5;const n=Math.min(4,Math.floor(v)),f=v-n;for(let q=0;q<4;q++)d.data[(j*w+i)*4+q]=R[n][q]+(R[n+1][q]-R[n][q])*f}x.putImageData(d,0,0);c.style.background='#101820'});</script>'''
-open("build/mock.html", "w").write(html)
+
+PAGES = [("1  Today", "Counts, time and busiest hours", today), ("2  Heatmap", "Any app, period and way of holding the phone", heat), ("3  Apps", "Sorted by touches, time or taps a minute", apps),
+         ("4  One app", "Tap any app, anywhere", one), ("5  Records", "Bests and milestones", records), ("6  Settings", "What's counted, and what never is", settings)]
+if __name__ == "__main__":
+    sheet("Pulse 1.0 mockup", "All numbers are made up. App pictures will be the real icons.", PAGES, "build/mock.html")
