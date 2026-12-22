@@ -65,6 +65,13 @@ class CloudTestActivity : ComponentActivity() {
             "$ms"
         }
         "times" -> "${Switched.entries.sumOf { kind -> Counts.get(this).stretches(kind, 0, Long.MAX_VALUE).sumOf { it.ms } }}"
+        // What belongs to the times since 0.9.0: minutes in apps and levels of the battery.
+        "apps-battery" -> Counts.get(this).let { c -> "${c.appTimes(0, Long.MAX_VALUE).sumOf { it.to - it.from } / 60_000 + c.battery(0, Long.MAX_VALUE).size}" }
+        "uploaded-apps-battery" -> {
+            var n = 0L
+            Backup.eachDay(Backup.devices().document(Devices.self().id), null) { _, bytes -> DayCounts.fromBytes(bytes).let { d -> n += d.appTimes.sumOf { it.to - it.from } / 60_000 + d.battery.size } }
+            "$n"
+        }
         "upgrade" -> upgrade()
         "letters" -> "${Counts.get(this).letters(0, Long.MAX_VALUE).values.sum()}"
         else -> {

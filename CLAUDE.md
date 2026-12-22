@@ -17,7 +17,7 @@ Expressive motion, app-common haptics and tiles, the shared About page and apps 
   `tools/make_launcher_icon.py`.
 - Signing: `app/signing/dev.keystore` (pkcs12, alias `dev`, password `pulsedev`), debug and release. SHA-1
   `D0:86:FC:42:E6:D9:3E:EC:F1:B8:F2:0C:24:4F:DA:17:7A:D0:7A:40`.
-- Version only in `gradle.properties` → `appVersion` (currently **0.8.0**), with a CHANGELOG entry.
+- Version only in `gradle.properties` → `appVersion` (currently **0.9.0**), with a CHANGELOG entry.
 
 ## Decisions
 
@@ -57,6 +57,14 @@ Expressive motion, app-common haptics and tiles, the shared About page and apps 
   to the minute and left out of the backup unless turned on: proposed twice, the user didn't object.
 - **Sharper heatmap (user, 2026-12-22: "make this graph a bit higher resolution"):** since 0.7.0 72 x 156 squares
   instead of 36 x 78. Older databases and backups are converted (`HeatGrid.finer`).
+- **Totals, scrolling and reading the graphs, battery (user, 2026-12-22):** "add a section in records to display distance
+  travelled, unlocks, screen time by days, weeks, months, years, all time; make the graph scrollable … Ability to scrub
+  through the graph to display the time, app opened. Add another graph that displays the battery percentage."
+  `docs/design/records-totals-mockup.png`, **approved** with the Insights icon in the dock. Which app was open when is kept
+  by the minute, on the phone only unless "Include times and battery" is on.
+- **Colours (user, 2026-12-22, two pictures): "Use these color gradients and use the rainbow colors primarily for graphs."**
+  `docs/design/colours-mockup.png` (`mock_colours.py` has the values): rainbow for graphs, height map for heatmaps.
+  **Sent, not approved yet**; until then the colours are those of the icon, in `ui/HeatPicture.kt`.
 - Planned: a Basic mode without Shevery (usage access + accessibility, approximate positions).
 
 ## Status
@@ -78,6 +86,7 @@ done early, in 0.3.0.
   can be updated from within the app"). The updater was there since 0.3.0 but had nothing to offer: releases are only made
   from `main`, and nothing had been merged. The emulator test updates the app through
   `tools/fake_releases.py`, and uses that instead of GitHub throughout: a published beta is offered over the pages.
+- 0.9.0: Totals, `DayTimeline`, battery, app times. Database version 5; the reader's batches have the battery too.
 - Sent to the user: 0.3.0 and 0.6.0 (not 0.2.0, 0.4.0 or 0.5.0 on their own).
 - Restore only offers backups of the same model: taking over another phone's id would mix two phones. An app-side test
   against the real Firebase needs a Google account, so sign-in itself is only tested by the user.

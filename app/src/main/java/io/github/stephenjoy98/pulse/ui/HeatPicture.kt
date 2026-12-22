@@ -27,6 +27,9 @@ val HeatColours = listOf(Color(0xFF21B6C9), Color(0xFF63C96F), Color(0xFFF7D038)
 val BarColour = Color(0xFF2E93A0)
 val BarHighlight = Color(0xFFF7D038)
 
+/** How full the battery is. */
+val LevelColour = HeatColours[2]
+
 private fun heatColour(level: Float): Color {
     val ramp = listOf(HeatColours[0].copy(alpha = 0f)) + HeatColours
     val at = level.coerceIn(0f, 1f) * (ramp.size - 1)

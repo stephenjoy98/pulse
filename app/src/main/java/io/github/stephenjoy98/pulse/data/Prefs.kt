@@ -51,7 +51,7 @@ object Prefs {
     private val _backupLetters = MutableStateFlow(false)
     val backupLetters: StateFlow<Boolean> = _backupLetters
     private val _backupTimes = MutableStateFlow(false)
-    /** Whether the backup has when the screen and the charger were on. */
+    /** Whether the backup has when the screen, the charger and apps were on, and the battery. */
     val backupTimes: StateFlow<Boolean> = _backupTimes
     private val _detailedGraphs = MutableStateFlow(false)
     /** How Records draws the screen and the charger: in detail, or as an overview. */

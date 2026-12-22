@@ -83,7 +83,7 @@ fun DeleteScreen(onBack: () -> Unit) {
                 if (days.isNotEmpty()) SettingsGroup(null) {
                     tile {
                         SettingRow(R.drawable.ic_delete_sweep, "Delete everything", "All counts of this phone", onClick = {
-                            asked = Asked("Delete everything?", "All touches, letters, app times and screen and charger times of this phone are deleted. This can't be undone. " +
+                            asked = Asked("Delete everything?", "All touches, letters, app times, screen and charger times and battery levels of this phone are deleted. This can't be undone. " +
                                 "Your settings stay, and Pulse goes on counting.") { now -> deleteEverything(now) }
                         })
                     }

@@ -75,15 +75,63 @@ class DayLine(val day: LocalDate, val start: Long, val end: Long, val until: Lon
     fun share(time: Long): Float = ((time - start).toDouble() / (end - start)).toFloat().coerceIn(0f, 1f)
 }
 
-/** When the screen and the charger were on during the last seven days, today last. */
-class Through(val screen: List<DayLine>, val charger: List<DayLine>) {
+/** The screen, the charger, the battery and the app in front from [from] until [until], as one line of time that can be scrolled. */
+class Timeline(
+    val from: Long, val until: Long,
+    /** When the first of it was recorded, which can be before [from]. */
+    val since: Long,
+    val screen: List<Stretch>, val charger: List<Stretch>, val battery: List<List<Level>>, val apps: List<AppTime>,
+) {
+    fun stretches(kind: Switched) = if (kind == Switched.SCREEN) screen else charger
+
+    /** Whether [kind] was on at [time], null if that isn't known. */
+    fun isOn(kind: Switched, time: Long): Boolean? = stretches(kind).firstOrNull { time >= it.from && time < it.to }?.on
+
+    /** The app in front at [time], null with the screen off or when it isn't known. */
+    fun app(time: Long): String? = apps.firstOrNull { time >= it.from && time < it.to }?.app
+}
+
+/** What part of a [Timeline] is looked at. */
+data class Window(val from: Long, val span: Long) {
+    val to get() = from + span
+
+    /** Moved by [share] of its width; more is later. */
+    fun moved(share: Float) = copy(from = from + (span * share.toDouble()).toLong())
+
+    /** [factor] times as close, with the time at [focus] (0 to 1) staying where it is. */
+    fun zoomed(factor: Float, focus: Float): Window {
+        val new = (span / factor.toDouble()).toLong().coerceIn(LEAST_MS, MOST_MS)
+        return Window(from + ((span - new) * focus.toDouble()).toLong(), new)
+    }
+
+    /** Moved as little as needed to lie between [first] and [last]. */
+    fun within(first: Long, last: Long) = copy(from = from.coerceAtMost(last - span).coerceAtLeast(minOf(first, last - span)))
+
+    companion object {
+        const val LEAST_MS = 3_600_000L
+        const val MOST_MS = DayCounts.DAY_MS
+    }
+}
+
+/** The last seven days, today last, each by itself, and [line], which can go back further. */
+class Through(val screen: List<DayLine>, val charger: List<DayLine>, val line: Timeline) {
     companion object {
         const val DAYS = 7
 
-        fun load(source: Today.Source, now: Long = System.currentTimeMillis(), zone: ZoneId = ZoneId.systemDefault()): Through {
+        /** With the last [days] days, at least [DAYS], in the timeline. */
+        fun load(source: Today.Source, days: Int = DAYS, now: Long = System.currentTimeMillis(), zone: ZoneId = ZoneId.systemDefault()): Through {
             val today = Period.dayOf(now, zone)
-            fun lines(kind: Switched) = days(source.counts.stretches(kind, Period.startOf(today.minusDays(DAYS - 1L), zone), now), now, source.upTo, zone)
-            return Through(lines(Switched.SCREEN), lines(Switched.CHARGER))
+            val from = Period.startOf(today.minusDays(maxOf(days, DAYS) - 1L), zone)
+            val counts = source.counts
+            val screen = counts.stretches(Switched.SCREEN, from, now)
+            // From the last change of the level on: the battery can be full for longer than the days asked for.
+            val levels = minOf(from, counts.batteryBefore(from)?.time ?: from)
+            val charger = counts.stretches(Switched.CHARGER, levels, now)
+            val line = Timeline(
+                from, minOf(now, source.upTo), counts.timesSince ?: now, screen, charger,
+                Battery.lines(counts.battery(levels, now + 1), charger), counts.appTimes(from, now),
+            )
+            return Through(days(screen, now, source.upTo, zone), days(charger, now, source.upTo, zone), line)
         }
 
         /** [upTo]: until when another device's counts are here; what's after that isn't missing, only not here yet. */
@@ -98,9 +146,12 @@ class Through(val screen: List<DayLine>, val charger: List<DayLine>) {
         }
 
         /** On per day, over the days something is known of. Today isn't over, so it counts only when it's the only one. */
-        fun average(days: List<DayLine>): Long {
+        fun average(days: List<DayLine>): Long = average(days) { it.onMs.toDouble() }.toLong()
+
+        /** The same for any number [of] a day. */
+        fun average(days: List<DayLine>, of: (DayLine) -> Double): Double {
             val known = days.filter { it.isKnown }
-            return known.dropLast(if (known.size > 1 && known.last() === days.last()) 1 else 0).map { it.onMs }.average().let { if (it.isNaN()) 0 else it.toLong() }
+            return known.dropLast(if (known.size > 1 && known.last() === days.last()) 1 else 0).map(of).average().let { if (it.isNaN()) 0.0 else it }
         }
     }
 }

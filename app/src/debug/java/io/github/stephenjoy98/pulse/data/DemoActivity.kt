@@ -54,10 +54,24 @@ object Demo {
             often.forEachIndexed { i, c -> letters[LetterKey(day, "$c")] = ((26 - i) * (26 - i) * random.nextDouble(0.1, 0.2) * part).toInt() + 1 }
         }
         counts.add(Batch(1, buckets, letters))
-        counts.setUse(0, now, Use(use, unlocks))
+        // Older days, smaller, so months and years have something to show: about fourteen months.
+        val old = HashMap<BucketKey, Bucket>()
+        val oldUse = HashMap(use)
+        val oldUnlocks = HashMap(unlocks)
+        for (back in 10L..420L) {
+            val at = TouchReader.hourOf(Period.startOf(Period.dayOf(now).minusDays(back)) + 18 * hour)
+            old[BucketKey(at, "com.android.chrome", false)] = Bucket().apply {
+                swipes = (random.nextInt(900, 2200) * part).toInt()
+                metres = swipes * 0.04
+            }
+            oldUse[at to "com.android.chrome"] = AppUse(random.nextLong(150, 420) * 60_000, random.nextInt(20, 40))
+            oldUnlocks[at] = random.nextInt(40, 90)
+        }
+        counts.add(Batch(3, old))
         // The screen on for some minutes at a time from seven to eleven, the charger at night and some afternoons.
         val today = Period.dayOf(now)
         val switches = ArrayList<Pair<Long, Boolean>>()
+        val times = ArrayList<AppTime>()
         val charger = ArrayList<Stretch>()
         for (back in 9L downTo 0) {
             val start = Period.startOf(today.minusDays(back))
@@ -67,6 +81,10 @@ object Demo {
                 val on = listOf(2, 4, 7, 12, 20, 35).random(random)
                 switches += at(t) to true
                 switches += at(t + on) to false
+                // One or two apps each time.
+                val half = if (on > 6) on / 2 else on
+                times += AppTime(apps.random(random).first, at(t), at(t + half))
+                if (half < on) times += AppTime(apps.random(random).first, at(t + half), at(t + on))
                 t += on + listOf(6, 12, 25, 40, 70).random(random)
             }
             val plugged = arrayListOf(0 to random.nextInt(370, 420))
@@ -76,9 +94,26 @@ object Demo {
             for ((from, to) in plugged) { charger += Stretch(at(last), at(from), false); charger += Stretch(at(from), at(to), true); last = to }
         }
         counts.setScreen(0, now, switches.filter { it.first < now }, 0)
+        counts.setUse(0, now, Use(oldUse, oldUnlocks, AppTimes.tidy(AppTimes.cut(times, 0, now))))
         // One night nothing looked, as after a restart without Shevery.
         val missing = Period.startOf(today.minusDays(2))
-        counts.add(Batch(2, emptyMap(), charger = Stretches.cut(charger, 0, missing) + Stretches.cut(charger, missing + 5 * hour, now)))
+        counts.add(Batch(2, emptyMap(), charger = Stretches.cut(charger, 0, missing) + Stretches.cut(charger, missing + 5 * hour, now),
+            battery = levels(charger, switches, now).filter { it.time !in missing until missing + 5 * hour }))
+    }
+
+    /** Full after an hour and a half on the charger, down to about a third over a day. */
+    private fun levels(charger: List<Stretch>, switches: List<Pair<Long, Boolean>>, now: Long): List<Level> {
+        val out = ArrayList<Level>()
+        var level = 60.0
+        var t = charger.first().from
+        val on = switches.chunked(2).map { (a, b) -> a.first until b.first }
+        while (t <= now) {
+            val plugged = charger.any { it.on && t >= it.from && t < it.to }
+            level = (level + if (plugged) 5.0 else if (on.any { t in it }) -0.8 else -0.12).coerceIn(4.0, 100.0)
+            if (out.lastOrNull()?.percent != level.toInt()) out += Level(t, level.toInt())
+            t += 5 * Stretches.MINUTE_MS
+        }
+        return out
     }
 
     /** One touch where thumbs go: the keyboard, the navigation bar, a scroll on the right, or anywhere. */

@@ -70,8 +70,8 @@ class Surroundings {
         return open to PasswordBox.field(dump)
     }
 
-    /** Whether the phone is on a charger of any kind, null if Android doesn't say. */
-    fun charger(): Boolean? = Power.isOn(dump("battery"))
+    /** Whether the phone is on a charger of any kind, and how full its battery is. */
+    fun power(): PowerLook = Power.look(dump("battery"))
 
     /** What `dumpsys [service] [args]` prints, without starting a process for it. */
     private fun dump(service: String, vararg args: String): String {

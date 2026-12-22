@@ -52,6 +52,7 @@ import io.github.stephenjoy98.pulse.data.Counts
 import io.github.stephenjoy98.pulse.data.Period
 import io.github.stephenjoy98.pulse.data.Prefs
 import io.github.stephenjoy98.pulse.data.Today
+import io.github.stephenjoy98.pulse.data.Totals
 import io.github.stephenjoy98.pulse.data.Usage
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -205,9 +206,14 @@ private fun App(requested: String?, onHandled: () -> Unit) {
     val records by produceState<Records?>(null, version, day, viewed, others, page == Page.RECORDS) {
         if (page == Page.RECORDS) value = withContext(Dispatchers.IO) { Records.load(Devices.sources(context, viewed)) }
     }
+    val sums by produceState<Totals?>(null, version, day, viewed, others, page == Page.RECORDS) {
+        if (page == Page.RECORDS) value = withContext(Dispatchers.IO) { Totals.load(Devices.sources(context, viewed)) }
+    }
+    // More of it once someone scrolls back that far.
+    var throughDays by rememberSaveable { mutableIntStateOf(Through.DAYS) }
     // Asked again every minute as the version goes up: the reader hands the charger's minutes over as they pass.
-    val through by produceState<Through?>(null, version, day, pictured, others, page == Page.RECORDS) {
-        if (page == Page.RECORDS) value = withContext(Dispatchers.IO) { Through.load(Devices.sources(context, pictured).first()) }
+    val through by produceState<Through?>(null, version, day, pictured, others, throughDays, page == Page.RECORDS) {
+        if (page == Page.RECORDS) value = withContext(Dispatchers.IO) { Through.load(Devices.sources(context, pictured).first(), throughDays) }
     }
     // With its app and period, so the page never shows one app's name over another's counts.
     val detail by produceState<Triple<String, Int, AppDetail>?>(null, version, day, viewed, others, app, appPeriod) {
@@ -277,7 +283,7 @@ private fun App(requested: String?, onHandled: () -> Unit) {
                     Page.REPORT -> ReportScreen(viewed, other, day, ::back)
                     Page.KEYBOARD -> KeyboardScreen(viewed, other, day, connection, ::open, ::back)
                     Page.HOW -> HowScreen(::back, onDone = null)
-                    Page.RECORDS -> RecordsScreen(records, through, other, viewed == Devices.ALL, corner)
+                    Page.RECORDS -> RecordsScreen(records, sums, through, other, viewed == Devices.ALL, corner, onDays = { if (it > throughDays) throughDays = it })
                     Page.NOT_COUNTED -> NotCountedScreen(::back)
                     Page.DELETE -> DeleteScreen(::back)
                     Page.SETTINGS -> SettingsScreen(connection, counting, icon, ::open)

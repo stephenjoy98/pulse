@@ -78,7 +78,7 @@ enum class Page(val parent: Page?) {
 /** The pages in the dock. */
 enum class Tab(val page: Page, val label: String, @DrawableRes val icon: Int) {
     TODAY(Page.TODAY, "Today", R.drawable.ic_home), HEATMAP(Page.HEATMAP, "Heatmap", R.drawable.ic_touch_app),
-    APPS(Page.APPS, "Apps", R.drawable.ic_grid_view), RECORDS(Page.RECORDS, "Records", R.drawable.ic_emoji_events),
+    APPS(Page.APPS, "Apps", R.drawable.ic_grid_view), RECORDS(Page.RECORDS, "Records", R.drawable.ic_insights),
     SETTINGS(Page.SETTINGS, "Settings", R.drawable.ic_settings)
 }
 
