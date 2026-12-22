@@ -134,6 +134,10 @@ adb shell settings put global device_name "Test-phone"
 # Else a page on writing with a stylus can cover the keyboard.
 adb shell settings put secure stylus_handwriting_enabled 0
 adb shell cmd uimode night yes
+# Not the real GitHub: a published Pulse would be offered over the pages. This one has no releases until the update test.
+python3 -I tools/fake_releases.py "$APK" 8091 > "$OUT/releases.txt" 2>&1 &
+trap 'kill %1 2> /dev/null' EXIT
+adb shell setprop debug.pulse.releases http://10.0.2.2:8091/none
 adb shell am start -W -n "$PKG/.ui.MainActivity" | tee -a "$NOTES"
 sleep 5
 dismiss_system_dialogs
@@ -380,12 +384,10 @@ else
     note "CLOUD: the Firebase emulators aren't running, so the backup wasn't tested"; FAILED=1
 fi
 
-# Updating from within Pulse: a made-up GitHub offers this same APK as a newer version.
-python3 -I tools/fake_releases.py "$APK" 8091 > "$OUT/releases.txt" 2>&1 &
-RELEASES=$!
+# Updating from within Pulse: the made-up GitHub offers this same APK as a newer version.
 updated() { adb shell dumpsys package "$PKG" | tr -d '\r' | sed -n 's/.*lastUpdateTime=//p' | head -n1; }
 adb shell am force-stop "$PKG"
-adb shell run-as "$PKG" sh -c "'mkdir -p files && touch files/test-updates'"
+adb shell setprop debug.pulse.releases http://10.0.2.2:8091/releases
 adb shell appops set "$PKG" REQUEST_INSTALL_PACKAGES allow
 BEFORE=$(updated)
 adb shell am start -W -n "$PKG/.ui.MainActivity" > /dev/null
@@ -400,7 +402,7 @@ note "installed $BEFORE, after updating $AFTER"
 [ -n "$AFTER" ] && [ "$AFTER" != "$BEFORE" ] || { note "UPDATE: Android didn't install it"; FAILED=1; }
 adb shell am start -W -n "$PKG/.ui.MainActivity" > /dev/null
 shot 19l-updated 4
-kill "$RELEASES"
+adb shell setprop debug.pulse.releases http://10.0.2.2:8091/none
 
 adb shell pm clear "$PKG" > /dev/null
 adb shell appops set "$PKG" GET_USAGE_STATS default
