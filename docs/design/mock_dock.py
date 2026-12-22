@@ -42,7 +42,8 @@ EXTRA = '''.state svg{display:block}.state i{position:absolute;right:-3px;bottom
 .dim{position:absolute;inset:0;background:#0009}.up{position:absolute;left:0;right:0;bottom:0;background:#1E1F20;border-radius:28px 28px 0 0;padding:12px 24px 40px}.grip{display:block;width:32px;height:4px;border-radius:2px;background:#8E918F;margin:0 auto 20px}
 .btn{background:#E3E3E3;color:#1B1B1B;border-radius:26px;height:48px;display:flex;align-items:center;justify-content:center;font-weight:600}'''
 
-sheet("Settings in the dock, and a connection icon", "All numbers are made up.", [
-    ("Before", "The tile comes first, Settings in the corner", before), ("After: active", "Linked chain, green dot. No tile", active),
-    ("After: not active", "Broken chain, amber dot. Still no tile", off), ("Tap the icon", "Says what's wrong, with the button to fix it", tapped),
-    ("Settings", "A dock page, so no back arrow. No Shevery tile", settings), ("Later", "The dock once Apps and Records are built", later)], "build/mock3.html", EXTRA)
+if __name__ == "__main__":
+    sheet("Settings in the dock, and a connection icon", "All numbers are made up.", [
+        ("Before", "The tile comes first, Settings in the corner", before), ("After: active", "Linked chain, green dot. No tile", active),
+        ("After: not active", "Broken chain, amber dot. Still no tile", off), ("Tap the icon", "Says what's wrong, with the button to fix it", tapped),
+        ("Settings", "A dock page, so no back arrow. No Shevery tile", settings), ("Later", "The dock once Apps and Records are built", later)], "build/mock3.html", EXTRA)

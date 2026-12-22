@@ -31,6 +31,17 @@ Expressive motion, app-common haptics and tiles, the shared About page and apps 
   would give away its letters), letters added up per day without the app, letters left out of backups unless turned on.
 - **Internet is wanted (user, 2026-12-22):** Firebase sign-in for backups and in-app updates, like the other apps. Until
   those are built the manifest still removes INTERNET; README and the test page say "no internet" and must change then.
+- **Several devices (user, 2026-12-22): "an option to switch devices being viewed", for people with Pulse on more than
+  one.** Built with Backup, since each device uploads its own counts to the same account (`docs/design/mock_devices.py`,
+  waiting for approval). Keep every device's counts apart: a random device id, a name and a kind (phone, tablet,
+  foldable, computer) with them in the backup, never merged when uploaded or restored. Only sums are added up over
+  devices; heatmaps are shown per device, as screens differ.
+- **Someday (user, 2026-12-22): a Windows app that counts mouse clicks and keys**, seen in the same Pulse. So the backup
+  format mustn't assume a touchscreen, the 36 x 78 grid or Android package names.
+- **Foldables and tablets, sometime (user, 2026-12-22), in all the apps**; the note is in app-common's CLAUDE.md. For
+  Pulse: a foldable has two touchscreens with their own shape, so a heatmap belongs to a screen, not only to a device.
+- **Settings in the dock, and an icon instead of the Shevery tile (user, 2026-12-22):**
+  `docs/design/dock-and-connection-mockup.png`, waiting for approval.
 - Planned: a Basic mode without Shevery (usage access + accessibility, approximate positions).
 
 ## Status
