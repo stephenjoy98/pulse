@@ -14,12 +14,12 @@ of WhatPulse.
 - **Today**: touches so far, compared with your usual by this time, finger travel, screen time, unlocks, the hours of
   the day and your most touched apps.
 - **Heatmap** of where you touch: all apps or one, today, the last 7 or 30 days or all time, upright or sideways, taps or
-  swipes.
+  swipes; and of the keyboard, by letter.
 - **Apps**: by touches, time, touches a minute or how often you opened them, with a page for each: its own heatmap, how
   much is swiping, finger travel, day by day. You can leave apps out of the counts.
 - **Records**: your busiest day and hour and longest day of scrolling; finger travel, screen time and unlocks by day, week,
-  month, year and of all time; and the screen, the charger and the battery through the day, as an overview or as a line of
-  time you can scroll back, pinch, and hold to see which app was open.
+  month, year and of all time; and the screen, the charger and the battery on any day, week or month, picked from a calendar or
+  dragged to, as an overview or in detail. A detailed day can be pinched, and held to see which app was open.
 - **Report** by the hour, day, week or month, to save as CSV or PDF or to share.
 - **Keyboard**: how often you press each letter, added up per day. Never the order, the words or the app. Works with
   keyboards that tell a screen reader where their letters are.

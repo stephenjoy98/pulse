@@ -70,6 +70,8 @@ class DayLine(val day: LocalDate, val start: Long, val end: Long, val until: Lon
     /** How much of the day so far nothing is known of. */
     val unknownMs get() = (until - start - onMs - offMs).coerceAtLeast(0)
     val isKnown get() = stretches.isNotEmpty()
+    /** Not begun yet, or not in the other device's counts. */
+    val isToCome get() = until == start
 
     /** Where [time] is on this day, 0 to 1. Not 24 hours: two days a year are longer and shorter. */
     fun share(time: Long): Float = ((time - start).toDouble() / (end - start)).toFloat().coerceIn(0f, 1f)
@@ -113,45 +115,47 @@ data class Window(val from: Long, val span: Long) {
     }
 }
 
-/** The last seven days, today last, each by itself, and [line], which can go back further. */
-class Through(val screen: List<DayLine>, val charger: List<DayLine>, val line: Timeline) {
+/** What was on and off on any day, out of [line]. [now], [upTo]: see [days]. */
+class Through(val line: Timeline, private val now: Long, private val upTo: Long, private val zone: ZoneId = ZoneId.systemDefault()) {
+    /** The first day anything was recorded on. */
+    val first: LocalDate = Period.dayOf(minOf(line.since, now), zone)
+
+    /** [kind] on each day from [from] to [to], both included. */
+    fun days(kind: Switched, from: LocalDate, to: LocalDate): List<DayLine> = days(line.stretches(kind), from, to, now, upTo, zone)
+
     companion object {
-        const val DAYS = 7
+        /** How many days are loaded to begin with. */
+        const val DAYS = 14
 
         /** With the last [days] days, at least [DAYS], in the timeline. */
         fun load(source: Today.Source, days: Int = DAYS, now: Long = System.currentTimeMillis(), zone: ZoneId = ZoneId.systemDefault()): Through {
-            val today = Period.dayOf(now, zone)
-            val from = Period.startOf(today.minusDays(maxOf(days, DAYS) - 1L), zone)
+            val from = Period.startOf(Period.dayOf(now, zone).minusDays(maxOf(days, DAYS) - 1L), zone)
             val counts = source.counts
-            val screen = counts.stretches(Switched.SCREEN, from, now)
             // From the last change of the level on: the battery can be full for longer than the days asked for.
             val levels = minOf(from, counts.batteryBefore(from)?.time ?: from)
             val charger = counts.stretches(Switched.CHARGER, levels, now)
             val line = Timeline(
-                from, minOf(now, source.upTo), counts.timesSince ?: now, screen, charger,
+                from, minOf(now, source.upTo), counts.timesSince ?: now, counts.stretches(Switched.SCREEN, from, now), charger,
                 Battery.lines(counts.battery(levels, now + 1), charger), counts.appTimes(from, now),
             )
-            return Through(days(screen, now, source.upTo, zone), days(charger, now, source.upTo, zone), line)
+            return Through(line, now, source.upTo, zone)
         }
 
         /** [upTo]: until when another device's counts are here; what's after that isn't missing, only not here yet. */
-        fun days(all: List<Stretch>, now: Long, upTo: Long, zone: ZoneId): List<DayLine> {
-            val today = Period.dayOf(now, zone)
-            return (DAYS - 1L downTo 0).map { back ->
-                val day = today.minusDays(back)
+        fun days(all: List<Stretch>, from: LocalDate, to: LocalDate, now: Long, upTo: Long, zone: ZoneId): List<DayLine> =
+            generateSequence(from) { it.plusDays(1) }.takeWhile { it <= to }.map { day ->
                 val start = Period.startOf(day, zone)
                 val end = Period.startOf(day.plusDays(1), zone)
-                DayLine(day, start, end, minOf(end, now, maxOf(upTo, start)), Stretches.cut(all, start, end))
-            }
-        }
+                DayLine(day, start, end, minOf(end, now, upTo).coerceAtLeast(start), Stretches.cut(all, start, end))
+            }.toList()
 
-        /** On per day, over the days something is known of. Today isn't over, so it counts only when it's the only one. */
-        fun average(days: List<DayLine>): Long = average(days) { it.onMs.toDouble() }.toLong()
+        /** On per day, over the days something is known of. */
+        fun average(days: List<DayLine>): Long = average(days.filter { it.isKnown }) { it.onMs.toDouble() }.toLong()
 
-        /** The same for any number [of] a day. */
+        /** The same for any number [of] a day. A day that isn't over counts only when it's the only one. */
         fun average(days: List<DayLine>, of: (DayLine) -> Double): Double {
-            val known = days.filter { it.isKnown }
-            return known.dropLast(if (known.size > 1 && known.last() === days.last()) 1 else 0).map(of).average().let { if (it.isNaN()) 0.0 else it }
+            val over = days.filter { it.until == it.end }
+            return over.ifEmpty { days }.map(of).average().let { if (it.isNaN()) 0.0 else it }
         }
     }
 }

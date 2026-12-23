@@ -13,11 +13,12 @@ Expressive motion, app-common haptics and tiles, the shared About page and apps 
 - Owner **@stephenjoy98** (Canada). Repo **`stephenjoy98/pulse`**, public, default branch `main`. GPL-3.0-or-later.
   Commit trailers from the session's system reminder; no model names in commits or code.
 - Package `io.github.stephenjoy98.pulse`, single `app` module, APK `pulse-X.Y.Z.apk`. Toolchain as the other apps.
-- **Icon: the user's own picture** `docs/design/logo-source.png` (transparent), unchanged on #101820;
+- **Icon: the user's own picture** `docs/design/logo-source.png` (transparent; the second one, 2026-12-23),
+  unchanged on #101820;
   `tools/make_launcher_icon.py`.
 - Signing: `app/signing/dev.keystore` (pkcs12, alias `dev`, password `pulsedev`), debug and release. SHA-1
   `D0:86:FC:42:E6:D9:3E:EC:F1:B8:F2:0C:24:4F:DA:17:7A:D0:7A:40`.
-- Version only in `gradle.properties` → `appVersion` (currently **0.9.0**), with a CHANGELOG entry.
+- Version only in `gradle.properties` → `appVersion` (currently **0.10.0**), with a CHANGELOG entry.
 
 ## Decisions
 
@@ -63,10 +64,16 @@ Expressive motion, app-common haptics and tiles, the shared About page and apps 
   `docs/design/records-totals-mockup.png`, **approved** with the Insights icon in the dock. Which app was open when is kept
   by the minute, on the phone only unless "Include times and battery" is on.
 - **Colours (user, 2026-12-22):** all in `ui/Palette.kt`; `docs/design/colours-mockup.png` (`mock_colours.py`), chosen after
-  many sheets: "Use N". The height map (the user's picture) for heatmaps, the keyboard and the hourly report's squares; "Dont
+  many sheets: "Use N". The height map (the user's picture) for heatmaps and the hourly report's squares (the keyboard is teal since 0.10.0); "Dont
   use gradients for other graphs, just use a solid color and highlight the highest bar with a different color": bars and
   screen on `#1565C0`, highest `#C62828`; charger and connected dot `#38B000`; off grey; battery the user's gradient
   `#C40000` 0%, `#FF9900` 15%, `#DBD800` 30%, `#14CC00` 100%.
+- **Any day, week or month, and teal (user, 2026-12-23), built in 0.10.0:** Overview scrolls too; tapping the date opens a
+  calendar; a month view; the keyboard on the Heatmap page (`docs/design/calendar-and-keyboard-mockup.png`). From
+  `greys-and-keyboard-mockup.png`: "Use darkest for the graphs and for unused portions make use of the background color of the
+  app. Use teal for keyboard", then "slightly increase the brightness of the unused portion": between the background and the
+  card. Overview / Detailed is a dropdown under Day, Week, Month, and Overview's graphs are on cards:
+  `style-dropdown-mockup.png`, **approved**. Weeks are Monday to Sunday everywhere in Records.
 - Planned: a Basic mode without Shevery (usage access + accessibility, approximate positions).
 
 ## Status
@@ -89,6 +96,7 @@ done early, in 0.3.0.
   from `main`, and nothing had been merged. The emulator test updates the app through
   `tools/fake_releases.py`, and uses that instead of GitHub throughout: a published beta is offered over the pages.
 - 0.9.0: Totals, `DayTimeline`, battery, app times. Database version 5; the reader's batches have the battery too.
+- 0.10.0: any day, week or month in Records, months, cards, darker greys, teal keyboard also on Heatmap.
 - Sent to the user: 0.3.0 and 0.6.0 (not 0.2.0, 0.4.0 or 0.5.0 on their own).
 - Restore only offers backups of the same model: taking over another phone's id would mix two phones. An app-side test
   against the real Firebase needs a Google account, so sign-in itself is only tested by the user.

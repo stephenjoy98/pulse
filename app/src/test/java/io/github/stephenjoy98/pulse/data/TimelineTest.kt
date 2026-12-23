@@ -4,6 +4,7 @@ import io.github.stephenjoy98.pulse.touch.Batch
 import io.github.stephenjoy98.pulse.touch.BatteryLog
 import io.github.stephenjoy98.pulse.touch.Power
 import io.github.stephenjoy98.pulse.ui.Scale
+import io.github.stephenjoy98.pulse.ui.dateName
 import io.github.stephenjoy98.pulse.ui.rangeName
 import io.github.stephenjoy98.pulse.ui.windowName
 import org.junit.Assert.assertEquals
@@ -97,16 +98,34 @@ class TimelineTest {
     }
 
     @Test fun windowNames() {
+        // Canadian English has "Dec." with some versions of Java and "Dec" with others.
+        Locale.setDefault(Locale.US)
         val zone = ZoneOffset.UTC
         val today = LocalDate.of(2026, 12, 22)
         val t = Period.startOf(today, zone)
         assertEquals("Today", windowName(Window(t, 24 * h), today, zone))
-        assertEquals("Today, 17:00 to 23:00", windowName(Window(t + 17 * h, 6 * h), today, zone))
-        assertEquals("Today, 18:00 to 24:00", windowName(Window(t + 18 * h, 6 * h), today, zone))
-        assertTrue(windowName(Window(t - 12 * h, 24 * h), today, zone).let { it.startsWith("Mon") && it.endsWith("12:00 to Today, 12:00") })
+        assertEquals("Today 17:00 – 23:00", windowName(Window(t + 17 * h, 6 * h), today, zone))
+        assertEquals("Today 18:00 – 24:00", windowName(Window(t + 18 * h, 6 * h), today, zone))
+        assertEquals("21 Dec 12:00 – 22 Dec 12:00", windowName(Window(t - 12 * h, 24 * h), today, zone))
+        assertEquals("Mon 21 Dec", windowName(Window(t - 24 * h, 24 * h), today, zone))
         val vancouver = ZoneId.of("America/Vancouver")
         val short = LocalDate.of(2026, 3, 8)
         assertEquals("23 hours are a whole day too", "Today", windowName(Window(Period.startOf(short, vancouver), 23 * h), short, vancouver))
+    }
+
+    @Test fun dateNames() {
+        val today = LocalDate.of(2026, 12, 23) // a Wednesday
+        assertEquals("Today", dateName(Span.DAY, today, today, ZoneOffset.UTC))
+        assertEquals("This week", dateName(Span.WEEK, today.minusDays(2), today, ZoneOffset.UTC))
+        assertEquals("14 to 20 December", dateName(Span.WEEK, today.minusDays(3), today, ZoneOffset.UTC))
+        assertEquals("December 2026", dateName(Span.MONTH, today, today, ZoneOffset.UTC))
+    }
+
+    @Test fun batteryRange() {
+        val lines = listOf(listOf(Level(0, 100), Level(10 * h, 50), Level(12 * h, 80)))
+        assertEquals("in between two levels too", 75.0 to 90.0, Battery.range(lines, 2 * h, 5 * h))
+        assertEquals(50.0 to 80.0, Battery.range(lines, 10 * h, 40 * h))
+        assertNull(Battery.range(lines, 12 * h, 40 * h))
     }
 
     @Test fun totalsPerSpan() {

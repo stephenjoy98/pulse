@@ -169,15 +169,29 @@ hold() {
     adb shell input motionevent UP 480 "$y"; sleep 1
 }
 
+# What the graphs with $1 in them say.
+said() { adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1; adb shell cat /sdcard/ui.xml | grep -o "content-desc=\"[^\"]*$1[^\"]*\"" | head -1; }
+
 # Drags the graphs with $1 in them to the right, to earlier times: what they say must change. Then takes picture $2.
 drag_back() {
     local y before after
     y=$(graph "$1" | cut -d' ' -f2)
     [ -n "$y" ] || { note "GRAPHS: no $1 to drag"; FAILED=1; return; }
-    said() { adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1; adb shell cat /sdcard/ui.xml | grep -o "content-desc=\"[^\"]*$1[^\"]*\"" | head -1; }
     before=$(said "$1")
     adb shell input swipe 300 "$y" 700 "$y" 500; sleep 2
     after=$(said "$1"); note "graphs before $before after $after"
+    [ -n "$after" ] && [ "$before" != "$after" ] || { note "GRAPHS: dragging $1 did nothing"; FAILED=1; }
+    shot "$2" 0
+}
+
+# Drags the graphs with $1 in them a whole page to the right: what they say must change. Then takes picture $2.
+page_back() {
+    local y before after
+    y=$(graph "$1" | cut -d' ' -f2)
+    [ -n "$y" ] || { note "GRAPHS: no $1 to drag"; FAILED=1; return; }
+    before=$(said "$1")
+    adb shell input swipe 200 "$y" 950 "$y" 250; sleep 3
+    after=$(said "$1"); note "page before $before after $after"
     [ -n "$after" ] && [ "$before" != "$after" ] || { note "GRAPHS: dragging $1 did nothing"; FAILED=1; }
     shot "$2" 0
 }
@@ -218,7 +232,11 @@ tap text "Upright"; tap text "Sideways"
 shot 06-heatmap-sideways 3
 tap text "All apps"
 shot 07-heatmap-apps 3
-adb shell input keyevent KEYCODE_BACK
+adb shell input keyevent KEYCODE_BACK; sleep 1
+# The letters on the same page.
+tap text "Keyboard"; shot 07a-heatmap-keyboard 3
+[ -n "$(centre_of "Most pressed")" ] || { note "HEATMAP: no letters"; FAILED=1; }
+tap text "Screen"
 tap desc "Today"
 adb shell input swipe 540 700 540 1900 400
 # The report, and what it saves.
@@ -303,12 +321,37 @@ tap text "All"; shot 07h7-totals-all 2
 shows "Since " || { note "TOTALS: no average of all time"; FAILED=1; }
 adb shell input swipe 540 1900 540 500 400; sleep 1; clear_of_bar "Overview"
 shot 07i-overview-day 2
+page_back "Screen on " 07i2-overview-back
+# Another day from the calendar, and today again.
+tap desc "Pick a date"; shot 07i3-calendar 2
+tap text "Week"; shot 07i4-calendar-week 1
+tap text "Month"; shot 07i5-calendar-month 1
+tap text "Day"
+BEFORE=$(( $(adb shell date +%s | tr -d '\r') - 3 * 86400 ))
+[ "$(adb shell date -d "@$BEFORE" +%m)" = "$(adb shell date +%m)" ] || tap desc "Month before"
+tap desc "$(adb shell date -d "@$BEFORE" '+%A,_%-d_%B' | tr -d '\r' | tr _ ' ')"; sleep 2
+PICKED=$(adb shell date -d "@$BEFORE" '+%a_%-d_%b' | tr -d '\r' | tr _ ' ')
+[ -n "$(centre_of "$PICKED")" ] || { note "CALENDAR: expected $PICKED"; FAILED=1; }
+shot 07i6-calendar-picked 1
+tap desc "Pick a date"; sleep 1; tap text "Today"; sleep 2
+[ -n "$(centre_of "Today")" ] || { note "CALENDAR: expected Today"; FAILED=1; }
 tap last "Week"; shot 07j-overview-week 2
-tap text "Detailed"; shot 07k-detailed-week 2
-tap last "Day"; shot 07l-detailed-day 2
+tap last "Month"; shot 07j2-overview-month 3
+tap text "Overview"; shot 07j3-style 1
+tap text "Detailed"; shot 07k2-detailed-month 3
+page_back_month() { # The month before, by its name on the button.
+    local y; y=$(centre_of "Charger" | cut -d' ' -f2)
+    adb shell input swipe 200 "$y" 950 "$y" 250; sleep 3
+    [ -z "$(centre_of "$(adb shell date '+%B_%Y' | tr -d '\r' | tr _ ' ')")" ] || { note "GRAPHS: the month before didn't come"; FAILED=1; }
+    shot 07k3-detailed-month-back 0
+}
+page_back_month
+tap last "Week"; shot 07k-detailed-week 2
+tap desc "Pick a date"; sleep 1; tap text "Day"; tap text "Today"; sleep 2
+shot 07l-detailed-day 1
 hold "Charger " 07l3-detailed-held
 drag_back "Charger " 07l2-detailed-back
-tap text "Overview"; sleep 1
+tap text "Detailed"; tap text "Overview"; sleep 1
 # An app's page opens from Today too, and Back returns there.
 tap desc "Today"; adb shell input swipe 540 1900 540 700 400; sleep 1
 tap text "Chrome"; sleep 2
@@ -333,6 +376,9 @@ shot 08b-sheet 2
 adb shell input keyevent KEYCODE_BACK
 adb shell cmd uimode night no
 shot 09-today-light 5
+tap desc "Records"; shot 09b-records-light 3
+tap desc "Heatmap"; tap text "Keyboard"; shot 09c-keyboard-light 3
+tap text "Screen"; tap desc "Today"
 
 # Backup, other devices and restoring, with a made-up person in the Firebase emulators.
 if curl -s -o /dev/null http://127.0.0.1:8080/; then

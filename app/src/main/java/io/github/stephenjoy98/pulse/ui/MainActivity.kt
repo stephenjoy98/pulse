@@ -269,7 +269,9 @@ private fun App(requested: String?, onHandled: () -> Unit) {
                         onReport = { open(Page.REPORT) }, onKeyboard = { open(Page.KEYBOARD) },
                         onUsage = allowUsage, other = other, onDevice = { d -> Devices.view(d.id.takeIf { it != self.id }) },
                     )
-                    Page.HEATMAP -> HeatmapScreen(choice, grid, apps, (other ?: self).screenRatio, corner) { choice = it }
+                    Page.HEATMAP -> HeatmapScreen(
+                        choice, grid, apps, (other ?: self).screenRatio, corner, letters = { LetterCounts(pictured, it, day, connection) },
+                    ) { choice = it }
                     Page.APPS -> AppsScreen(
                         totals, period, AppSort.entries[appsSort], usageAllowed, other, corner,
                         onPeriod = { appsPeriod = it.ordinal }, onSort = { appsSort = it.ordinal }, onApp = { openApp(it, period) }, onUsage = allowUsage,

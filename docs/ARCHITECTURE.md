@@ -28,7 +28,7 @@ app/src/main/
       Report        lines by hour, day, week or month, and the CSV         (plain Kotlin)
       Records       bests, worked out from all hours each time
       Totals        finger travel, screen time and unlocks per day, week, month, year   (plain Kotlin)
-      Stretch       times something was on or off: joining, cutting, a week of days, the Timeline and the Window on it (plain Kotlin)
+      Stretch       times something was on or off: joining, cutting, days of them, the Timeline and the Window on it (plain Kotlin)
       Battery       the battery's levels as lines, and what was used of it         (plain Kotlin)
       Prefs, AppNames
     cloud/          FirebaseGate (is there a project?), Account (sign-in), Backup, SyncWorker (daily and on opening)
@@ -40,6 +40,7 @@ app/src/main/
       SettingsScreen (the list, look, counting, privacy), AccountScreens (account, backup, devices)
       TodayScreen, HeatmapScreen, AppsScreen (list, one app, apps not counted), RecordsScreen,
       ReportScreen (page, saving, sharing), ReportPdf (draws the PDF), UpdatesScreen, AboutScreen, HeatPicture, Palette (the colours of heatmaps and graphs), Parts (Page, dock, cards, numbers),
+      StretchGraphs, MonthGraphs, DayTimeline, TotalsGraphs, DatePicker (the graphs in Records), KeyboardScreen (also draws the letters on Heatmap),
       Report (what Copy report copies about the connection)
 app/src/debug/      ReaderMain runs TouchReader from an ADB shell; FieldsActivity, DemoActivity, CloudTestActivity and
                     TestFirebase, for the emulator test
@@ -113,10 +114,13 @@ Kept as `Stretch`es (from, to, on) of whole minutes, rounded to the nearest; tim
 - Apps: `Use` gives the times each app was in front along with the hours (`AppTime`). The first read after 0.9.0 goes back as
   far as Android's history, about a week.
 - All of it in the backup only with `Prefs.backupTimes`, which works like the letters' switch. Restoring only fills what isn't known here.
-- `ui/DayTimeline.kt` draws a day in detail: `Window` is the part that's seen. `Through` holds seven days, and more once
+- `ui/DayTimeline.kt` draws a day in detail: `Window` is the part that's seen. `Through` holds two weeks, and more once
   someone scrolls there (`throughDays` in `App`). `ui/TotalsGraphs.kt` draws the totals. Both get drags, holds and pinches from
   `graphTouch`, which leaves up and down to the page. A screen reader gets one element with words and actions instead.
-- `ui/StretchGraphs.kt` draws them as an overview or in detail (`Prefs.detailedGraphs`). The overview widens what would be too
+- `ui/StretchGraphs.kt` holds what's shown (day, week or month, and which) and draws them as an overview or in detail
+  (`Prefs.detailedGraphs`). All but the detailed day are pages side by side (`Pages`), one for each day, week or month;
+  `DayGraphs` has what one of them draws. `ui/MonthGraphs.kt` draws a month, `ui/DatePicker.kt` the row with the style and
+  the date, and the calendar. The greys come from `greys()` in `Palette`. The overview widens what would be too
   narrow to see and joins what's too close together (`BarPieces`); the times beside it come from the stretches themselves.
 
 ## Android quirks

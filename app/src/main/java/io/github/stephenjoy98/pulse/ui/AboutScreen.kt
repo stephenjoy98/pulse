@@ -71,11 +71,11 @@ import io.github.stephenjoy98.common.about.*
 /** Everything Pulse currently does. Keep this in step with every release (see CLAUDE.md). */
 private val FEATURES = listOf(
     R.drawable.ic_touch_app to "Counts every tap, swipe and long press in every app, also while Pulse is closed, through Shevery or Shizuku",
-    R.drawable.ic_insights to "Heatmaps of where you touch: of all apps or one, for today, the last 7 or 30 days or all time, upright or sideways, taps or swipes alone",
+    R.drawable.ic_insights to "Heatmaps of where you touch: of all apps or one, for today, the last 7 or 30 days or all time, upright or sideways, taps or swipes alone, and of the keyboard",
     R.drawable.ic_bar_chart to "Today: touches compared with your usual, how far your finger travelled, screen time, unlocks, your busiest hours and most touched apps",
     R.drawable.ic_grid_view to "Apps by touches, time, touches a minute or times opened, each with its own page; leave out the ones you don't want counted",
     R.drawable.ic_emoji_events to "Records: your busiest day and hour, and finger travel, screen time and unlocks by day, week, month, year and of all time",
-    R.drawable.ic_smartphone to "The screen, the charger and the battery through the day: scroll back, pinch, or hold to see the time and the app that was open",
+    R.drawable.ic_smartphone to "The screen, the charger and the battery on any day, week or month: pick it from a calendar or drag back; pinch a day, or hold to see the time and the app that was open",
     R.drawable.ic_description to "A report by the hour, day, week or month, to save or share as CSV or PDF",
     R.drawable.ic_text_fields to "How often you press each letter, per day, never in which order",
     R.drawable.ic_shield to "Keeps totals per hour, never the order of touches; the lock screen and password boxes are left out",
