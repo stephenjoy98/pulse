@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
@@ -40,6 +39,7 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.SpanStyle
@@ -108,8 +108,9 @@ fun ThroughTheDay(through: Through, other: Boolean, onDays: (Int) -> Unit) {
     }
 
     ConnectedButtonGroup(SPANS.map { it.label }, spanAt, { spanAt = it; from = null }, Modifier.fillMaxWidth())
-    // Always as high as what the finger is on needs, so nothing jumps when it's held.
-    Box(Modifier.fillMaxWidth().padding(vertical = 8.dp).heightIn(min = 48.dp), contentAlignment = Alignment.Center) {
+    // Always as high as what the finger is on needs, with any text size, so nothing jumps when it's held.
+    val high = with(LocalDensity.current) { 46.sp.toDp() } + 12.dp
+    Box(Modifier.fillMaxWidth().padding(vertical = 4.dp).height(high), contentAlignment = Alignment.Center) {
         val time = at
         if (time != null) Reading(time, through.line.app(time), through.line.isOn(Switched.SCREEN, time), zone)
         else Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

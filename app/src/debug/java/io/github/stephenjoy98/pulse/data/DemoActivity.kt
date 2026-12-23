@@ -68,12 +68,12 @@ object Demo {
             oldUnlocks[at] = random.nextInt(40, 90)
         }
         counts.add(Batch(3, old))
-        // The screen on for some minutes at a time from seven to eleven, the charger at night and some afternoons.
+        // Far enough back for another month. The screen on for some minutes at a time from seven to eleven, the charger at night and some afternoons.
         val today = Period.dayOf(now)
         val switches = ArrayList<Pair<Long, Boolean>>()
         val times = ArrayList<AppTime>()
         val charger = ArrayList<Stretch>()
-        for (back in 9L downTo 0) {
+        for (back in 40L downTo 0) {
             val start = Period.startOf(today.minusDays(back))
             fun at(minutes: Int) = start + minutes * Stretches.MINUTE_MS
             var t = random.nextInt(400, 460)

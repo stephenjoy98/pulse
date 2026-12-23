@@ -93,7 +93,9 @@ internal fun StyleMenu(detailed: Boolean, onDetailed: (Boolean) -> Unit) = Box {
         Text(if (detailed) "Detailed" else "Overview", style = MaterialTheme.typography.labelLarge, maxLines = 1)
         MaterialIcon(R.drawable.ic_expand_more, "Change the graphs' style", Modifier.padding(start = 6.dp).size(20.dp))
     }
-    DropdownMenu(open, { open = false }, shape = RoundedCornerShape(20.dp)) {
+    val c = MaterialTheme.colorScheme
+    // Lighter than the cards it opens over.
+    DropdownMenu(open, { open = false }, shape = RoundedCornerShape(24.dp), containerColor = c.surfaceContainerHighest) {
         for ((of, name, text) in listOf(Triple(false, "Overview", "Large numbers"), Triple(true, "Detailed", "Every minute, to zoom into"))) DropdownMenuItem(
             text = {
                 Column(Modifier.padding(vertical = 8.dp)) {
@@ -102,7 +104,8 @@ internal fun StyleMenu(detailed: Boolean, onDetailed: (Boolean) -> Unit) = Box {
                 }
             },
             onClick = tapped(Haptic.SELECT) { open = false; onDetailed(of) },
-            modifier = Modifier.semantics { selected = of == detailed },
+            modifier = Modifier.padding(horizontal = 8.dp).clip(RoundedCornerShape(16.dp)).background(if (of == detailed) c.secondaryContainer else Color.Transparent)
+                .semantics { selected = of == detailed },
             leadingIcon = { if (of == detailed) MaterialIcon(R.drawable.ic_check, null) },
         )
     }
