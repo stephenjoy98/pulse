@@ -141,7 +141,7 @@ private fun ByDevice(today: Today, usageAllowed: Boolean, onDevice: (Device) -> 
     val grey = MaterialTheme.colorScheme.onSurfaceVariant
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         today.devices.forEachIndexed { i, share ->
-            Surface(shape = tileShape(i, today.devices.size, cardCorner()), color = MaterialTheme.colorScheme.surfaceContainer) {
+            Surface(Modifier.snowOnFirst(i), shape = tileShape(i, today.devices.size, cardCorner()), color = MaterialTheme.colorScheme.surfaceContainer) {
                 Row(
                     Modifier.fillMaxWidth().clickable(onClick = tapped { onDevice(share.device) }).padding(horizontal = 16.dp, vertical = 14.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -168,6 +168,7 @@ private fun MostTouched(today: Today, onApp: (String) -> Unit) = Column {
         shown.forEachIndexed { i, (app, n) ->
             val info by appInfo(app)
             Surface(
+                Modifier.snowOnFirst(i),
                 shape = tileShape(i, shown.size, cardCorner()),
                 color = MaterialTheme.colorScheme.surfaceContainer,
             ) {

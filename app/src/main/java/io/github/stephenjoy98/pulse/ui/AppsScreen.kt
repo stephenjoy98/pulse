@@ -115,7 +115,7 @@ fun AppsScreen(
             if (shown == null) return@LazyColumn
             val most = sorted.firstOrNull()?.by(sort) ?: 1.0
             itemsIndexed(shown, key = { _, a -> a.app }) { i, a ->
-                AppRow(a, sort, a.by(sort)!! / most, Modifier.animateItem().padding(start = 12.dp, end = 12.dp, bottom = 2.dp), tileShape(i, shown.size, cardCorner())) { onApp(a.app) }
+                AppRow(a, sort, a.by(sort)!! / most, Modifier.animateItem().padding(start = 12.dp, end = 12.dp, bottom = 2.dp).snowOnFirst(i), tileShape(i, shown.size, cardCorner())) { onApp(a.app) }
             }
             if (shown.isEmpty()) item("none") {
                 if (sort != AppSort.TOUCHES && !usageAllowed && query.isBlank()) SettingsGroup(null) {
@@ -274,7 +274,7 @@ private fun AppTiles(app: String, t: AppTotals, mine: Boolean) {
         }
     }
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        tiles.forEachIndexed { i, tile -> Surface(shape = tileShape(i, tiles.size, cardCorner()), color = MaterialTheme.colorScheme.surfaceContainer, content = tile) }
+        tiles.forEachIndexed { i, tile -> Surface(Modifier.snowOnFirst(i), shape = tileShape(i, tiles.size, cardCorner()), color = MaterialTheme.colorScheme.surfaceContainer, content = tile) }
     }
 }
 
@@ -323,7 +323,7 @@ fun NotCountedScreen(onBack: () -> Unit) {
             }
             val list = apps.orEmpty()
             itemsIndexed(list, key = { _, a -> a.app }) { i, a ->
-                Surface(Modifier.padding(start = 12.dp, end = 12.dp, bottom = 2.dp), tileShape(i, list.size, cardCorner()), MaterialTheme.colorScheme.surfaceContainer) {
+                Surface(Modifier.padding(start = 12.dp, end = 12.dp, bottom = 2.dp).snowOnFirst(i), tileShape(i, list.size, cardCorner()), MaterialTheme.colorScheme.surfaceContainer) {
                     ToggleAppRow(a.info, a.app in left) { out -> scope.launch { Collector.leaveOut(context, a.app, out) } }
                 }
             }

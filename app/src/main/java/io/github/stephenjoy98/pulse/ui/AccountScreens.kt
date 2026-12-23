@@ -2,19 +2,12 @@ package io.github.stephenjoy98.pulse.ui
 
 import android.content.Context
 import android.text.format.DateUtils
-import android.text.format.Formatter
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
@@ -36,12 +29,17 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.stephenjoy98.common.haptics.Haptic
-import io.github.stephenjoy98.common.haptics.IndeterminateHaptics
 import io.github.stephenjoy98.common.haptics.rememberHaptic
 import io.github.stephenjoy98.common.haptics.tapped
-import io.github.stephenjoy98.common.settings.AccountPicture
+import io.github.stephenjoy98.common.settings.AccountPage
+import io.github.stephenjoy98.common.settings.BackupPage
+import io.github.stephenjoy98.common.settings.BackupSwitch
+import io.github.stephenjoy98.common.settings.PhoneStorage
 import io.github.stephenjoy98.common.settings.SettingRow
 import io.github.stephenjoy98.common.settings.SettingsGroup
+import io.github.stephenjoy98.common.settings.StoragePart
+import io.github.stephenjoy98.common.settings.rememberBackupWork
+import io.github.stephenjoy98.common.settings.section
 import io.github.stephenjoy98.pulse.R
 import io.github.stephenjoy98.pulse.cloud.Account
 import io.github.stephenjoy98.pulse.cloud.Backup
@@ -51,12 +49,10 @@ import io.github.stephenjoy98.pulse.data.Device
 import io.github.stephenjoy98.pulse.data.Devices
 import io.github.stephenjoy98.pulse.data.Period
 import io.github.stephenjoy98.pulse.data.Prefs
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineScope
+import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.time.LocalDate
 
 /** "18:02" today, "Sunday, 18:02" this week, "3 Dec" before. */
 fun moment(context: Context, time: Long): String {
@@ -72,44 +68,12 @@ fun moment(context: Context, time: Long): String {
 
 private fun date(context: Context, time: Long): String = DateUtils.formatDateTime(context, time, DateUtils.FORMAT_SHOW_DATE)
 
-/** One thing at a time that talks to the backup: what it's doing, and how it went in a snackbar. */
-private class Work(private val scope: CoroutineScope, private val snackbar: SnackbarHostState, private val haptic: (Haptic) -> Unit) {
-    var doing by mutableStateOf<String?>(null)
-        private set
-
-    fun start(what: String, done: String?, block: suspend () -> Unit) {
-        if (doing != null) return
-        doing = what
-        scope.launch {
-            val error = try {
-                block()
-                null
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                e.message ?: e.javaClass.simpleName
-            } finally {
-                doing = null
-            }
-            if (error != null) { haptic(Haptic.REJECT); snackbar.showSnackbar(error) }
-            else if (done != null) { haptic(Haptic.CONFIRM); snackbar.showSnackbar(done) }
-        }
-    }
-}
-
-@Composable
-private fun rememberWork(snackbar: SnackbarHostState): Work {
-    val scope = rememberCoroutineScope()
-    val haptic = rememberHaptic()
-    return remember { Work(scope, snackbar) { haptic(it) } }
-}
-
-/** The account: who's signed in, and all that comes with it. */
+/** The account: who's signed in, and all that comes with it. app-common's page, the same in every app. */
 @Composable
 fun AccountScreen(open: (Page) -> Unit, onBack: () -> Unit) {
     val context = LocalContext.current
     val snackbar = remember { SnackbarHostState() }
-    val work = rememberWork(snackbar)
+    val work = rememberBackupWork(snackbar)
     val user = Account.user.collectAsStateWithLifecycle().value
     val last by Prefs.lastBackup.collectAsStateWithLifecycle()
     val others by Devices.others.collectAsStateWithLifecycle()
@@ -122,133 +86,94 @@ fun AccountScreen(open: (Page) -> Unit, onBack: () -> Unit) {
             if (old.any { it.id != Devices.self().id }) open(Page.BACKUP) else SyncWorker.onOpen(context)
         }
     }
-    PageScaffold("", onBack, snackbar) { padding ->
-        Column(Modifier.padding(padding)) {
-            if (user != null) Column(Modifier.fillMaxWidth().padding(bottom = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                AccountPicture(accountPicture(user), accountInitial(user), 76.dp)
-                Text(accountName(user), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(top = 12.dp))
-                user.email?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-            }
-            SettingsGroup(null) {
-                tile {
-                    SettingRow(R.drawable.ic_backup, "Backup", if (last == 0L) "Not backed up yet" else "Last backup: ${moment(context, last)}",
-                        chevron = true, onClick = { open(Page.BACKUP) })
-                }
-                tile {
-                    SettingRow(R.drawable.ic_devices, "Devices", when (others.size) {
-                        0 -> "Only this ${Devices.self().kind.word}"
-                        1 -> "This ${Devices.self().kind.word} and 1 other"
-                        else -> "This ${Devices.self().kind.word} and ${others.size} others"
-                    }, chevron = true, onClick = { open(Page.DEVICES) })
-                }
-            }
-            Spacer(Modifier.height(14.dp))
-            SettingsGroup(null) {
-                tile { SettingRow(R.drawable.ic_logout, "Sign out", "Counts stay on this phone", onClick = { work.start("Signing out", null) { Account.signOut(context) } }) }
-            }
-        }
+    SettingsPage("", onBack, snackbar) {
+        if (user != null) AccountPage(
+            true, user.displayName, user.email, user.photoUrl?.toString(), last, onBackup = { open(Page.BACKUP) },
+            stays = "Counts stay on this phone", onSignOut = { work.start("Signing out…") { Account.signOut(context); null } },
+            more = {
+                section(R.drawable.ic_devices, "Devices", when (others.size) {
+                    0 -> "Only this ${Devices.self().kind.word}"
+                    1 -> "This ${Devices.self().kind.word} and 1 other"
+                    else -> "This ${Devices.self().kind.word} and ${others.size} others"
+                }) { open(Page.DEVICES) }
+            },
+        )
     }
 }
 
-/** Backing up, bringing back, and what's in the backup. */
+/** Backing up, bringing back, and what's in the backup. app-common's page, the same in every app. */
 @Composable
 fun BackupScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     val haptic = rememberHaptic()
     val snackbar = remember { SnackbarHostState() }
-    val work = rememberWork(snackbar)
+    val work = rememberBackupWork(snackbar)
     val scope = rememberCoroutineScope()
+    val user by Account.user.collectAsStateWithLifecycle()
     val last by Prefs.lastBackup.collectAsStateWithLifecycle()
     val auto by Prefs.autoBackup.collectAsStateWithLifecycle()
+    val every by Prefs.backupEveryHours.collectAsStateWithLifecycle()
     val wifiOnly by Prefs.backupWifiOnly.collectAsStateWithLifecycle()
+    val letters by Prefs.backupLetters.collectAsStateWithLifecycle()
+    val times by Prefs.backupTimes.collectAsStateWithLifecycle()
     val others by Devices.others.collectAsStateWithLifecycle()
     val version by Counts.version.collectAsStateWithLifecycle()
     var restorable by remember { mutableStateOf<List<Device>?>(null) }
     var deleting by remember { mutableStateOf(false) }
 
-    class Sizes(val touches: Int, val since: Long?, val onPhone: Long, val uploaded: Long)
+    class Sizes(val touches: Int, val phone: PhoneStorage, val uploaded: Long)
     val sizes by produceState<Sizes?>(null, version, last) {
         value = withContext(Dispatchers.IO) {
             val counts = Counts.get(context)
-            Sizes(counts.touches(0, Long.MAX_VALUE).all, counts.since, Counts.bytesOnPhone(context), counts.uploadedBytes)
+            Sizes(counts.touches(0, Long.MAX_VALUE).all, PhoneStorage.measure(context, listOf(StoragePart("Your counts", Counts.bytesOnPhone(context)))), counts.uploadedBytes)
         }
     }
+    val backUp = { work.start("Backing up…") { Backup.backUp(context); "Backed up" } }
     val findOld: (Boolean) -> Unit = { asked ->
-        work.start("Looking in your backup", null) {
+        work.start("Looking in your backup…") {
             val found = Backup.restorable()
             // By itself only for a reinstalled Pulse; this phone's own backup is offered when asked for.
             if (asked || found.any { it.id != Devices.self().id }) { haptic(Haptic.WARNING); restorable = found }
+            null
         }
     }
     LaunchedEffect(Unit) { if (Backup.isNewHere) findOld(false) }
 
     SettingsPage("Backup", onBack, snackbar) {
-        Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
-            Column(Modifier.padding(18.dp)) {
-                Text(if (last == 0L) "Not backed up yet" else "Backed up: ${moment(context, last)}", style = MaterialTheme.typography.bodyLarge)
-                Text(
-                    sizes?.let { s -> "${number(s.touches)} touches" + (s.since?.let { " since ${date(context, it)}" } ?: "") }.orEmpty(),
-                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Row(Modifier.padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    val still = work.doing == null
-                    Button(
-                        tapped { work.start("Backing up", "Backed up") { Backup.backUp(context) } }, Modifier.weight(1f).height(48.dp), enabled = still,
-                    ) { Text("Back up now") }
-                    FilledTonalButton(tapped { findOld(true) }, Modifier.weight(1f).height(48.dp), enabled = still) { Text("Restore…") }
+        BackupPage(
+            // Only reached signed in; someone signed out elsewhere signs in again from here.
+            "Pulse", work, user != null, user?.email, signIn = { PulseSignInRow(snackbar) {} },
+            last = last, held = sizes?.let { "${number(it.touches)} touches" }, onBackUp = backUp, onRestore = { findOld(true) },
+            automatic = auto, onAutomatic = Prefs::setAutoBackup,
+            everyHours = every, onEveryHours = { Prefs.setBackupEveryHours(it); SyncWorker.schedule(context) },
+            phone = sizes?.phone,
+            cloud = sizes?.let { s -> listOf(StoragePart("This ${Devices.self().kind.word}", s.uploaded), StoragePart("Other devices", others.sumOf { it.bytes })) },
+            switches = {
+                BackupSwitch("Only on Wi-Fi", "Also for loading your other devices' counts", wifiOnly) { Prefs.setBackupWifiOnly(it); SyncWorker.schedule(context) }
+                // Every day is sent again, with them or without: turned off, they also go from what's there already.
+                BackupSwitch(
+                    "Include key counts",
+                    if (letters) "How often you pressed each key on each day" else "Off: they stay on this phone. The next backup leaves them out.", letters,
+                ) { on ->
+                    Prefs.setBackupLetters(on)
+                    scope.launch(Dispatchers.IO) { Counts.get(context).markAllChanged() }
                 }
-                work.doing?.let {
-                    IndeterminateHaptics()
-                    Row(Modifier.padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                        CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                        Text("$it…", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(start = 12.dp))
-                    }
+                BackupSwitch(
+                    "Include times and battery",
+                    if (times) "When the screen and the charger were on, which app was open, and the battery, by the minute"
+                    else "Off: they stay on this phone. The next backup leaves them out.", times,
+                ) { on ->
+                    Prefs.setBackupTimes(on)
+                    scope.launch(Dispatchers.IO) { Counts.get(context).markAllChanged() }
                 }
-            }
-        }
-        SettingsGroup("Automatic") {
-            tile { SettingRow(R.drawable.ic_backup, "Back up by itself", "Every day, and when you open Pulse", checked = auto, onChecked = Prefs::setAutoBackup) }
-            tile {
-                SettingRow(R.drawable.ic_wifi, "Only on Wi-Fi", "Also for loading your other devices' counts", checked = wifiOnly,
-                    onChecked = { Prefs.setBackupWifiOnly(it); SyncWorker.schedule(context) })
-            }
-            tile {
-                val letters by Prefs.backupLetters.collectAsStateWithLifecycle()
-                SettingRow(
-                    R.drawable.ic_text_fields, "Include key counts",
-                    if (letters) "How often you pressed each key on each day" else "Off: they stay on this phone. The next backup leaves them out.",
-                    checked = letters, onChecked = { on ->
-                        Prefs.setBackupLetters(on)
-                        // Every day again, with them or without: turned off, they also go from what's there already.
-                        scope.launch(Dispatchers.IO) { Counts.get(context).markAllChanged() }
-                    },
-                )
-            }
-            tile {
-                val times by Prefs.backupTimes.collectAsStateWithLifecycle()
-                SettingRow(
-                    R.drawable.ic_schedule, "Include times and battery",
-                    if (times) "When the screen and the charger were on, which app was open, and the battery, by the minute" else "Off: they stay on this phone. The next backup leaves them out.",
-                    checked = times, onChecked = { on ->
-                        Prefs.setBackupTimes(on)
-                        scope.launch(Dispatchers.IO) { Counts.get(context).markAllChanged() }
-                    },
-                )
-            }
-        }
-        SettingsGroup("What's in it") {
-            tile { SettingRow(R.drawable.ic_storage, "On this phone", "Touches, heatmaps, app use" + sizes?.let { " · ${Formatter.formatShortFileSize(context, it.onPhone)}" }.orEmpty()) }
-            tile {
-                val n = others.size + if (last == 0L) 0 else 1
-                val bytes = others.sumOf { it.bytes } + (sizes?.uploaded ?: 0)
-                SettingRow(R.drawable.ic_cloud, "In your backup", if (n == 0) "Nothing yet" else
-                    "The same, from ${if (n == 1) "1 device" else "$n devices"} · about ${Formatter.formatShortFileSize(context, bytes)}")
-            }
-            tile {
-                SettingRow(R.drawable.ic_delete, "Delete the backup…", "Nothing on this phone changes", enabled = work.doing == null,
-                    onClick = { haptic(Haptic.WARNING); deleting = true })
-            }
-        }
+            },
+            below = {
+                if (user != null) tile {
+                    SettingRow(R.drawable.ic_delete, "Delete the backup…", "Nothing on this phone changes", enabled = work.doing == null,
+                        onClick = { haptic(Haptic.WARNING); deleting = true })
+                }
+            },
+        )
     }
 
     restorable?.let { found ->
@@ -257,11 +182,11 @@ fun BackupScreen(onBack: () -> Unit) {
             onNotNow = {
                 restorable = null
                 // Answered, so this phone goes on as a device of its own and backing up by itself can begin.
-                if (auto && Backup.isNewHere) work.start("Backing up", "Backed up") { Backup.backUp(context) }
+                if (auto && Backup.isNewHere) backUp()
             },
         ) { device ->
             restorable = null
-            work.start("Restoring", "Restored") { Backup.restore(context, device) }
+            work.start("Restoring…") { Backup.restore(context, device); "Restored" }
         }
     }
     if (deleting) WideAlertDialog(
@@ -269,10 +194,10 @@ fun BackupScreen(onBack: () -> Unit) {
         title = "Delete the backup?",
         text = {
             Text("The counts of all your devices are deleted from your account. This can't be undone. What's on this phone stays, and " +
-                "“Back up by itself” is turned off here. Another device that still backs up puts its own counts back.")
+                "“Back up automatically” is turned off here. Another device that still backs up puts its own counts back.")
         },
         confirm = {
-            TextButton(tapped(Haptic.REJECT) { deleting = false; work.start("Deleting the backup", "Backup deleted") { Backup.deleteAll(context) } }) { Text("Delete") }
+            TextButton(tapped(Haptic.REJECT) { deleting = false; work.start("Deleting the backup…") { Backup.deleteAll(context); "Backup deleted" } }) { Text("Delete") }
         },
         dismiss = { TextButton(tapped { deleting = false }) { Text("Cancel") } },
     )
@@ -320,14 +245,14 @@ fun DevicesScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     val haptic = rememberHaptic()
     val snackbar = remember { SnackbarHostState() }
-    val work = rememberWork(snackbar)
+    val work = rememberBackupWork(snackbar)
     val name by Devices.name.collectAsStateWithLifecycle()
     val shared by Devices.shared.collectAsStateWithLifecycle()
     val others by Devices.others.collectAsStateWithLifecycle()
     val word = Devices.self().kind.word
     var naming by remember { mutableStateOf(false) }
     var removing by remember { mutableStateOf<Device?>(null) }
-    val tell = { work.start("Saving", null) { Backup.describe() } }
+    val tell = { work.start("Saving…") { Backup.describe(); null } }
 
     SettingsPage("Devices", onBack, snackbar) {
         SettingsGroup("This $word") {
@@ -364,7 +289,7 @@ fun DevicesScreen(onBack: () -> Unit) {
                 Text("Its ${number(d.touches)} touches are deleted from your account and this $word. This can't be undone. " +
                     "If Pulse is still in use there, turn off its backup first, or it comes back.")
             },
-            confirm = { TextButton(tapped(Haptic.REJECT) { removing = null; work.start("Removing", "Removed") { Backup.remove(context, d.id) } }) { Text("Remove") } },
+            confirm = { TextButton(tapped(Haptic.REJECT) { removing = null; work.start("Removing…") { Backup.remove(context, d.id); "Removed" } }) { Text("Remove") } },
             dismiss = { TextButton(tapped { removing = null }) { Text("Cancel") } },
         )
     }

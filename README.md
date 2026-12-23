@@ -24,11 +24,13 @@ of WhatPulse.
 - **Keyboard**: how often you press each letter, digit, Space, Backspace, Shift, Enter, comma and full stop, added up per
   day and shown as a share of all. Never the order, the words or the app, and nothing on number pads. Works with
   keyboards that tell a screen reader where their keys are; Space, Backspace, Shift and Enter need their English names.
-- **Backup**, if you sign in with Google: every day and when you open Pulse, or by hand. After reinstalling, Restore
+- **Backup**, if you sign in with Google: every 6 or 12 hours, daily or weekly and when you open Pulse, or by hand. After reinstalling, Restore
   brings your counts back.
 - **Several devices** in one account: look at each device's counts, or at all of them added up. Heatmaps are shown per
   device, since screens differ.
 - **Updates** from this page's releases, by hand or automatically.
+- **Winter**: from December to February snow falls over the pages and settles on the cards (Settings → Look and feel →
+  Winter turns it off or on).
 
 ## Privacy
 

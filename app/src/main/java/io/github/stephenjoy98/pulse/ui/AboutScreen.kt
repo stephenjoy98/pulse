@@ -84,6 +84,7 @@ private val FEATURES = listOf(
     R.drawable.ic_devices to "Shows your other devices' counts too, one at a time or all added up",
     R.drawable.ic_link to "An icon on every page shows whether counting is active, and what to do when it isn't",
     R.drawable.ic_palette to "Light and dark themes, colours from your wallpaper, Material expressive, and a different vibration for each kind of action",
+    R.drawable.ic_ac_unit to "A winter theme from December to February: snow falls over the pages and settles on the cards",
     R.drawable.ic_system_update to "Updates itself from GitHub releases, by hand or automatically",
     R.drawable.ic_open_in_new to "Lists my other apps: open the ones you have, read about and install the others",
 )

@@ -132,7 +132,7 @@ fun DeleteScreen(onBack: () -> Unit) {
 
 @Composable
 private fun Entry(title: String, text: String, i: Int, of: Int, icon: (@Composable () -> Unit)?, onClick: () -> Unit) =
-    Surface(Modifier.padding(start = 12.dp, end = 12.dp, bottom = 2.dp), tileShape(i, of, cardCorner()), MaterialTheme.colorScheme.surfaceContainer) {
+    Surface(Modifier.padding(start = 12.dp, end = 12.dp, bottom = 2.dp).snowOnFirst(i), tileShape(i, of, cardCorner()), MaterialTheme.colorScheme.surfaceContainer) {
         Row(
             Modifier.fillMaxWidth().clickable(onClickLabel = "Delete", onClick = tapped(Haptic.WARNING, onClick)).padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,

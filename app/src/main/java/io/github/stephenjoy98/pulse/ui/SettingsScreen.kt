@@ -1,6 +1,5 @@
 package io.github.stephenjoy98.pulse.ui
 
-import android.app.Activity
 import android.content.ClipData
 import android.content.ClipboardManager
 import androidx.compose.foundation.layout.Column
@@ -13,19 +12,13 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import androidx.credentials.exceptions.GetCredentialCancellationException
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.google.firebase.auth.FirebaseUser
 import io.github.stephenjoy98.common.haptics.Haptic
 import io.github.stephenjoy98.common.haptics.rememberHaptic
 import io.github.stephenjoy98.common.settings.*
@@ -49,8 +42,8 @@ fun SettingsScreen(connection: Connection.State, counting: Boolean, corner: @Com
             onLook = { open(Page.LOOK) }, onUpdates = { open(Page.UPDATES) }, onAbout = { open(Page.ABOUT) },
             modifier = Modifier.verticalScroll(rememberScrollState()).padding(padding).padding(bottom = dockInset()),
             account = {
-                user?.let { u -> AccountRow(accountName(u), "Backup, devices", { open(Page.ACCOUNT) }, accountPicture(u), accountInitial(u)) }
-                    ?: SignInRow(snackbar) { open(Page.ACCOUNT) }
+                user?.let { u -> SignedInRow(u.displayName, u.email, u.photoUrl?.toString(), "Backup, devices") { open(Page.ACCOUNT) } }
+                    ?: PulseSignInRow(snackbar) { open(Page.ACCOUNT) }
             },
         ) {
             group {
@@ -61,47 +54,11 @@ fun SettingsScreen(connection: Connection.State, counting: Boolean, corner: @Com
     }
 }
 
-fun accountName(user: FirebaseUser): String = user.displayName?.ifBlank { null } ?: user.email ?: "Your account"
-
-/** Shown until there's a picture, or if the account has none. */
-fun accountInitial(user: FirebaseUser): String = accountName(user).take(1).uppercase()
-
-/** The account's picture, null while it loads. */
+/** Signing in, from Settings or from Backup. */
 @Composable
-fun accountPicture(user: FirebaseUser): ImageBitmap? {
+fun PulseSignInRow(snackbar: SnackbarHostState, onSignedIn: () -> Unit) {
     val context = LocalContext.current
-    val picture by produceState<ImageBitmap?>(null, user.uid) { value = Account.picture(context, user)?.asImageBitmap() }
-    return picture
-}
-
-@Composable
-private fun SignInRow(snackbar: SnackbarHostState, onSignedIn: () -> Unit) {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val haptic = rememberHaptic()
-    var busy by remember { mutableStateOf(false) }
-    val possible = remember { FirebaseGate.isConfigured(context) }
-    AccountRow(
-        if (possible) "Sign in with Google" else "No backup in this build",
-        if (possible) "To back up, and see your other devices" else "It was built without the Firebase project",
-        busy = busy, onClick = if (!possible) null else ({
-            busy = true
-            scope.launch {
-                try {
-                    Account.signIn(context as Activity)
-                    haptic(Haptic.CONFIRM)
-                    onSignedIn()
-                } catch (e: GetCredentialCancellationException) {
-                    // Closed by the person: nothing to say.
-                } catch (e: Exception) {
-                    haptic(Haptic.REJECT)
-                    snackbar.showSnackbar("Couldn't sign in: ${e.message ?: e.javaClass.simpleName}")
-                } finally {
-                    busy = false
-                }
-            }
-        }),
-    )
+    SignInRow(remember { FirebaseGate.isConfigured(context) }, "To back up, and see your other devices", snackbar, { Account.signIn(it) }, onSignedIn)
 }
 
 /** A page inside Settings: a title, a back arrow and tiles that scroll. */

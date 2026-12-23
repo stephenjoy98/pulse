@@ -1,5 +1,6 @@
 package io.github.stephenjoy98.pulse.ui
 
+import io.github.stephenjoy98.common.winter.snowCap
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -126,9 +127,13 @@ fun Dock(tab: Tab, onTab: (Tab) -> Unit, modifier: Modifier = Modifier) {
 @Composable
 fun cardCorner(): Dp = if (LocalExpressive.current) 24.dp else 16.dp
 
+/** The winter theme's snow for tile [i] of a list: it settles on the first one. Put it after the padding. */
+@Composable
+fun Modifier.snowOnFirst(i: Int): Modifier = if (i == 0) snowCap(cardCorner()) else this
+
 @Composable
 fun Card(modifier: Modifier = Modifier, content: @Composable () -> Unit) =
-    Surface(modifier, RoundedCornerShape(cardCorner()), MaterialTheme.colorScheme.surfaceContainer, content = content)
+    Surface(modifier.snowCap(cardCorner()), RoundedCornerShape(cardCorner()), MaterialTheme.colorScheme.surfaceContainer, content = content)
 
 /** [app]'s name and icon, once loaded. */
 @Composable

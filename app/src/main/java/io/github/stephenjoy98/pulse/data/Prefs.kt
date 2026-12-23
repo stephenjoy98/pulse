@@ -35,6 +35,9 @@ object Prefs {
     // Backup (see cloud/Backup).
     private val _autoBackup = MutableStateFlow(true)
     val autoBackup: StateFlow<Boolean> = _autoBackup
+    private val _backupEveryHours = MutableStateFlow(24)
+    /** How often to back up by itself, one of app-common's `BACKUP_FREQUENCIES`. */
+    val backupEveryHours: StateFlow<Int> = _backupEveryHours
     private val _backupWifiOnly = MutableStateFlow(true)
     val backupWifiOnly: StateFlow<Boolean> = _backupWifiOnly
     private val _lastBackup = MutableStateFlow(0L)
@@ -73,6 +76,7 @@ object Prefs {
         _updateWifiOnly.value = prefs.getBoolean("update_wifi_only", true)
         _updateFrequency.value = UpdateFrequency.entries.firstOrNull { it.name == prefs.getString("update_frequency", null) } ?: UpdateFrequency.BETA
         _autoBackup.value = prefs.getBoolean("auto_backup", true)
+        _backupEveryHours.value = prefs.getInt("backup_every_hours", 24)
         _backupWifiOnly.value = prefs.getBoolean("backup_wifi_only", true)
         _lastBackup.value = prefs.getLong("last_backup", 0)
         _countLetters.value = prefs.getBoolean("count_letters", true)
@@ -105,6 +109,7 @@ object Prefs {
     fun setUpdateWifiOnly(v: Boolean) { _updateWifiOnly.value = v; prefs.edit().putBoolean("update_wifi_only", v).apply() }
     fun setUpdateFrequency(v: UpdateFrequency) { _updateFrequency.value = v; prefs.edit().putString("update_frequency", v.name).apply() }
     fun setAutoBackup(v: Boolean) { _autoBackup.value = v; prefs.edit().putBoolean("auto_backup", v).apply() }
+    fun setBackupEveryHours(v: Int) { _backupEveryHours.value = v; prefs.edit().putInt("backup_every_hours", v).apply() }
     fun setBackupWifiOnly(v: Boolean) { _backupWifiOnly.value = v; prefs.edit().putBoolean("backup_wifi_only", v).apply() }
     fun setLastBackup(v: Long) { _lastBackup.value = v; prefs.edit().putLong("last_backup", v).apply() }
 

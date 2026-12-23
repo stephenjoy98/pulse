@@ -311,7 +311,7 @@ private fun WeekGrid(title: String, first: LocalDate, grid: Array<IntArray>, onE
 
 @Composable
 private fun Line(i: Int, count: Int, onDraw: @Composable RowScope.() -> Unit) = Surface(
-    Modifier.padding(start = 12.dp, end = 12.dp, bottom = 2.dp), tileShape(i, count, cardCorner()), MaterialTheme.colorScheme.surfaceContainer,
+    Modifier.padding(start = 12.dp, end = 12.dp, bottom = 2.dp).snowOnFirst(i), tileShape(i, count, cardCorner()), MaterialTheme.colorScheme.surfaceContainer,
 ) { Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically, content = onDraw) }
 
 /** How wide the columns are, against each other. */

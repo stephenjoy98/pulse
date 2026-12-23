@@ -1,5 +1,7 @@
 package io.github.stephenjoy98.pulse.ui
 
+import io.github.stephenjoy98.common.theme.LocalExpressive
+import io.github.stephenjoy98.common.winter.snowCap
 import io.github.stephenjoy98.common.haptics.*
 import android.Manifest
 import android.content.Intent
@@ -137,7 +139,7 @@ fun UpdatesScreen(onBack: () -> Unit) {
             Surface(
                 color = MaterialTheme.colorScheme.surfaceContainer,
                 shape = MaterialTheme.shapes.large,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).snowCap(if (LocalExpressive.current) 28.dp else 16.dp),
             ) {
                 Column(Modifier.padding(16.dp)) {
                     Text(
