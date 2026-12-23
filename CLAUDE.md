@@ -71,7 +71,8 @@ Expressive motion, app-common haptics and tiles, the shared About page and apps 
   month; a month view; the keyboard on the Heatmap page (`docs/design/calendar-and-keyboard-mockup.png`). Chosen from
   `greys-and-keyboard-mockup.png`: "Use darkest for the graphs and for unused portions make use of the background color of
   the app. Use teal for keyboard." Overview / Detailed as a dropdown under Day, Week, Month:
-  `style-dropdown-mockup.png`, waiting for approval.
+  `style-dropdown-mockup.png`, which also has the user's next changes ("Add background card for the screen, charging and
+  battery too in the overview view. Slightly increase the brightness of the unused portion"): waiting for approval.
 - Planned: a Basic mode without Shevery (usage access + accessibility, approximate positions).
 
 ## Status
