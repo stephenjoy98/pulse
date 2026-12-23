@@ -67,6 +67,11 @@ Expressive motion, app-common haptics and tiles, the shared About page and apps 
   use gradients for other graphs, just use a solid color and highlight the highest bar with a different color": bars and
   screen on `#1565C0`, highest `#C62828`; charger and connected dot `#38B000`; off grey; battery the user's gradient
   `#C40000` 0%, `#FF9900` 15%, `#DBD800` 30%, `#14CC00` 100%.
+- **0.10.0, being designed (user, 2026-12-23):** Overview scrolls too; tapping the date opens a calendar for a day, week or
+  month; a month view; the keyboard on the Heatmap page (`docs/design/calendar-and-keyboard-mockup.png`). Chosen from
+  `greys-and-keyboard-mockup.png`: "Use darkest for the graphs and for unused portions make use of the background color of
+  the app. Use teal for keyboard." Overview / Detailed as a dropdown under Day, Week, Month:
+  `style-dropdown-mockup.png`, waiting for approval.
 - Planned: a Basic mode without Shevery (usage access + accessibility, approximate positions).
 
 ## Status
