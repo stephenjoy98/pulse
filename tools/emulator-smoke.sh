@@ -584,7 +584,9 @@ field plain; shot 10-typing 1; key_names letters; taps 2 540 1900
 # On the small 1 in the corner of the Q, which is still a Q.
 taps 1 97 1676
 # Space, Delete, "?123" (only a tap) and then the 1 on the page with the digits, where the Q was.
-taps 1 590 2196; taps 1 995 2040; taps 1 85 2196; sleep 1; shot 10b-digits 0; key_names digits; taps 1 60 1730
+# A key that may change the page waits for the one before: on a slow emulator asking the keyboard takes up to 3 s, and what's
+# pressed meanwhile is rather not counted than guessed.
+sleep 4; taps 1 590 2196; taps 1 995 2040; sleep 4; taps 1 85 2196; sleep 4; shot 10b-digits 0; key_names digits; taps 1 60 1730
 field number; shot 10c-number-pad 0; taps 1 540 1900
 field password; taps 2 540 1900
 field pin; taps 2 540 1900

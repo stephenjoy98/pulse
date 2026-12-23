@@ -128,6 +128,15 @@ class LetterCounterTest {
         assertEquals(mapOf("a" to 1, "s" to 1), counted)
     }
 
+    /** The keyboard changed while it was read, so its lower rows, and with them "?123", are missing. */
+    @Test
+    fun halfAPageIsNotTrustedForLong() {
+        shown = row("qwertyuiop", 0) + row("asdfghjkl", 100)
+        type("a"); press(50, 350); shown = digits
+        press(50, 50)
+        assertEquals(mapOf("a" to 1, "1" to 1), counted)
+    }
+
     @Test
     fun aSuggestedLetterIsNoKey() {
         shown = letters + Key("i", 0, -100, 330, 0) + Key("", 330, -100, 660, 0)

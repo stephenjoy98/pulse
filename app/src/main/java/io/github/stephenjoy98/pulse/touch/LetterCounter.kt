@@ -120,7 +120,12 @@ class LetterCounter(private val now: () -> Long, private val read: () -> List<Ke
         val press = waiting.poll() ?: return
         val known = page?.takeIf { doubt == null && field == press.field && now() - readAt < KEEP_MS }
         val current = known ?: ask(press.field) ?: return
-        val key = current.at(press.x, press.y) ?: return
+        val key = current.at(press.x, press.y)
+        if (key == null) {
+            // Perhaps a key the keyboard didn't tell, as when it changed while it was being read: ask again next time.
+            doubt = UNKNOWN
+            return
+        }
         // Letters and digits never change the page; any other key may. Space does on the page with the digits, but not always.
         val types = current.counts && key.types
         if (!types && !(current.hasLetters && key in harmless[current.letters].orEmpty())) doubt = key
@@ -157,12 +162,13 @@ class LetterCounter(private val now: () -> Long, private val read: () -> List<Ke
 
     /** The key pressed before [current] was read left the letters as they were. */
     private fun learn(current: KeyPage) {
-        val key = pressed ?: return
+        val key = pressed?.takeIf { it != UNKNOWN } ?: return
         if (current.hasLetters && before?.letters == current.letters) harmless.getOrPut(current.letters) { HashSet() }.add(key)
         pressed = null
     }
 
     private companion object {
+        val UNKNOWN = Key("", 0, 0, 0, 0)
         /** A keyboard can also change by itself, or from its settings. */
         const val KEEP_MS = 600_000L
         const val MOST_FRUITLESS = 6
