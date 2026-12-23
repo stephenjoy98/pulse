@@ -98,6 +98,8 @@ class TimelineTest {
     }
 
     @Test fun windowNames() {
+        // Canadian English has "Dec." with some versions of Java and "Dec" with others.
+        Locale.setDefault(Locale.US)
         val zone = ZoneOffset.UTC
         val today = LocalDate.of(2026, 12, 22)
         val t = Period.startOf(today, zone)
