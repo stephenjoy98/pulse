@@ -581,6 +581,8 @@ press 300 1800 1; for y in 1600 1400 1200 1000 800; do press 300 $y 1; done; pre
 # Typing: keys in an ordinary box count, in a password or PIN box they don't, and on a number pad only as taps.
 adb shell dumpsys battery unplug; UNPLUGGED=$SECONDS
 field plain; shot 10-typing 1; key_names letters; taps 2 540 1900
+# On the small 1 in the corner of the Q, which is still a Q.
+taps 1 97 1676
 # Space, Delete, "?123" (only a tap) and then the 1 on the page with the digits, where the Q was.
 taps 1 590 2196; taps 1 995 2040; taps 1 85 2196; sleep 1; shot 10b-digits 0; key_names digits; taps 1 60 1730
 field number; shot 10c-number-pad 0; taps 1 540 1900
@@ -608,15 +610,15 @@ adb shell dumpsys battery reset
 sed 's/^/reader: /' "$OUT/reader.txt" | tee -a "$NOTES"
 tr -d '\r' < "$OUT/reader.txt" > "$OUT/.reader"
 expect() { grep -q "^$1" "$OUT/.reader" || { note "WRONG COUNT: expected \"$1\""; FAILED=1; }; }
-expect 'taps: 11$'
+expect 'taps: 12$'
 # Off the charger halfway through.
 grep -qE '^charger: (on=[0-9]+ )?off=[1-9]' "$OUT/.reader" || { note "CHARGER: expected off at the end"; FAILED=1; }
 # Those in the ordinary box, none in the others.
-expect 'letters: 1=1 backspace=1 g=2 space=1$'
+expect 'letters: 1=1 backspace=1 g=2 q=1 space=1$'
 expect 'swipes: 1$'
 expect 'passwordsOut: 4$'
 expect 'lockedOut: 2$'
-expect "app: $PKG sideways false taps 10 swipes 1$"
+expect "app: $PKG sideways false taps 11 swipes 1$"
 expect 'app: .*launcher.* taps 1 '
 
 # The whole way through Shevery.

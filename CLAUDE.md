@@ -101,6 +101,8 @@ done early, in 0.3.0.
 - 0.9.0: Totals, `DayTimeline`, battery, app times. Database version 5; the reader's batches have the battery too.
 - 0.10.0: any day, week or month in Records, months, cards, darker greys, teal keyboard also on Heatmap.
 - 0.11.0: percentages, Space, Backspace, Shift, Enter, comma, full stop and digits. Key names are English only (`Keys`).
+  Newer Gboards (Android 17) put parts inside the keys (an empty text in Space, small digits in Q to P): `KeyPage` drops
+  whatever is inside a key. The emulator test notes all key names ("key names" in steps.txt).
 - Sent to the user: 0.3.0 and 0.6.0 (not 0.2.0, 0.4.0 or 0.5.0 on their own).
 - Restore only offers backups of the same model: taking over another phone's id would mix two phones. An app-side test
   against the real Firebase needs a Google account, so sign-in itself is only tested by the user.

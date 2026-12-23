@@ -98,6 +98,17 @@ class LetterCounterTest {
         for ((name, key) in mapOf("Shift enabled" to "shift", "SPACE" to "space", "Done" to "enter", "Symbol keyboard" to null, "Emoji button" to null, "!" to null)) assertEquals(name, key, Keys.of(name))
     }
 
+    /** As Gboard on Android 17 has them: a second Q and a small 1 inside the Q, and an empty text inside the space bar. */
+    @Test
+    fun whatsInsideAKeyBelongsToIt() {
+        val hints = "1234567890".mapIndexed { i, c -> Key("$c", i * 100 + 80, 0, i * 100 + 98, 30) }
+        shown = letters + letters.filter { it.letter != null }.map { it.copy(left = it.left + 7, right = it.right - 7, bottom = it.bottom - 20) } +
+            hints + Key("", 207, 300, 693, 380)
+        press(50, 50); press(90, 10); press(250, 350); press(990, 10)
+        assertEquals(mapOf("q" to 2, "space" to 1, "p" to 1), counted)
+        assertEquals(listOf(0, 0, 100, 100), KeyPage(shown!!).letters["q"])
+    }
+
     /** The strip above the keys also suggests words like "done" and "space". */
     @Test
     fun aSuggestedWordIsNoKey() {

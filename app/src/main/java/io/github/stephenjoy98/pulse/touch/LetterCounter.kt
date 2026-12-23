@@ -18,6 +18,10 @@ data class Key(val label: String, val left: Int, val top: Int, val right: Int, v
     val counted: String? get() = letter ?: digit ?: Keys.of(label)
 
     fun has(x: Int, y: Int) = x in left until right && y in top until bottom
+
+    /** Whether [part] is inside this key. */
+    fun holds(part: Key) = part.area < area && part.left >= left && part.top >= top && part.right <= right && part.bottom <= bottom
+
     val area get() = (right - left).toLong() * (bottom - top)
 }
 
@@ -45,10 +49,13 @@ object Keys {
 }
 
 /** What a keyboard shows at one time: its letters, or its digits, or its emoji. */
-class KeyPage(all: List<Key>) {
+class KeyPage(shown: List<Key>) {
     private val keys: List<Key>
 
     init {
+        // Keys can have parts with names of their own: Gboard's Q has a small 1 in its corner, and its space bar an empty text.
+        val named = shown.filter { it.counted != null }
+        val all = shown.filter { part -> named.none { it.holds(part) } }
         // A suggested word can also be one letter ("I", "a") or digit. Suggestions are much wider than keys, and come and go.
         val widths = all.filter { it.types }.map { it.right - it.left }.sorted()
         val widest = if (widths.isEmpty()) 0 else widths[widths.size / 2] * 2
