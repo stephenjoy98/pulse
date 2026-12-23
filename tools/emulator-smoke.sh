@@ -561,6 +561,16 @@ READER=$!
 sleep 5
 press() { adb emu event mouse "$1" "$2" 0 "$3" > /dev/null; }
 taps() { for _ in $(seq "$1"); do press "$2" "$3" 1; press "$2" "$3" 0; sleep 0.8; done; }
+# What the keyboard calls its keys, for when a new one names them differently ("Keys" in LetterCounter.kt).
+key_names() {
+    adb shell uiautomator dump --windows /sdcard/keys.xml > /dev/null 2>&1; adb pull -q /sdcard/keys.xml "$OUT/keys-$1.xml" > /dev/null 2>&1
+    python3 - "$OUT/keys-$1.xml" "$1" <<'PY' | tee -a "$NOTES" || true
+import sys, xml.etree.ElementTree as E
+names = [f'"{n.get("content-desc") or n.get("text")}" {n.get("bounds")}' for n in E.parse(sys.argv[1]).iter("node")
+         if "inputmethod" in (n.get("package") or "") and (n.get("content-desc") or n.get("text"))]
+print(f"key names, {sys.argv[2]}: " + ", ".join(names))
+PY
+}
 field() { adb shell am force-stop "$PKG"; adb shell am start -W -n "$PKG/.touch.FieldsActivity" --ez "$1" true > /dev/null; sleep 5; }
 adb shell am start -W -n "$PKG/.ui.MainActivity" > /dev/null; sleep 4
 tap text "Got it"; sleep 2
@@ -570,9 +580,9 @@ taps 3 180 1230
 press 300 1800 1; for y in 1600 1400 1200 1000 800; do press 300 $y 1; done; press 300 800 0; sleep 1
 # Typing: keys in an ordinary box count, in a password or PIN box they don't, and on a number pad only as taps.
 adb shell dumpsys battery unplug; UNPLUGGED=$SECONDS
-field plain; shot 10-typing 1; taps 2 540 1900
+field plain; shot 10-typing 1; key_names letters; taps 2 540 1900
 # Space, Delete, "?123" (only a tap) and then the 1 on the page with the digits, where the Q was.
-taps 1 590 2196; taps 1 995 2040; taps 1 85 2196; sleep 1; shot 10b-digits 0; taps 1 60 1730
+taps 1 590 2196; taps 1 995 2040; taps 1 85 2196; sleep 1; shot 10b-digits 0; key_names digits; taps 1 60 1730
 field number; shot 10c-number-pad 0; taps 1 540 1900
 field password; taps 2 540 1900
 field pin; taps 2 540 1900
