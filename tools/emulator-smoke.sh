@@ -198,7 +198,9 @@ page_back() {
     y=$(graph "$1" | cut -d' ' -f2)
     [ -n "$y" ] || { note "GRAPHS: no $1 to drag"; FAILED=1; return; }
     before=$(said "$1")
-    adb shell input swipe 200 "$y" 950 "$y" 250; sleep 3
+    adb shell input swipe 200 "$y" 950 "$y" 250
+    # As the finger lifts: tells a drag that never arrived from one that sprang back (2026-12-23, once on Android 17).
+    shot "$2-lifted" 0; sleep 3
     after=$(said "$1"); note "page before $before after $after"
     [ -n "$after" ] && [ "$before" != "$after" ] || { note "GRAPHS: dragging $1 did nothing"; FAILED=1; }
     shot "$2" 0

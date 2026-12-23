@@ -18,7 +18,7 @@ Expressive motion, app-common haptics and tiles, the shared About page and apps 
   `tools/make_launcher_icon.py`.
 - Signing: `app/signing/dev.keystore` (pkcs12, alias `dev`, password `pulsedev`), debug and release. SHA-1
   `D0:86:FC:42:E6:D9:3E:EC:F1:B8:F2:0C:24:4F:DA:17:7A:D0:7A:40`.
-- Version only in `gradle.properties` → `appVersion` (currently **0.11.0**), with a CHANGELOG entry.
+- Version only in `gradle.properties` → `appVersion` (currently **0.12.0**), with a CHANGELOG entry.
 
 ## Decisions
 
@@ -64,7 +64,7 @@ Expressive motion, app-common haptics and tiles, the shared About page and apps 
   `docs/design/records-totals-mockup.png`, **approved** with the Insights icon in the dock. Which app was open when is kept
   by the minute, on the phone only unless "Include times and battery" is on.
 - **Colours (user, 2026-12-22):** all in `ui/Palette.kt`; `docs/design/colours-mockup.png` (`mock_colours.py`), chosen after
-  many sheets: "Use N". The height map (the user's picture) for heatmaps and the hourly report's squares (the keyboard is teal since 0.10.0); "Dont
+  many sheets: "Use N". The height map (the user's picture) for heatmaps (the keyboard is teal since 0.10.0, the hourly report orange since 0.12.0); "Dont
   use gradients for other graphs, just use a solid color and highlight the highest bar with a different color": bars and
   screen on `#1565C0`, highest `#C62828`; charger and connected dot `#38B000`; off grey; battery the user's gradient
   `#C40000` 0%, `#FF9900` 15%, `#DBD800` 30%, `#14CC00` 100%.
@@ -77,6 +77,9 @@ Expressive motion, app-common haptics and tiles, the shared About page and apps 
 - **Percentages and more keys (user, 2026-12-23):** "show the percentage in XX.X% format rather that the numbers", then "build
   it as 0.11.0 with the extra keys and number keys as well" (`docs/design/percent-and-keys-mockup.png`). In all four spans.
   Each digit is counted although I advised one total for all: the user's choice. Number pads are left out.
+- **Orange report (user, 2026-12-23), built in 0.12.0:** "Use a single color gradient like the keyboard", "Add few to many
+  bar", then of the six in `docs/design/report-colours-mockup.png` "Use orange and keep these gradients saved": they are
+  app-common's `Gradients`. The heatmap of the screen keeps the height map.
 - Planned: a Basic mode without Shevery (usage access + accessibility, approximate positions).
 
 ## Status

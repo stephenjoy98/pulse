@@ -3,6 +3,13 @@
 Everything that changes in Pulse, newest first. Versions follow [Semantic Versioning](https://semver.org): the first
 number goes up when something you rely on stops working the same way, the second for new features, the third for fixes.
 
+## [0.12.0] - 2026-12-23
+
+### Changed
+
+- Hour by hour: the week's squares are in one colour, orange, from few to many touches, with a bar below that says so. The
+  PDF uses the same orange.
+
 ## [0.11.0] - 2026-12-23
 
 ### Added
