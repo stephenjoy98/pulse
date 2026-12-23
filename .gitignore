@@ -9,3 +9,4 @@ captures/
 app/google-services.json
 *-debug.log
 firebase.log
+__pycache__/
