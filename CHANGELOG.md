@@ -3,6 +3,26 @@
 Everything that changes in Pulse, newest first. Versions follow [Semantic Versioning](https://semver.org): the first
 number goes up when something you rely on stops working the same way, the second for new features, the third for fixes.
 
+## [0.13.0] - 2026-12-23
+
+### Added
+
+- **Frequency** in Backup: back up every 6 or 12 hours, daily or weekly. It was always daily.
+- Storage in Backup has bars that show how full your phone and the free cloud space are.
+- **A winter theme**, as in my other apps: snow falls slowly over the pages and settles on the cards. It's on by itself from
+  December to February; Settings → Look and feel → Winter turns it off or on.
+
+### Changed
+
+- **The account page is the same in all my apps**: your picture, name and email at the top, then Backup and Devices, and Sign out on its own.
+- **So is the Backup page**: one card for backing up, with all its switches, and one for storage. Back up by itself is now called
+  Back up automatically.
+
+### Removed
+
+- The Vibration switch in Look and feel. Buttons and switches always give their buzz now, unless touch feedback is off in your
+  phone's own settings.
+
 ## [0.12.0] - 2026-12-23
 
 ### Changed

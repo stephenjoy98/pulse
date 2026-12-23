@@ -1,5 +1,6 @@
 package io.github.stephenjoy98.pulse.ui
 
+import io.github.stephenjoy98.common.winter.Snowfall
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
@@ -69,7 +70,15 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         if (savedInstanceState == null) requested.value = intent?.getStringExtra(EXTRA_OPEN)
-        setContent { PulseTheme { App(requested.value) { requested.value = null } } }
+        setContent {
+            PulseTheme {
+                Box {
+                    App(requested.value) { requested.value = null }
+                    // The winter theme, in front of every page. It takes no touches.
+                    Snowfall()
+                }
+            }
+        }
     }
 
     override fun onNewIntent(intent: Intent) {

@@ -64,7 +64,7 @@ fun RecordsScreen(
 /** [rows] as one group of tiles. */
 @Composable
 fun Tiles(rows: List<@Composable () -> Unit>) = Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-    rows.forEachIndexed { i, row -> Surface(shape = tileShape(i, rows.size, cardCorner()), color = MaterialTheme.colorScheme.surfaceContainer, content = row) }
+    rows.forEachIndexed { i, row -> Surface(Modifier.snowOnFirst(i), shape = tileShape(i, rows.size, cardCorner()), color = MaterialTheme.colorScheme.surfaceContainer, content = row) }
 }
 
 /** A tile with an icon, two lines and a number at the end. */

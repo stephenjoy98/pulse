@@ -115,7 +115,7 @@ fun LetterCounts(viewed: String?, period: Period, day: LocalDate, connection: Co
             val shown = sorted.take(MOST_SHOWN)
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 shown.forEachIndexed { i, (key, n) ->
-                    Surface(shape = tileShape(i, shown.size, cardCorner()), color = MaterialTheme.colorScheme.surfaceContainer) {
+                    Surface(Modifier.snowOnFirst(i), shape = tileShape(i, shown.size, cardCorner()), color = MaterialTheme.colorScheme.surfaceContainer) {
                         Row(Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = "${keyName(key)}: ${percent(n, total)}" }.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                             Box(Modifier.width(28.dp), Alignment.Center) { Face(key, MaterialTheme.typography.titleMedium) }
                             Column(Modifier.weight(1f).padding(horizontal = 16.dp)) { Meter(n / most.toFloat(), keyColour(colours, n, most)) }

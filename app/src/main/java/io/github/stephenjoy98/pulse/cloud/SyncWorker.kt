@@ -15,7 +15,7 @@ import io.github.stephenjoy98.pulse.data.Prefs
 import java.util.concurrent.TimeUnit
 
 /**
- * Backs up every day and when Pulse is opened, if that's on. The other devices' counts are downloaded either way,
+ * Backs up as often as chosen (every day at first) and when Pulse is opened, if that's on. The other devices' counts are downloaded either way,
  * since someone signed in wants to see them.
  */
 class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
@@ -42,11 +42,11 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
         private fun constraints() = Constraints.Builder()
             .setRequiredNetworkType(if (Prefs.backupWifiOnly.value) NetworkType.UNMETERED else NetworkType.CONNECTED).build()
 
-        /** Call again after a change of the Wi-Fi setting. */
+        /** Call again after a change of the frequency or the Wi-Fi setting. */
         fun schedule(context: Context) {
             WorkManager.getInstance(context).enqueueUniquePeriodicWork(
                 "backup", ExistingPeriodicWorkPolicy.UPDATE,
-                PeriodicWorkRequestBuilder<SyncWorker>(24, TimeUnit.HOURS).setConstraints(constraints()).build(),
+                PeriodicWorkRequestBuilder<SyncWorker>(Prefs.backupEveryHours.value.toLong(), TimeUnit.HOURS).setConstraints(constraints()).build(),
             )
         }
 

@@ -18,7 +18,7 @@ Expressive motion, app-common haptics and tiles, the shared About page and apps 
   `tools/make_launcher_icon.py`.
 - Signing: `app/signing/dev.keystore` (pkcs12, alias `dev`, password `pulsedev`), debug and release. SHA-1
   `D0:86:FC:42:E6:D9:3E:EC:F1:B8:F2:0C:24:4F:DA:17:7A:D0:7A:40`.
-- Version only in `gradle.properties` → `appVersion` (currently **0.12.0**), with a CHANGELOG entry.
+- Version only in `gradle.properties` → `appVersion` (currently **0.13.0**), with a CHANGELOG entry.
 
 ## Decisions
 
@@ -106,6 +106,10 @@ done early, in 0.3.0.
 - 0.11.0: percentages, Space, Backspace, Shift, Enter, comma, full stop and digits. Key names are English only (`Keys`).
   Newer Gboards (Android 17) put parts inside the keys (an empty text in Space, small digits in Q to P): `KeyPage` drops
   whatever is inside a key. The emulator test notes all key names ("key names" in steps.txt).
+- **0.13.0 (user, 2026-12-23)**: no Vibration switch in Look and feel any more ("Remove the vibration buttons"); the buzzing stays and
+  follows the phone's touch feedback. The account's page and Backup are app-common's `AccountPage` and `BackupPage`
+  (`settings/BackupParts.kt`), mockup there in `docs/design/account-and-backup.png`: change their look there, for every app.
+  Winter theme too, with `snowOnFirst` for lists of tiles made here. `Prefs.backupEveryHours` is the backup's frequency.
 - Sent to the user: 0.3.0 and 0.6.0 (not 0.2.0, 0.4.0 or 0.5.0 on their own).
 - Restore only offers backups of the same model: taking over another phone's id would mix two phones. An app-side test
   against the real Firebase needs a Google account, so sign-in itself is only tested by the user.

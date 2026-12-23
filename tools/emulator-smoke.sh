@@ -384,6 +384,8 @@ for page in "Look and feel" Counting Privacy Updates "About Pulse"; do
     tap desc "Back"
     sleep 1
 done
+# The winter theme is on by itself from December to February; the switch turns it off, and on again.
+tap text "Look and feel"; tap text "Winter"; shot 08b-winter-switched 1; tap text "Winter"; tap desc "Back"; sleep 1
 tap text "Privacy"; tap text "Apps not counted"
 shot 08c-not-counted 4
 tap desc "Back"; sleep 1; tap desc "Back"; sleep 1
@@ -429,7 +431,7 @@ elif curl -s -o /dev/null http://127.0.0.1:8080/; then
     shot 13-account 2
     tap text "Backup"
     tap text "Back up now"
-    shows "Backed up: " || { note "BACKUP: it didn't finish"; FAILED=1; }
+    shows "Last backup: " || { note "BACKUP: it didn't finish"; FAILED=1; }
     shot 14-backup 2
     # Letters only go into the backup once that's turned on.
     LETTERS=$(cloud letters | sed 's/.*: //')
@@ -487,7 +489,7 @@ elif curl -s -o /dev/null http://127.0.0.1:8080/; then
     shows "Restore from your backup" || { note "RESTORE: it wasn't offered"; FAILED=1; }
     shot 19c-restore 1
     tap text "Restore"
-    shows "Backed up: " || { note "RESTORE: it didn't finish"; FAILED=1; }
+    shows "Last backup: " || { note "RESTORE: it didn't finish"; FAILED=1; }
     shot 19d-restored 2
     AFTER=$(cloud totals); note "cloud after restoring: $AFTER"
     [ "$BEFORE" = "$AFTER" ] || { note "RESTORE: not what was backed up"; FAILED=1; }

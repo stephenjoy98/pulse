@@ -31,13 +31,13 @@ app/src/main/
       Stretch       times something was on or off: joining, cutting, days of them, the Timeline and the Window on it (plain Kotlin)
       Battery       the battery's levels as lines, and what was used of it         (plain Kotlin)
       Prefs, AppNames
-    cloud/          FirebaseGate (is there a project?), Account (sign-in), Backup, SyncWorker (daily and on opening)
+    cloud/          FirebaseGate (is there a project?), Account (sign-in), Backup, SyncWorker (as often as chosen, and on opening)
     update/         Updater, UpdateWorker, InstallReceiver: new versions from GitHub's releases
     ui/
       MainActivity  shows the current Page, what's new and updates, and refreshes while open
       ConnectionIcon  the icon at the top of every page, and the sheet that says what's needed
       DevicePicker  the pill with the device's name, and its sheet; only there with two or more devices
-      SettingsScreen (the list, look, counting, privacy), AccountScreens (account, backup, devices)
+      SettingsScreen (the list, look, counting, privacy), AccountScreens (account and backup, on app-common's `AccountPage` and `BackupPage`, and devices)
       TodayScreen, HeatmapScreen, AppsScreen (list, one app, apps not counted), RecordsScreen,
       ReportScreen (page, saving, sharing), ReportPdf (draws the PDF), UpdatesScreen, AboutScreen, HeatPicture, Palette (the colours of heatmaps and graphs), Parts (Page, dock, cards, numbers),
       StretchGraphs, MonthGraphs, DayTimeline, TotalsGraphs, DatePicker (the graphs in Records), KeyboardScreen (also draws the letters on Heatmap),
@@ -150,7 +150,7 @@ that like any change. Android still has its usage history, so `meta` keeps from 
 `unlocks` per hour; `letters` per day; `stretches` for the screen and charger, `app_times` and `battery`, by the minute; `meta` for the last batch and how far usage was read; `changed` and `uploaded` for the backup.
 Grids from before 0.7.0 had squares twice as wide and high; the database and `DayCounts` convert them (`HeatGrid.finer`).
 Every other device in the account has a file of its own with the same tables, `device-<id>.db`. Settings and the list of
-devices are in the `pulse` preferences. WorkManager jobs: `collect` every 15 minutes, `backup` every day, `update-check`
+devices are in the `pulse` preferences. WorkManager jobs: `collect` every 15 minutes, `backup` as often as chosen (daily at first), `update-check`
 every 6 hours, and the last two also when Pulse is opened.
 
 ## Backup and devices
