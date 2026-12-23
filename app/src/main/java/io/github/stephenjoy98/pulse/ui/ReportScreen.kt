@@ -281,6 +281,7 @@ private fun ShareMenu(onShare: (Kind) -> Unit) {
 private fun WeekGrid(title: String, first: LocalDate, grid: Array<IntArray>, onEarlier: (() -> Unit)?, onLater: (() -> Unit)?) = Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
     val grey = MaterialTheme.colorScheme.onSurfaceVariant
     val none = MaterialTheme.colorScheme.surfaceContainerHighest
+    val colours = hourColours()
     val most = grid.maxOf { it.max() }
     val names = dayNames(first)
     Column(Modifier.padding(start = 18.dp, end = 18.dp, top = 6.dp, bottom = 18.dp)) {
@@ -296,7 +297,7 @@ private fun WeekGrid(title: String, first: LocalDate, grid: Array<IntArray>, onE
             ) {
                 Text(names[d], Modifier.width(36.dp), grey, style = MaterialTheme.typography.bodySmall, maxLines = 1)
                 for (n in hours) Box(Modifier.weight(1f).aspectRatio(0.62f).background(none, RoundedCornerShape(3.dp))) {
-                    if (n > 0) Box(Modifier.matchParentSize().background(colourAt(GridColours, shade(n, most)), RoundedCornerShape(3.dp)))
+                    if (n > 0) Box(Modifier.matchParentSize().background(colourAt(colours, shade(n, most)), RoundedCornerShape(3.dp)))
                 }
             }
         }
@@ -304,6 +305,7 @@ private fun WeekGrid(title: String, first: LocalDate, grid: Array<IntArray>, onE
             Box(Modifier.width(38.dp))
             for (h in listOf("00", "06", "12", "18")) Text(h, Modifier.weight(1f), grey, style = MaterialTheme.typography.bodySmall)
         }
+        FewToMany(colours, Modifier.align(Alignment.CenterHorizontally).padding(top = 14.dp))
     }
 }
 

@@ -1,5 +1,6 @@
 package io.github.stephenjoy98.pulse.ui
 
+import io.github.stephenjoy98.common.theme.Gradients
 import android.graphics.Bitmap
 import android.graphics.BitmapShader
 import android.graphics.Matrix
@@ -29,19 +30,18 @@ val HeatColours = listOf(
     Color(0xFFE1C11F), Color(0xFFFC9710), Color(0xFFF2460E), Color(0xFFD9160F), Color(0xFF8E0A2E),
 )
 
-/** The hours of a week, few to many: the same with lighter ends, as the dark ones would be lost on a dark card. */
-val GridColours = listOf(
-    Color(0xFF7440B8), Color(0xFF4458C8), Color(0xFF3A8EC2), Color(0xFF5FA583), Color(0xFF99BA48),
-    Color(0xFFE1C11F), Color(0xFFFC9710), Color(0xFFF2460E), Color(0xFFDE2A22),
-)
-
-/** The keyboard, few to many: one colour, brighter for more. The other way round on a light page, where dark stands out. */
-private val TEAL = listOf(Color(0xFF15302F), Color(0xFF175A5C), Color(0xFF1B8792), Color(0xFF2DB8C6), Color(0xFF92E6EE))
-private val TEAL_LIGHT = listOf(Color(0xFFC9F1F5), Color(0xFF92DCE5), Color(0xFF3FB0BD), Color(0xFF1B8792), Color(0xFF175A5C))
-
+/** The keyboard, few to many: teal, from app-common's saved gradients. */
 @Composable
 @ReadOnlyComposable
-fun keyColours(): List<Color> = if (isDark()) TEAL else TEAL_LIGHT
+fun keyColours(): List<Color> = Gradients.Teal.steps(isDark())
+
+/** The hours of a week, few to many: orange. */
+@Composable
+@ReadOnlyComposable
+fun hourColours(): List<Color> = Gradients.Orange.steps(isDark())
+
+/** The same in a PDF, whose pages are always white. */
+val HoursOnPaper = Gradients.Orange.light
 
 @Composable
 @ReadOnlyComposable
