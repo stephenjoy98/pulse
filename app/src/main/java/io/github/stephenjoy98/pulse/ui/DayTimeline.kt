@@ -18,7 +18,6 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -69,43 +68,38 @@ import kotlin.math.roundToInt
 
 /**
  * The screen, the charger and the battery on one line of time: drag for earlier, pinch for closer, hold and slide to read
- * a minute. It starts with all of today. [screen], [charger], [battery]: what to say when nothing is known of them.
- * [onDays]: this many days are needed.
+ * a minute. [day]: shown whole unless [window] gives a part of the line; it's asked for at every touch, as several can come
+ * before the page is drawn again. [screen], [charger], [battery]: what to say when nothing is known of them. [at]: the time
+ * under the finger. [onDays]: this many days are needed.
  */
 @Composable
-fun DayTimeline(line: Timeline, screen: String, charger: String, battery: String, onDays: (Int) -> Unit) = Card(Modifier.fillMaxWidth().padding(top = 12.dp)) {
+fun DayTimeline(
+    line: Timeline, day: LocalDate, window: () -> Window?, onWindow: (Window) -> Unit, at: Long?, onAt: (Long?) -> Unit,
+    screen: String, charger: String, battery: String, onDays: (Int) -> Unit,
+) = Card(Modifier.fillMaxWidth()) {
     val zone = ZoneId.systemDefault()
     val today = LocalDate.now(zone)
     val midnight = Period.startOf(today, zone)
     val tomorrow = Period.startOf(today.plusDays(1), zone)
     val first = minOf(Period.startOf(Period.dayOf(line.since, zone), zone), midnight)
-    // Null: today, also once it's tomorrow. As two numbers, so it's still there after turning the phone.
-    var from by rememberSaveable { mutableStateOf<Long?>(null) }
-    var span by rememberSaveable { mutableStateOf(tomorrow - midnight) }
-    val view = from?.let { Window(it, span).within(first, tomorrow) } ?: Window(midnight, tomorrow - midnight)
-    fun show(new: Window) {
-        val w = new.within(first, tomorrow)
-        span = w.span
-        from = w.from.takeIf { w.span < Window.MOST_MS || w.from != tomorrow - w.span }
-    }
+    fun now() = (window() ?: wholeDay(day, zone)).within(first, tomorrow)
+    fun show(new: Window) = onWindow(new.within(first, tomorrow))
+    val view = now()
     // Ahead of the finger, so there's something to see once it gets there.
     LaunchedEffect(view.from / DayCounts.DAY_MS, line.from) {
         val wanted = view.from - 2 * DayCounts.DAY_MS
         if (wanted < line.from && line.since < line.from) onDays(((midnight - wanted) / DayCounts.DAY_MS).toInt() + 14)
     }
 
-    var held by remember { mutableStateOf<Float?>(null) }
     var plot by remember { mutableFloatStateOf(1f) }
     val gutter = with(LocalDensity.current) { GUTTER.toPx() }
-    val at = held?.let { (view.from + (it / plot).coerceIn(0f, 1f).toDouble() * view.span).toLong().coerceIn(view.from, view.to - 1) }
     val app = at?.let(line::app)
 
     val haptic = rememberHaptic()
     val scope = rememberCoroutineScope()
     val decay = rememberSplineBasedDecay<Float>()
     var moving by remember { mutableStateOf<Job?>(null) }
-    // Read afresh at every call: several moves can come before the page is drawn again.
-    fun now() = from?.let { Window(it, span).within(first, tomorrow) } ?: Window(midnight, tomorrow - midnight)
+    var holding by remember { mutableStateOf(false) }
     val touch = object : GraphTouch {
         override fun onDown() { moving?.cancel() }
         override fun onDrag(dx: Float) = show(now().moved(-dx / plot))
@@ -123,8 +117,9 @@ fun DayTimeline(line: Timeline, screen: String, charger: String, battery: String
             }
         }
         override fun onHold(x: Float?) {
-            if (x != null && held == null) haptic(Haptic.LONG_PRESS)
-            held = x
+            if (x != null && !holding) haptic(Haptic.LONG_PRESS)
+            holding = x != null
+            onAt(x?.let { now().let { w -> (w.from + (it / plot).coerceIn(0f, 1f).toDouble() * w.span).toLong().coerceIn(w.from, w.to - 1) } })
         }
     }
     // A tick for each other app passed.
@@ -134,13 +129,8 @@ fun DayTimeline(line: Timeline, screen: String, charger: String, battery: String
         passed = if (at == null) null else app ?: passed
     }
 
-    val grey = MaterialTheme.colorScheme.onSurfaceVariant
-    Column(Modifier.padding(18.dp)) {
+    Column(Modifier.padding(start = 18.dp, end = 18.dp, top = 6.dp, bottom = 18.dp)) {
         val range = windowName(view, today, zone)
-        GraphHead(48) {
-            if (at != null) Reading(at, app, line.isOn(Switched.SCREEN, at), zone)
-            else Text(range, style = MaterialTheme.typography.bodyMedium, color = grey)
-        }
         val texts = listOf(Switched.SCREEN to screen, Switched.CHARGER to charger).map { (kind, none) ->
             val inside = Stretches.cut(line.stretches(kind), view.from, view.to)
             kind to when {
@@ -178,7 +168,7 @@ fun DayTimeline(line: Timeline, screen: String, charger: String, battery: String
 
 /** The time under the finger and what was on the screen then. */
 @Composable
-private fun Reading(at: Long, app: String?, screenOn: Boolean?, zone: ZoneId) = Pill {
+fun Reading(at: Long, app: String?, screenOn: Boolean?, zone: ZoneId) = Pill {
     val time = Instant.ofEpochMilli(at).atZone(zone)
     // Named by the app it's for, so the last app's name never shows with another's icon.
     val info = app?.let { appInfo(it).value }
@@ -194,16 +184,21 @@ private fun Reading(at: Long, app: String?, screenOn: Boolean?, zone: ZoneId) = 
 
 private val CLOCK = DateTimeFormatter.ofPattern("HH:mm")
 
-/** "Today", "Mon 21 Dec", "Mon 21 Dec, 12:00 to Tue 22 Dec, 12:00", "Today, 17:00 to 23:00". */
+/** All of [day], which has 23 or 25 hours twice a year. */
+fun wholeDay(day: LocalDate, zone: ZoneId): Window = Period.startOf(day, zone).let { Window(it, Period.startOf(day.plusDays(1), zone) - it) }
+
+/** "Today", "Mon 21 Dec", "21 Dec 12:00 – 22 Dec 12:00", "Today 17:00 – 23:00". */
 internal fun windowName(view: Window, today: LocalDate, zone: ZoneId): String {
     fun near(time: Long) = Instant.ofEpochMilli(Stretches.minute(time)).atZone(zone)
     val a = near(view.from)
     val b = near(view.to)
-    fun day(d: LocalDate) = if (d == today) "Today" else d.format(DateTimeFormatter.ofPattern(if (d.year == today.year) "EEE d MMM" else "EEE d MMM yyyy"))
+    fun day(d: LocalDate, week: String = "EEE ") = if (d == today && week.isNotEmpty()) "Today" else d.format(DateTimeFormatter.ofPattern(week + if (d.year == today.year) "d MMM" else "d MMM yyyy"))
     val whole = a.toLocalTime().toSecondOfDay() == 0 && b == a.toLocalDate().plusDays(1).atStartOfDay(zone)
     // Until midnight is still the same day: 24:00.
     val end = if (b.toLocalTime().toSecondOfDay() == 0) b.toLocalDate().minusDays(1) to "24:00" else b.toLocalDate() to b.format(CLOCK)
-    return if (whole) day(a.toLocalDate()) else "${day(a.toLocalDate())}, ${a.format(CLOCK)} to ${if (end.first == a.toLocalDate()) "" else day(end.first) + ", "}${end.second}"
+    val start = a.toLocalDate()
+    return if (whole) day(start) else if (end.first == start) "${day(start)} ${a.format(CLOCK)} – ${end.second}"
+    else "${day(start, "")} ${a.format(CLOCK)} – ${day(end.first, "")} ${end.second}"
 }
 
 /** The midnights from the one before [view] to the one after it. */
@@ -215,7 +210,7 @@ private fun midnights(view: Window, zone: ZoneId): List<Long> {
 /** An outlined capsule for each day, with a stripe for each time it was on. Cut flat where the graph ends, round at midnight. */
 @Composable
 private fun Capsules(stretches: List<Stretch>, colour: Color, view: Window, zone: ZoneId, at: Long?) {
-    val off = offColour()
+    val greys = greys()
     val c = MaterialTheme.colorScheme
     Canvas(Modifier.fillMaxWidth().height(44.dp)) {
         val width = size.width - GUTTER.toPx()
@@ -229,13 +224,14 @@ private fun Capsules(stretches: List<Stretch>, colour: Color, view: Window, zone
                 val right = x(end) - if (end == view.to) line / 2 else 2.dp.toPx()
                 val capsule = Path().apply { addRoundRect(RoundRect(Rect(left, line / 2, right, size.height - line / 2), CornerRadius(size.height / 2))) }
                 clipPath(capsule) {
+                    drawRect(greys.unused)
                     for (s in Stretches.cut(inside, start, end)) {
                         val a = x(s.from)
                         val w = x(s.to) - a
-                        drawRect(if (s.on) colour else off, Offset(a, 0f), Size(if (s.on) maxOf(w, 1.dp.toPx()) else w, size.height))
+                        drawRect(if (s.on) colour else greys.off, Offset(a, 0f), Size(if (s.on) maxOf(w, 1.dp.toPx()) else w, size.height))
                     }
                 }
-                drawPath(capsule, c.outline, style = Stroke(line))
+                drawPath(capsule, greys.outline, style = Stroke(line))
             }
         }
         if (at != null) fingerLine(x(at), c.onSurface)

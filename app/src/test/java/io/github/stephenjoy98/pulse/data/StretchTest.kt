@@ -78,13 +78,15 @@ class StretchTest {
         // The clocks went back on 1 November 2026: that day had 25 hours.
         val now = LocalDate.of(2026, 11, 2).atTime(6, 0).atZone(zone).toInstant().toEpochMilli()
         val sunday = Period.startOf(LocalDate.of(2026, 11, 1), zone)
-        val days = Through.days(listOf(Stretch(sunday, sunday + 60 * m, true), Stretch(sunday + 60 * m, now - 60 * m, false)), now, Long.MAX_VALUE, zone)
-        assertEquals(7, days.size)
+        val days = Through.days(listOf(Stretch(sunday, sunday + 60 * m, true), Stretch(sunday + 60 * m, now - 60 * m, false)), LocalDate.of(2026, 10, 27), LocalDate.of(2026, 11, 8), now, Long.MAX_VALUE, zone)
+        assertEquals(13, days.size)
         assertEquals(24 * 60 * m, days[5].offMs)
         assertEquals(60 * m, days[6].unknownMs)
         assertEquals(0L, days[5].unknownMs)
         assertEquals("today isn't over", 60 * m, Through.average(days))
-        assertTrue(!days[0].isKnown)
+        assertEquals("the only day counts even if it isn't over", days[6].onMs, Through.average(days.subList(6, 7)))
+        assertTrue(!days[0].isKnown && !days[0].isToCome)
+        assertTrue(days[7].isToCome && days[7].unknownMs == 0L)
     }
 
     @Test fun piecesFillTheBar() {

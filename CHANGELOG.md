@@ -3,6 +3,23 @@
 Everything that changes in Pulse, newest first. Versions follow [Semantic Versioning](https://semver.org): the first
 number goes up when something you rely on stops working the same way, the second for new features, the third for fixes.
 
+## [0.10.0] - 2026-12-23
+
+### Added
+
+- Records: look at any day, week or month. Tap the date for a calendar, or drag the graphs sideways, now in Overview too.
+- Records, Month: a bar for each day in Overview; in Detailed a column for each, with midnight at the top, and the
+  battery's lowest and highest level.
+- Heatmap: the keyboard, next to the screen.
+
+### Changed
+
+- Records: Overview and Detailed are a menu under Day, Week and Month, with the date beside it. Overview's graphs are on
+  cards.
+- Records: a week is now from Monday to Sunday, as in the totals, not the last seven days.
+- Darker greys in the graphs, and time still to come or not known is darker than time off.
+- The keyboard is teal, brighter for letters pressed more often, also in the list under it.
+
 ## [0.9.0] - 2026-12-22
 
 ### Added

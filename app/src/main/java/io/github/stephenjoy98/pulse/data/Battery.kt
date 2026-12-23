@@ -34,6 +34,16 @@ object Battery {
         }
     }
 
+    /** The lowest and the highest level between [from] and [to], or null if none is known. */
+    fun range(lines: List<List<Level>>, from: Long, to: Long): Pair<Double, Double>? {
+        val inside = lines.filter { it.last().time > from && it.first().time < to }.flatMap { line ->
+            val one = listOf(line)
+            val edges = listOfNotNull(at(one, maxOf(from, line.first().time)), at(one, minOf(to, line.last().time)))
+            edges + line.filter { it.time > from && it.time < to }.map { it.percent.toDouble() }
+        }
+        return if (inside.isEmpty()) null else inside.min() to inside.max()
+    }
+
     /** The level in each hour of the day from [start] to [end], in its middle if that's known; null where nothing is. */
     fun hours(lines: List<List<Level>>, start: Long, end: Long): List<Double?> = List(24) { i ->
         val from = start + (end - start) * i / 24

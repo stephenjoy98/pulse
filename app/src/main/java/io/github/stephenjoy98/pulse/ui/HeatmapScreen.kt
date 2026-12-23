@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
@@ -45,32 +46,43 @@ import io.github.stephenjoy98.pulse.data.Period
 import io.github.stephenjoy98.pulse.touch.HeatGrid
 
 /** What the heatmap is of. */
-data class HeatChoice(val app: String? = null, val period: Period = Period.WEEK, val turned: Boolean = false, val kind: HeatKind = HeatKind.ALL)
+data class HeatChoice(
+    val app: String? = null, val period: Period = Period.WEEK, val turned: Boolean = false, val kind: HeatKind = HeatKind.ALL,
+    /** The letters instead of the screen; they have no app. */
+    val keyboard: Boolean = false,
+)
 
 /**
  * The big heatmap: of any app, period, way of holding the phone, and of taps or swipes alone. [apps]: most touched first,
- * [screenRatio]: width / height of the device's screen.
+ * [screenRatio]: width / height of the device's screen. [letters] draws the keyboard, for a period.
  */
 @Composable
-fun HeatmapScreen(choice: HeatChoice, grid: IntArray?, apps: List<String>, screenRatio: Float, corner: @Composable () -> Unit, onChoice: (HeatChoice) -> Unit) {
-    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).statusBarsPadding().padding(bottom = dockInset())) {
+fun HeatmapScreen(choice: HeatChoice, grid: IntArray?, apps: List<String>, screenRatio: Float, corner: @Composable () -> Unit, letters: @Composable (Period) -> Unit, onChoice: (HeatChoice) -> Unit) {
+    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).statusBarsPadding()) {
         Row(Modifier.padding(start = 24.dp, end = 4.dp, top = 8.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("Heatmap", Modifier.weight(1f), MaterialTheme.colorScheme.onBackground, style = MaterialTheme.typography.headlineMedium)
             corner()
         }
+        ConnectedButtonGroup(
+            listOf("Screen", "Keyboard"), if (choice.keyboard) 1 else 0, { onChoice(choice.copy(keyboard = it == 1)) }, Modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp),
+        )
         Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             val name = choice.app?.let { appInfo(it).value?.name.orEmpty() } ?: "All apps"
-            ChoiceChip(name, R.drawable.ic_grid_view, chosen = true) { close ->
+            if (!choice.keyboard) ChoiceChip(name, R.drawable.ic_grid_view, chosen = true) { close ->
                 AppItem(null) { close(); onChoice(choice.copy(app = null)) }
                 for (app in apps) AppItem(app) { close(); onChoice(choice.copy(app = app)) }
             }
             ChoiceChip(choice.period.label) { close ->
                 for (p in Period.entries) DropdownMenuItem({ Text(p.label) }, tapped(Haptic.SELECT) { close(); onChoice(choice.copy(period = p)) })
             }
-            ChoiceChip(if (choice.turned) "Sideways" else "Upright") { close ->
+            if (!choice.keyboard) ChoiceChip(if (choice.turned) "Sideways" else "Upright") { close ->
                 DropdownMenuItem({ Text("Upright") }, tapped(Haptic.SELECT) { close(); onChoice(choice.copy(turned = false)) })
                 DropdownMenuItem({ Text("Sideways") }, tapped(Haptic.SELECT) { close(); onChoice(choice.copy(turned = true)) })
             }
+        }
+        if (choice.keyboard) {
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = dockInset())) { letters(choice.period) }
+            return@Column
         }
         Box(Modifier.weight(1f).fillMaxWidth().padding(vertical = 12.dp, horizontal = 12.dp), contentAlignment = Alignment.Center) {
             val shape = RoundedCornerShape(28.dp)
@@ -83,17 +95,21 @@ fun HeatmapScreen(choice: HeatChoice, grid: IntArray?, apps: List<String>, scree
                 "No touches here yet", style = MaterialTheme.typography.bodyLarge, color = Color(0xFFE3E3E3), textAlign = TextAlign.Center,
             )
         }
-        Row(Modifier.align(Alignment.CenterHorizontally).padding(bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            val grey = MaterialTheme.colorScheme.onSurfaceVariant
-            Text("Few", style = MaterialTheme.typography.bodySmall, color = grey)
-            Box(Modifier.padding(horizontal = 10.dp).width(170.dp).height(8.dp).background(Brush.horizontalGradient(HeatColours), RoundedCornerShape(4.dp)))
-            Text("Many", style = MaterialTheme.typography.bodySmall, color = grey)
-        }
+        FewToMany(HeatColours, Modifier.align(Alignment.CenterHorizontally).padding(bottom = 12.dp))
         ConnectedButtonGroup(
             listOf("All", "Taps", "Swipes"), choice.kind.ordinal, { onChoice(choice.copy(kind = HeatKind.entries[it])) },
-            Modifier.padding(horizontal = 12.dp),
+            Modifier.padding(horizontal = 12.dp).padding(bottom = dockInset()),
         )
     }
+}
+
+/** What [colours] mean. */
+@Composable
+fun FewToMany(colours: List<Color>, modifier: Modifier) = Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+    val grey = MaterialTheme.colorScheme.onSurfaceVariant
+    Text("Few", style = MaterialTheme.typography.bodySmall, color = grey)
+    Box(Modifier.padding(horizontal = 10.dp).width(170.dp).height(8.dp).background(Brush.horizontalGradient(colours), RoundedCornerShape(4.dp)))
+    Text("Many", style = MaterialTheme.typography.bodySmall, color = grey)
 }
 
 @Composable

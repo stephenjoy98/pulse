@@ -39,6 +39,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
@@ -147,10 +148,10 @@ fun AppIcon(info: AppNames.Info?, size: Dp, modifier: Modifier = Modifier) {
     ) { MaterialIcon(R.drawable.ic_grid_view, null, Modifier.size(size / 2), MaterialTheme.colorScheme.onSurfaceVariant) }
 }
 
-/** A thin bar, filled for [share] of its width; a full one is the highest of its list. */
+/** A thin bar, filled for [share] of its width; a full one is the highest of its list, in its own colour unless [colour] is given. */
 @Composable
-fun Meter(share: Float) = Box(Modifier.padding(vertical = 6.dp).fillMaxWidth().height(5.dp).background(MaterialTheme.colorScheme.surfaceContainerHighest, CircleShape)) {
-    Box(Modifier.fillMaxWidth(share.coerceIn(0f, 1f)).fillMaxHeight().background(if (share >= 1f) HighestColour else BarColour, CircleShape))
+fun Meter(share: Float, colour: Color = if (share >= 1f) HighestColour else BarColour) = Box(Modifier.padding(vertical = 6.dp).fillMaxWidth().height(5.dp).background(MaterialTheme.colorScheme.surfaceContainerHighest, CircleShape)) {
+    Box(Modifier.fillMaxWidth(share.coerceIn(0f, 1f)).fillMaxHeight().background(colour, CircleShape))
 }
 
 /** Whose counts a page shows, under its title, when they're another device's. */
