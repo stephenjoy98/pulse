@@ -14,6 +14,7 @@ number goes up when something you rely on stops working the same way, the second
 
 ### Changed
 
+- A new icon.
 - Records: Overview and Detailed are a menu under Day, Week and Month, with the date beside it. Overview's graphs are on
   cards.
 - Records: a week is now from Monday to Sunday, as in the totals, not the last seven days.

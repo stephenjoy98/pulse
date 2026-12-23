@@ -38,13 +38,13 @@ colour = place(img)
 # Monochrome: the blob as a soft shape, with the two fingertips, their bright rings and the swipe between on top.
 mask = Image.fromarray(((alpha > 0.55) * 95).astype(np.uint8)).filter(ImageFilter.GaussianBlur(3))
 d = ImageDraw.Draw(mask)
-top, bottom = (648, 382), (376, 731)
-for (x, y), radius, width in ((top, 180, 20), (top, 84, 24), (bottom, 84, 24)):
+top, bottom = (648, 293), (376, 641)
+for (x, y), radius, width in ((bottom, 180, 20), (top, 84, 24), (bottom, 84, 24)):
     d.ellipse((x - radius, y - radius, x + radius, y + radius), outline=255, width=width)
 for i in range(400):  # the swipe: a quadratic curve through the picture's own stroke
     t = i / 399
-    x = (1 - t) ** 2 * top[0] + 2 * t * (1 - t) * 612 + t * t * bottom[0]
-    y = (1 - t) ** 2 * top[1] + 2 * t * (1 - t) * 630 + t * t * bottom[1]
+    x = (1 - t) ** 2 * top[0] + 2 * t * (1 - t) * 412 + t * t * bottom[0]
+    y = (1 - t) ** 2 * top[1] + 2 * t * (1 - t) * 393 + t * t * bottom[1]
     d.ellipse((x - 27, y - 27, x + 27, y + 27), fill=255)
 mono = place(Image.merge("RGBA", [Image.new("L", mask.size, 255)] * 3 + [mask]))
 

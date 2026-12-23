@@ -13,7 +13,8 @@ Expressive motion, app-common haptics and tiles, the shared About page and apps 
 - Owner **@stephenjoy98** (Canada). Repo **`stephenjoy98/pulse`**, public, default branch `main`. GPL-3.0-or-later.
   Commit trailers from the session's system reminder; no model names in commits or code.
 - Package `io.github.stephenjoy98.pulse`, single `app` module, APK `pulse-X.Y.Z.apk`. Toolchain as the other apps.
-- **Icon: the user's own picture** `docs/design/logo-source.png` (transparent), unchanged on #101820;
+- **Icon: the user's own picture** `docs/design/logo-source.png` (transparent; the second one, 2026-12-23),
+  unchanged on #101820;
   `tools/make_launcher_icon.py`.
 - Signing: `app/signing/dev.keystore` (pkcs12, alias `dev`, password `pulsedev`), debug and release. SHA-1
   `D0:86:FC:42:E6:D9:3E:EC:F1:B8:F2:0C:24:4F:DA:17:7A:D0:7A:40`.
