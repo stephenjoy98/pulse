@@ -51,6 +51,8 @@ object Demo {
         val letters = HashMap<LetterKey, Int>()
         for (back in 0..9L) {
             val day = Period.startOf(Period.dayOf(now).minusDays(back))
+            for ((key, n) in mapOf("space" to 120, "backspace" to 52, "shift" to 15, "enter" to 9, "," to 4, "." to 17)) letters[LetterKey(day, key)] = (n * random.nextDouble(0.7, 1.3) * part).toInt() + 1
+            for (digit in 0..9) letters[LetterKey(day, "$digit")] = random.nextInt(0, 9)
             often.forEachIndexed { i, c -> letters[LetterKey(day, "$c")] = ((26 - i) * (26 - i) * random.nextDouble(0.1, 0.2) * part).toInt() + 1 }
         }
         counts.add(Batch(1, buckets, letters))

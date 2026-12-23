@@ -152,7 +152,7 @@ fun CountingScreen(connection: Connection.State, counting: Boolean, usageAllowed
             tile {
                 val letters by Prefs.countLetters.collectAsStateWithLifecycle()
                 SettingRow(
-                    R.drawable.ic_text_fields, "Count letters", "How often, never in which order", checked = letters,
+                    R.drawable.ic_text_fields, "Count keys", "How often, never in which order", checked = letters,
                     onChecked = { Prefs.setCountLetters(it); scope.launch { Connection.sendLetterChoice() } },
                 )
             }
@@ -173,7 +173,7 @@ fun PrivacyScreen(open: (Page) -> Unit, onBack: () -> Unit) = SettingsPage("Priv
     val user by Account.user.collectAsStateWithLifecycle()
     SettingsGroup(null) {
         tile { SettingRow(R.drawable.ic_help_outline, "How Pulse counts", "What is kept and what never is", chevron = true, onClick = { open(Page.HOW) }) }
-        tile { SettingRow(R.drawable.ic_shield, "Totals only", "Touches are added up per hour, app and small square of the screen, letters per day. Their order and exact time aren't kept.") }
+        tile { SettingRow(R.drawable.ic_shield, "Totals only", "Touches are added up per hour, app and small square of the screen, keys per day. Their order and exact time aren't kept.") }
         tile { SettingRow(R.drawable.ic_schedule, "By the minute", "When the screen and the charger were on, which app was open and how full the battery was") }
         tile { SettingRow(R.drawable.ic_lock, "Always left out", "The lock screen, and typing in password and PIN boxes") }
         tile {

@@ -215,8 +215,8 @@ fun BackupScreen(onBack: () -> Unit) {
             tile {
                 val letters by Prefs.backupLetters.collectAsStateWithLifecycle()
                 SettingRow(
-                    R.drawable.ic_text_fields, "Include letter counts",
-                    if (letters) "How often you pressed each letter on each day" else "Off: they stay on this phone. The next backup leaves them out.",
+                    R.drawable.ic_text_fields, "Include key counts",
+                    if (letters) "How often you pressed each key on each day" else "Off: they stay on this phone. The next backup leaves them out.",
                     checked = letters, onChecked = { on ->
                         Prefs.setBackupLetters(on)
                         // Every day again, with them or without: turned off, they also go from what's there already.

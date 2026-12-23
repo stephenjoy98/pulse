@@ -18,7 +18,7 @@ Expressive motion, app-common haptics and tiles, the shared About page and apps 
   `tools/make_launcher_icon.py`.
 - Signing: `app/signing/dev.keystore` (pkcs12, alias `dev`, password `pulsedev`), debug and release. SHA-1
   `D0:86:FC:42:E6:D9:3E:EC:F1:B8:F2:0C:24:4F:DA:17:7A:D0:7A:40`.
-- Version only in `gradle.properties` → `appVersion` (currently **0.10.0**), with a CHANGELOG entry.
+- Version only in `gradle.properties` → `appVersion` (currently **0.11.0**), with a CHANGELOG entry.
 
 ## Decisions
 
@@ -74,6 +74,9 @@ Expressive motion, app-common haptics and tiles, the shared About page and apps 
   app. Use teal for keyboard", then "slightly increase the brightness of the unused portion": between the background and the
   card. Overview / Detailed is a dropdown under Day, Week, Month, and Overview's graphs are on cards:
   `style-dropdown-mockup.png`, **approved**. Weeks are Monday to Sunday everywhere in Records.
+- **Percentages and more keys (user, 2026-12-23):** "show the percentage in XX.X% format rather that the numbers", then "build
+  it as 0.11.0 with the extra keys and number keys as well" (`docs/design/percent-and-keys-mockup.png`). In all four spans.
+  Each digit is counted although I advised one total for all: the user's choice. Number pads are left out.
 - Planned: a Basic mode without Shevery (usage access + accessibility, approximate positions).
 
 ## Status
@@ -97,6 +100,9 @@ done early, in 0.3.0.
   `tools/fake_releases.py`, and uses that instead of GitHub throughout: a published beta is offered over the pages.
 - 0.9.0: Totals, `DayTimeline`, battery, app times. Database version 5; the reader's batches have the battery too.
 - 0.10.0: any day, week or month in Records, months, cards, darker greys, teal keyboard also on Heatmap.
+- 0.11.0: percentages, Space, Backspace, Shift, Enter, comma, full stop and digits. Key names are English only (`Keys`).
+  Newer Gboards (Android 17) put parts inside the keys (an empty text in Space, small digits in Q to P): `KeyPage` drops
+  whatever is inside a key. The emulator test notes all key names ("key names" in steps.txt).
 - Sent to the user: 0.3.0 and 0.6.0 (not 0.2.0, 0.4.0 or 0.5.0 on their own).
 - Restore only offers backups of the same model: taking over another phone's id would mix two phones. An app-side test
   against the real Firebase needs a Google account, so sign-in itself is only tested by the user.
@@ -105,7 +111,8 @@ done early, in 0.3.0.
   crashes. 0.1.1 asks the window service (now `touch/Surroundings.kt`), gives up after 20 s and puts Shevery's log of the
   start in Copy report. In the reader's process, expect any system manager to fail on 17: wrap and test it there.
 - CI runs `tools/emulator-smoke.sh` on Android 16 and 17 with the real Shevery; pictures on the branches
-  `ci-screenshots-36` and `ci-screenshots-37.2`.
+  `ci-screenshots-36` and `ci-screenshots-37.2`. Since 0.11.0 in four parts side by side ("pages", "records", "backup",
+  "counting"; user, 2026-12-23: "Why is it taking so long for the build? Can you reduce it?"), without a second try when a check failed.
 - **No multi-colour gradients in graphs:** the battery's one made the Android 16 emulator hang and vanish when Records,
   Detailed opened (2026-12-22; 4 of 4 runs, 0 of 4 with the same colours from a picture). `levelBrush` uses a picture. If an
   emulator vanishes twice at the same step, suspect the page, not GitHub.

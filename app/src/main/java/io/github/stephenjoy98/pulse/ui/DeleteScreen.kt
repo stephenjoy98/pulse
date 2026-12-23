@@ -83,7 +83,7 @@ fun DeleteScreen(onBack: () -> Unit) {
                 if (days.isNotEmpty()) SettingsGroup(null) {
                     tile {
                         SettingRow(R.drawable.ic_delete_sweep, "Delete everything", "All counts of this phone", onClick = {
-                            asked = Asked("Delete everything?", "All touches, letters, app times, screen and charger times and battery levels of this phone are deleted. This can't be undone. " +
+                            asked = Asked("Delete everything?", "All touches, key counts, app times, screen and charger times and battery levels of this phone are deleted. This can't be undone. " +
                                 "Your settings stay, and Pulse goes on counting.") { now -> deleteEverything(now) }
                         })
                     }
@@ -103,7 +103,7 @@ fun DeleteScreen(onBack: () -> Unit) {
                 Entry(info?.name.orEmpty(), touches(n), i, apps.size, { AppIcon(info, 36.dp) }) {
                     asked = Asked(
                         "Delete ${info?.name ?: "this app"}?",
-                        "Its touches and the time in it are deleted, on all days. This can't be undone. Letters and unlocks are kept without their app, so they stay. " +
+                        "Its touches and the time in it are deleted, on all days. This can't be undone. Key counts and unlocks are kept without their app, so they stay. " +
                             "Pulse goes on counting the app; to stop that, use Apps not counted.",
                     ) { now -> deleteApp(app, now) }
                 }

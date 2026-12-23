@@ -9,7 +9,7 @@ import android.widget.LinearLayout
 
 /**
  * A page with one text box and the keyboard open, for the emulator test: a password box with `--ez password true`, a
- * PIN box with `--ez pin true`, else an ordinary one. Debug builds only.
+ * PIN box with `--ez pin true`, a box for numbers with `--ez number true`, else an ordinary one. Debug builds only.
  */
 class FieldsActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -19,6 +19,7 @@ class FieldsActivity : Activity() {
         field.inputType = when {
             intent.getBooleanExtra("password", false) -> InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
             intent.getBooleanExtra("pin", false) -> InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
+            intent.getBooleanExtra("number", false) -> InputType.TYPE_CLASS_NUMBER
             else -> InputType.TYPE_CLASS_TEXT
         }
         setContentView(LinearLayout(this).apply {

@@ -84,18 +84,22 @@ When it lifts, the touch waits for that answer:
 - can't tell whether it's a password box, or asked more than 0.3 s late: counted without its place
 - else added to the totals of (hour, app, turned). Upside down is turned back to upright, ROTATION_270 to ROTATION_90
 
-## How a letter is counted
+## How a key is counted
 
 The kernel only tells where a finger was, so `KeyboardWindow` asks the keyboard for its keys, through the connection
 Android has for UI tests (hidden, but open to the shell). It looks at the keyboard's window only, keeps no label longer
-than one character, and is open for well under a second each time.
+than one character except names of keys like "Space" (`Keys`), and is open for well under a second each time.
 
 - Only taps while a keyboard is open for a box that is known not to be for a password, and not in left-out apps.
-- `LetterCounter` asks again for another box, after 10 minutes, and after a key that isn't a letter, until it has seen
+- Counted are letters, digits and the `Keys`, stored in `letters` by the letter, the digit or the key's name. `KeyPage` drops
+  what only looks like one: suggestions (too wide, or above the keys), and digits that aren't ten in a row, as on a number
+  pad, where PINs, codes and card numbers are typed.
+- `LetterCounter` asks again for another box, after 10 minutes, and after a key that isn't a letter or digit, until it has seen
   that this key changes nothing. In doubt a tap isn't counted.
 - Added up per day of the phone's time zone, without app or hour, and written in alphabetical order.
-- Nothing before the person closed "How Pulse counts" (`Prefs.howShown`) or with "Count letters" off
-  (`Connection.sendLetterChoice`).
+- Nothing before the person closed "How Pulse counts" (`Prefs.howShown`) or with "Count keys" off
+  (`Connection.sendLetterChoice`). When something new is counted, rename `HOW_SHOWN` in `Prefs`, so the page is shown
+  again first.
 - In the backup only with `Prefs.backupLetters`. Changing it uploads every day again, so turning it off removes them.
 
 Shevery needs `com.hamondev.shevery.permission.PRIVILEGED_API` in the manifest: it serves apps that only ask for

@@ -255,7 +255,7 @@ private fun App(requested: String?, onHandled: () -> Unit) {
     }
     // A Surface, not only a background: it also makes text and icons on pages without a Scaffold readable in the dark.
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-      // Before anything else, once: also for someone who updates, as letters are new to them.
+      // Before anything else, once: also for someone who updates, as more keys are new to them.
       if (!howShown) HowScreen(onBack = null, onDone = { Prefs.setHowShown(); scope.launch { Connection.sendLetterChoice() } })
       else Box {
         PredictiveBackPages(

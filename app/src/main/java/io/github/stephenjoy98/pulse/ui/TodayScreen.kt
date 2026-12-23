@@ -84,7 +84,7 @@ fun TodayScreen(
                 BarChart(Bars("Hour by hour", Bars.HOURS, today.hours, Bars.busiest(today.hours)), onReport)
                 val countLetters by Prefs.countLetters.collectAsStateWithLifecycle()
                 if (today.letters > 0 || countLetters) Card(Modifier.fillMaxWidth()) {
-                    SettingRow(R.drawable.ic_text_fields, "Keyboard", "${number(today.letters)} ${if (today.letters == 1) "letter" else "letters"} pressed", chevron = true, onClick = onKeyboard)
+                    SettingRow(R.drawable.ic_text_fields, "Keyboard", "${number(today.letters)} ${if (today.letters == 1) "key" else "keys"} pressed", chevron = true, onClick = onKeyboard)
                 }
                 if (today.devices.isNotEmpty()) ByDevice(today, usageAllowed, onDevice)
                 if (today.apps.isNotEmpty()) MostTouched(today, onApp)

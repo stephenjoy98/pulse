@@ -68,8 +68,9 @@ class KeyboardWindow {
         val label = (node.contentDescription ?: node.text)?.toString()
         if (label != null && node.isVisibleToUser) {
             val r = Rect().also(node::getBoundsInScreen)
-            // The strip above the keys suggests words that tell what's being typed, so only single characters are kept.
-            into += Key(if (label.codePointCount(0, label.length) == 1) label else "", r.left, r.top, r.right, r.bottom)
+            // The strip above the keys suggests words that tell what's being typed, so only single characters are kept, and
+            // names like "Space". KeyPage drops those that are suggestions.
+            into += Key(if (label.codePointCount(0, label.length) == 1 || Keys.of(label) != null) label else "", r.left, r.top, r.right, r.bottom)
         }
         for (i in 0 until node.childCount) node.getChild(i)?.let { collect(it, into, depth + 1) }
     }
