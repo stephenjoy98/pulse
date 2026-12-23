@@ -8,7 +8,7 @@ number goes up when something you rely on stops working the same way, the second
 ### Changed
 
 - Hour by hour: the week's squares are in one colour, orange, from few to many touches, with a bar below that says so. The
-  same in the PDF.
+  PDF uses the same orange.
 
 ## [0.11.0] - 2026-12-23
 
