@@ -77,7 +77,7 @@ private val FEATURES = listOf(
     R.drawable.ic_emoji_events to "Records: your busiest day and hour, and finger travel, screen time and unlocks by day, week, month, year and of all time",
     R.drawable.ic_smartphone to "The screen, the charger and the battery on any day, week or month: pick it from a calendar or drag back; pinch a day, or hold to see the time and the app that was open",
     R.drawable.ic_description to "A report by the hour, day, week or month, to save or share as CSV or PDF",
-    R.drawable.ic_text_fields to "How often you press each letter, per day, never in which order",
+    R.drawable.ic_text_fields to "How often you press each letter, digit and other key, per day, never in which order",
     R.drawable.ic_shield to "Keeps totals per hour, never the order of touches; the lock screen and password boxes are left out",
     R.drawable.ic_delete to "Deletes a day, an app or everything when you want it gone, also from your backup",
     R.drawable.ic_backup to "Backs up to your Google account by itself, and brings your counts back after reinstalling",

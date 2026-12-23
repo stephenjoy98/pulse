@@ -3,6 +3,19 @@
 Everything that changes in Pulse, newest first. Versions follow [Semantic Versioning](https://semver.org): the first
 number goes up when something you rely on stops working the same way, the second for new features, the third for fixes.
 
+## [0.11.0] - 2026-12-23
+
+### Added
+
+- Keyboard: Space, Backspace, Shift, Enter, comma, full stop and the digits are counted too, from this version on. Like
+  letters: only the number per day, never the order or the app, and nothing in password boxes. Number pads are left out,
+  as PINs, codes and card numbers are mostly typed there.
+
+### Changed
+
+- Keyboard: each key shows its share of all keys pressed, like 12.2%, instead of a number.
+- How Pulse counts opens once more, as more is counted. No key is counted until you have closed it.
+
 ## [0.10.0] - 2026-12-23
 
 ### Added

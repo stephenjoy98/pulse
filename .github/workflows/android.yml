@@ -120,9 +120,9 @@ jobs:
       fail-fast: false
       matrix:
         api: ["36", "37.2"]
-    timeout-minutes: 50
-    permissions:
-      contents: write
+        # Side by side, each on an emulator of its own: one after the other they take about 25 minutes.
+        part: [pages, records, backup, counting]
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v5
         with:
@@ -135,6 +135,7 @@ jobs:
 
       # The real Shevery, so the test covers the whole way: connect, allow, start the reader, count.
       - name: Download Shevery
+        if: matrix.part == 'counting'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -151,6 +152,7 @@ jobs:
 
       # A Firebase of its own for the backup test, with the real firestore.rules and nothing of the real project.
       - name: Start the Firebase emulators
+        if: matrix.part == 'backup'
         run: |
           export JAVA_HOME="$JAVA_HOME_21_X64" PATH="$JAVA_HOME_21_X64/bin:$PATH"
           nohup npx --yes firebase-tools@14 emulators:start --only auth,firestore --project demo-pulse > firebase.log 2>&1 &
@@ -158,7 +160,7 @@ jobs:
           cat firebase.log; exit 1
 
       # Downloading the emulator sometimes fails on GitHub's side ("unknown archive"), so a failed run is tried
-      # once more; a second failure (a crash both times, say) fails the job.
+      # once more. Not when the test got to its end (the file "finished"): what it found then is real.
       - name: Run on the emulator
         id: emu
         continue-on-error: true
@@ -170,7 +172,12 @@ jobs:
           profile: pixel_6
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: bash tools/emulator-smoke.sh "$(find apk -name app-debug.apk | head -n1)" "${{ needs.build.outputs.version }}" emulator-output "$(ls shevery/*.apk | grep -v debug | head -n1)"
+          script: bash tools/emulator-smoke.sh "$(find apk -name app-debug.apk | head -n1)" "${{ needs.build.outputs.version }}" emulator-output "$(ls shevery/*.apk 2> /dev/null | grep -v debug | head -n1)" ${{ matrix.part }}
+
+      - name: Stop if a check failed
+        if: steps.emu.outcome == 'failure'
+        run: |
+          if [ -e emulator-output/finished ]; then grep -E '^[A-Z ]+: |^MISSING' emulator-output/steps.txt; exit 1; fi
 
       - name: Run on the emulator (second try)
         if: steps.emu.outcome == 'failure'
@@ -182,13 +189,42 @@ jobs:
           profile: pixel_6
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: rm -rf emulator-output && bash tools/emulator-smoke.sh "$(find apk -name app-debug.apk | head -n1)" "${{ needs.build.outputs.version }}" emulator-output "$(ls shevery/*.apk | grep -v debug | head -n1)"
+          script: rm -rf emulator-output && bash tools/emulator-smoke.sh "$(find apk -name app-debug.apk | head -n1)" "${{ needs.build.outputs.version }}" emulator-output "$(ls shevery/*.apk 2> /dev/null | grep -v debug | head -n1)" ${{ matrix.part }}
 
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: emulator-${{ needs.build.outputs.version }}-android-${{ matrix.api }}
+          name: emulator-${{ matrix.api }}-${{ matrix.part }}
           path: emulator-output
+
+  # The pictures and notes of all parts together, on a branch for each Android version.
+  pictures:
+    needs: [build, emulator]
+    if: always() && needs.build.result == 'success' && github.ref != 'refs/heads/main'
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        api: ["36", "37.2"]
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: emulator-${{ matrix.api }}-*
+          path: parts
+
+      # The notes, logs and lists of missing buttons have the same names in each part.
+      - name: Put the parts together
+        run: |
+          mkdir -p emulator-output parts
+          for part in pages records backup counting; do
+            dir="parts/emulator-${{ matrix.api }}-$part"
+            [ -d "$dir" ] || { echo "$part: no output" >> emulator-output/steps.txt; continue; }
+            cp "$dir"/*.png emulator-output/ 2> /dev/null || true
+            mkdir -p "emulator-output/$part"
+            find "$dir" -maxdepth 1 -type f ! -name '*.png' -exec cp {} "emulator-output/$part/" \;
+            { echo "== $part"; cat "$dir/steps.txt"; } >> emulator-output/steps.txt
+          done
 
       # One commit, replaced each run, so the latest screenshots can be fetched with git.
       - name: Publish to the ci-screenshots branch

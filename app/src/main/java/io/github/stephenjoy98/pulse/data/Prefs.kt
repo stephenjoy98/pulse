@@ -46,7 +46,7 @@ object Prefs {
     val notCounted: StateFlow<Set<String>> = _notCounted
 
     private val _countLetters = MutableStateFlow(true)
-    /** Whether to count which letters are pressed. Nothing is, until the person has seen how ([howShown]). */
+    /** Whether to count which keys are pressed: letters, digits and a few more. Nothing is, until the person has seen how ([howShown]). */
     val countLetters: StateFlow<Boolean> = _countLetters
     private val _backupLetters = MutableStateFlow(false)
     val backupLetters: StateFlow<Boolean> = _backupLetters
@@ -57,6 +57,9 @@ object Prefs {
     /** How Records draws the screen and the charger: in detail, or as an overview. */
     val detailedGraphs: StateFlow<Boolean> = _detailedGraphs
     private val _howShown = MutableStateFlow(false)
+    /** Another name whenever more is counted, so the page is shown again before that begins: "how_shown" was for letters alone. */
+    private const val HOW_SHOWN = "how_shown_keys"
+
     /** Whether "How Pulse counts" was shown and closed. */
     val howShown: StateFlow<Boolean> = _howShown
 
@@ -76,7 +79,7 @@ object Prefs {
         _backupLetters.value = prefs.getBoolean("backup_letters", false)
         _backupTimes.value = prefs.getBoolean("backup_times", false)
         _detailedGraphs.value = prefs.getBoolean("detailed_graphs", false)
-        _howShown.value = prefs.getBoolean("how_shown", false)
+        _howShown.value = prefs.getBoolean(HOW_SHOWN, false)
         _notCounted.value = prefs.getStringSet("not_counted", null)?.toSet().orEmpty()
     }
 
@@ -118,7 +121,7 @@ object Prefs {
     fun setBackupLetters(v: Boolean) { _backupLetters.value = v; prefs.edit().putBoolean("backup_letters", v).apply() }
     fun setBackupTimes(v: Boolean) { _backupTimes.value = v; prefs.edit().putBoolean("backup_times", v).apply() }
     fun setDetailedGraphs(v: Boolean) { _detailedGraphs.value = v; prefs.edit().putBoolean("detailed_graphs", v).apply() }
-    fun setHowShown() { _howShown.value = true; prefs.edit().putBoolean("how_shown", true).apply() }
+    fun setHowShown() { _howShown.value = true; prefs.edit().putBoolean(HOW_SHOWN, true).apply() }
     fun setCounting(v: Boolean) { _counting.value = v; prefs.edit().putBoolean("counting", v).apply() }
     fun setTheme(v: ThemeMode) { _theme.value = v; prefs.edit().putString("theme", v.name).apply() }
     fun setDynamicColor(v: Boolean) { _dynamicColor.value = v; prefs.edit().putBoolean("dynamic_color", v).apply() }

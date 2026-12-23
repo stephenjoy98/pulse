@@ -6,13 +6,19 @@
 # The backup is tested against Firebase's own emulators, which have to run on this computer (see the workflow):
 #   npx firebase-tools emulators:start --only auth,firestore --project demo-pulse
 #
-#   tools/emulator-smoke.sh <debug.apk> <version> [output dir] [shevery.apk]
+#   tools/emulator-smoke.sh <debug.apk> <version> [output dir] [shevery.apk] [part]
+#
+# A part ("pages", "records", "backup" or "counting") tests only that, so CI can run them side by side on emulators of
+# their own. Without one, everything is tested.
 set -uo pipefail
 
 APK=$1
 VERSION=$2
 OUT=${3:-emulator-output}
 SHEVERY=${4:-}
+PART=${5:-all}
+case "$PART" in all|pages|records|backup|counting) ;; *) echo "No such part: $PART"; exit 2 ;; esac
+part() { [ "$PART" = all ] || [ "$PART" = "$1" ]; }
 PKG=io.github.stephenjoy98.pulse
 mkdir -p "$OUT"
 NOTES="$OUT/steps.txt"
@@ -67,11 +73,13 @@ tap() {
     local mode=$1 label=$2 xy="" try
     alive
     for try in 1 2 3 4 5 6; do
-    dismiss_system_dialogs
+    # A slow emulator can take a swipe for one that pulls the notifications down over the app.
     # A failed dump would leave the previous tree behind; start from none.
-    adb shell rm -f /sdcard/ui.xml; rm -f "$OUT/.ui.xml"
-    adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1
+    sleep 0.7
+    rm -f "$OUT/.ui.xml"
+    adb shell "cmd statusbar collapse; rm -f /sdcard/ui.xml; uiautomator dump /sdcard/ui.xml" > /dev/null 2>&1
     adb pull /sdcard/ui.xml "$OUT/.ui.xml" > /dev/null 2>&1
+    if grep -q "isn't responding\|keeps stopping" "$OUT/.ui.xml" 2> /dev/null; then dismiss_system_dialogs; continue; fi
     xy=$(python3 -I - "$OUT/.ui.xml" "$mode" "$label" <<'PY'
 import re, sys, xml.etree.ElementTree as ET
 path, mode, label = sys.argv[1:4]
@@ -196,7 +204,7 @@ page_back() {
     shot "$2" 0
 }
 
-note "Pulse $VERSION on Android $(adb shell getprop ro.build.version.release | tr -d '\r')"
+note "Pulse $VERSION, $PART, on Android $(adb shell getprop ro.build.version.release | tr -d '\r')"
 adb install -r "$APK" | tee -a "$NOTES"
 adb logcat -c
 # What the device is called in Pulse, so the pictures and the taps below know it.
@@ -216,11 +224,16 @@ adb shell input swipe 540 1900 540 700 400; shot 00-how-lower 1
 tap text "Got it"
 shot 01-not-connected 2
 adb shell input keyevent KEYCODE_BACK
+if part pages || part records || part backup; then
 # The pages with ten made-up days in them.
 adb shell appops set "$PKG" GET_USAGE_STATS allow
 adb shell am start -W -n "$PKG/.data.DemoActivity" > /dev/null
 adb shell am start -W -n "$PKG/.ui.MainActivity" > /dev/null
-shot 02-today 6
+sleep 3
+fi
+
+if part pages; then
+shot 02-today 3
 adb shell input swipe 540 1900 540 700 400
 shot 03-today-lower 2
 tap desc "Heatmap"
@@ -307,6 +320,9 @@ tap desc "Back"; sleep 1
 tap text "Month"; tap text "YouTube"
 shot 07g-app-month 4
 tap desc "Back"; sleep 1
+fi
+
+if part records; then
 tap desc "Records"
 shot 07h-records 3
 # Totals: per day, held, dragged back, and the other spans.
@@ -380,8 +396,11 @@ tap desc "Records"; shot 09b-records-light 3
 tap desc "Heatmap"; tap text "Keyboard"; shot 09c-keyboard-light 3
 tap text "Screen"; tap desc "Today"
 
+fi
+
 # Backup, other devices and restoring, with a made-up person in the Firebase emulators.
-if curl -s -o /dev/null http://127.0.0.1:8080/; then
+if ! part backup; then :
+elif curl -s -o /dev/null http://127.0.0.1:8080/; then
     adb shell cmd uimode night yes
     cloud() { # Runs a step of CloudTestActivity and prints its answer.
         adb logcat -c
@@ -419,7 +438,7 @@ if curl -s -o /dev/null http://127.0.0.1:8080/; then
         note "letters in the backup: $n, expected $1"; [ "$n" = "$1" ] || FAILED=1
     }
     uploaded 0
-    tap text "Include letter counts"; sleep 2; tap text "Back up now"; uploaded "$LETTERS"
+    tap text "Include key counts"; sleep 2; tap text "Back up now"; uploaded "$LETTERS"
     # The same for when the screen and the charger were on.
     TIMES=$(cloud times | sed 's/.*: //')
     [ "${TIMES:-0}" -gt 0 ] 2> /dev/null || { note "TIMES: none on the phone, so this tests nothing"; FAILED=1; }
@@ -477,7 +496,7 @@ if curl -s -o /dev/null http://127.0.0.1:8080/; then
     N=$(cloud apps-battery | sed 's/.*: //'); note "app times and battery after restoring: $N, before $MORE"
     [ "$N" -ge "$MORE" ] 2> /dev/null || { note "RESTORE: app times or battery are missing"; FAILED=1; }
     # Turned off again, they go from the backup too.
-    tap text "Include letter counts"; sleep 2; tap text "Back up now"; uploaded 0
+    tap text "Include key counts"; sleep 2; tap text "Back up now"; uploaded 0
     # Deleting an app, a day and everything, on the phone and then in the backup.
     count() { cloud "$1" | sed 's/.*: //'; }
     tap desc "Back"; sleep 1; tap desc "Back"; sleep 1
@@ -504,6 +523,7 @@ else
     note "CLOUD: the Firebase emulators aren't running, so the backup wasn't tested"; FAILED=1
 fi
 
+if part backup; then
 # Updating from within Pulse: the made-up GitHub offers this same APK as a newer version.
 updated() { adb shell dumpsys package "$PKG" | tr -d '\r' | sed -n 's/.*lastUpdateTime=//p' | head -n1; }
 adb shell am force-stop "$PKG"
@@ -523,7 +543,9 @@ note "installed $BEFORE, after updating $AFTER"
 adb shell am start -W -n "$PKG/.ui.MainActivity" > /dev/null
 shot 19l-updated 4
 adb shell setprop debug.pulse.releases http://10.0.2.2:8091/none
+fi
 
+if part counting; then
 adb shell pm clear "$PKG" > /dev/null
 adb shell appops set "$PKG" GET_USAGE_STATS default
 
@@ -546,9 +568,12 @@ adb shell input keyevent KEYCODE_BACK; sleep 1 # the sheet that opens on a new p
 # On the "finger travel" card, which does nothing.
 taps 3 180 1230
 press 300 1800 1; for y in 1600 1400 1200 1000 800; do press 300 $y 1; done; press 300 800 0; sleep 1
-# Typing: two keys in an ordinary box count, in a password or PIN box they don't.
+# Typing: keys in an ordinary box count, in a password or PIN box they don't, and on a number pad only as taps.
 adb shell dumpsys battery unplug; UNPLUGGED=$SECONDS
 field plain; shot 10-typing 1; taps 2 540 1900
+# Space, Delete, "?123" (only a tap) and then the 1 on the page with the digits, where the Q was.
+taps 1 590 2196; taps 1 995 2040; taps 1 85 2196; sleep 1; shot 10b-digits 0; taps 1 60 1730
+field number; shot 10c-number-pad 0; taps 1 540 1900
 field password; taps 2 540 1900
 field pin; taps 2 540 1900
 # The PIN box is gone: the home screen counts again.
@@ -573,15 +598,15 @@ adb shell dumpsys battery reset
 sed 's/^/reader: /' "$OUT/reader.txt" | tee -a "$NOTES"
 tr -d '\r' < "$OUT/reader.txt" > "$OUT/.reader"
 expect() { grep -q "^$1" "$OUT/.reader" || { note "WRONG COUNT: expected \"$1\""; FAILED=1; }; }
-expect 'taps: 6$'
+expect 'taps: 11$'
 # Off the charger halfway through.
 grep -qE '^charger: (on=[0-9]+ )?off=[1-9]' "$OUT/.reader" || { note "CHARGER: expected off at the end"; FAILED=1; }
-# The two in the ordinary box, none in the others.
-expect 'letters: g=2$'
+# Those in the ordinary box, none in the others.
+expect 'letters: 1=1 backspace=1 g=2 space=1$'
 expect 'swipes: 1$'
 expect 'passwordsOut: 4$'
 expect 'lockedOut: 2$'
-expect "app: $PKG sideways false taps 5 swipes 1$"
+expect "app: $PKG sideways false taps 10 swipes 1$"
 expect 'app: .*launcher.* taps 1 '
 
 # The whole way through Shevery.
@@ -638,7 +663,7 @@ if [ -n "$SHEVERY" ]; then
     taps 2 540 1900; sleep 5
     shot 25b-typed 1
     adb shell input keyevent KEYCODE_BACK; sleep 1; tap desc "Close search"; sleep 1; tap desc "Today"
-    shows "2 letters pressed" || { note "LETTERS: expected 2 on Today"; FAILED=1; }
+    shows "2 keys pressed" || { note "LETTERS: expected 2 on Today"; FAILED=1; }
     tap text "Keyboard"; shot 25c-keyboard 3; tap desc "Back"; sleep 1
     # An app that's left out: two taps in it don't count, and one on the home screen after that does.
     adb shell input swipe 540 1900 540 700 400; sleep 1
@@ -656,10 +681,13 @@ if [ -n "$SHEVERY" ]; then
     shot 28-others-count 8
     [ -n "$(centre_of "8 taps")" ] || { note "LEFT OUT: expected 8 taps, as other apps still count"; FAILED=1; }
 fi
+fi
 
 adb logcat -d > "$OUT/logcat.txt"
 adb logcat -d -b crash > "$OUT/crash.txt"
 rm -f "$OUT/.net" "$OUT/.window" "$OUT/.ops" "$OUT/.ui.xml" "$OUT/.reader"
+# It got to the end, so failing again would only take longer: CI tries once more only without this.
+touch "$OUT/finished"
 if grep -q "Process: $PKG" "$OUT/crash.txt"; then note "CRASH: see crash.txt"; exit 1; fi
 if ! adb shell pidof "$PKG" > /dev/null; then note "The app isn't running at the end of the test"; exit 1; fi
 [ "$FAILED" = 0 ] && note "Passed"
