@@ -18,6 +18,14 @@ Expressive motion, app-common haptics and tiles, the shared About page and apps 
   `tools/make_launcher_icon.py`.
 - Signing: `app/signing/dev.keystore` (pkcs12, alias `dev`, password `pulsedev`), debug and release. SHA-1
   `D0:86:FC:42:E6:D9:3E:EC:F1:B8:F2:0C:24:4F:DA:17:7A:D0:7A:40`.
+- **Fast CI and progress in chat (user, 2026-12-24: "Apply the same CI setup to all other apps and all chats in the
+  future")**: the workflow follows app-common's `docs/CI.md`: `build` (debug only on branches, release too on main) ‖
+  `unit-tests` ‖ the emulator smoke test as a matrix of suites (pages, records, backup, counting, each on Android 16 and 17; `tools/emulator-smoke.sh <apk> <version>
+  <out> <suite>`, `all` runs every one) on a cached emulator snapshot → `pictures` merges them onto ci-screenshots-<API>
+  (steps.txt has a section per suite); `publish` on main after build + unit-tests. Docs-only pushes skip the emulator,
+  a newer push cancels an older branch run, gradle.properties turns on the build and configuration caches. New taps go
+  in the suite they belong to. Every progress update in chat starts with `▰▰▰▰▰▰▰▰▰▱▱▱▱▱▱▱ 57% · about 4 min left`
+  (CI: `python3 -I app-common/tools/ci_progress.py <owner/repo> <branch>`).
 - Version only in `gradle.properties` → `appVersion` (currently **0.13.0**), with a CHANGELOG entry.
 
 ## Decisions
