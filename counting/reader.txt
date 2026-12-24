@@ -1,0 +1,31 @@
+reading
+appUnknown: 0
+error: null
+heldMs: 48
+keyReadMs: 1141
+keyReads: 5
+keysSilent: 1
+letters: 6
+lockUnknown: 0
+lockedOut: 2
+longPresses: 0
+metres: 0.06047471227645874
+mostFingers: 1
+overflows: 0
+passwordUnknown: 0
+passwordsOut: 4
+reports: 24
+running: false
+screens: 11 virtio_input_multi_touch_1 /dev/input/event2 x 0..32767 y 0..32767
+swipes: 1
+taps: 12
+uid: 2000
+waiting: 2
+lookups: 17 in 154 ms
+letters: 1=1 backspace=1 g=2 q=1 space=1
+charger: off=2
+battery: 100%
+app: io.github.stephenjoy98.pulse sideways false taps 11 swipes 1
+tap squares: (11,79)=3, (6,108)=1, (3,112)=1, (35,123)=3, (66,132)=1, (5,142)=1, (39,142)=1
+app: com.google.android.apps.nexuslauncher sideways false taps 1 swipes 0
+tap squares: (35,81)=1

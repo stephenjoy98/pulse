@@ -1,0 +1,77 @@
+Pulse 0.13.0, pages, on Android 16
+Performing Streamed Install
+Success
+Starting: Intent { cmp=io.github.stephenjoy98.pulse/.ui.MainActivity }
+Status: ok
+LaunchState: COLD
+Activity: io.github.stephenjoy98.pulse/.ui.MainActivity
+TotalTime: 4357
+WaitTime: 4364
+Complete
+screenshot 00-how
+screenshot 00-how-lower
+tapped text "Got it" at 540 2237
+screenshot 01-not-connected
+screenshot 02-today
+screenshot 03-today-lower
+tapped desc "Heatmap" at 382 2221
+screenshot 04-heatmap
+tapped text "Swipes" at 881 2043
+screenshot 05-heatmap-swipes
+tapped text "All" at 200 2043
+tapped text "Upright" at 805 443
+tapped text "Sideways" at 824 715
+screenshot 06-heatmap-sideways
+tapped text "All apps" at 197 443
+screenshot 07-heatmap-apps
+tapped text "Keyboard" at 795 284
+screenshot 07a-heatmap-keyboard
+tapped text "Screen" at 285 284
+tapped desc "Today" at 224 2221
+tapped text "Hour by hour" at 375 425
+screenshot 07j-report
+tapped desc "Earlier week" at 812 699
+screenshot 07k-report-earlier
+tapped desc "Later week" at 938 699
+tapped desc "Share" at 1006 147
+screenshot 07l-report-share
+tapped text "Save as PDF" at 836 1983
+tapped text "SAVE" at 927 2274
+screenshot 07m-report-end
+tapped text "Save as CSV" at 318 1983
+tapped text "SAVE" at 927 2274
+report: the CSV has 666846 touches, Pulse has 666846
+tapped text "Day" at 413 525
+screenshot 07n-report-day
+tapped text "Month" at 923 525
+screenshot 07o-report-month
+tapped desc "Back" at 74 147
+tapped text "Keyboard" at 271 952
+screenshot 07p-keyboard
+tapped text "All" at 923 525
+screenshot 07q-keyboard-lower
+tapped text "How Pulse counts" at 355 2216
+screenshot 07r-how
+tapped desc "Back" at 74 147
+tapped desc "Back" at 74 147
+tapped desc "Apps" at 540 2221
+screenshot 07b-apps
+tapped text "Time" at 357 684
+screenshot 07c-apps-time
+tapped text "Per minute" at 593 684
+screenshot 07c-apps-per-minute
+tapped text "Opened" at 851 684
+screenshot 07c-apps-opened
+tapped text "Touches" at 143 684
+tapped desc "Search" at 880 147
+screenshot 07d-apps-search
+tapped desc "Close search" at 880 147
+tapped text "Chrome" at 298 848
+screenshot 07e-app
+screenshot 07f-app-lower
+tapped desc "Back" at 74 147
+tapped text "Month" at 668 525
+tapped text "YouTube" at 306 1099
+screenshot 07g-app-month
+tapped desc "Back" at 74 147
+Passed
