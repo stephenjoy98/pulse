@@ -1,0 +1,108 @@
+Pulse 0.13.0, counting, on Android 17
+Performing Streamed Install
+Success
+Starting: Intent { cmp=io.github.stephenjoy98.pulse/.ui.MainActivity }
+Status: ok
+LaunchState: COLD
+Activity: io.github.stephenjoy98.pulse/.ui.MainActivity
+TotalTime: 6004
+WaitTime: 6028
+Complete
+screenshot 00-how
+screenshot 00-how-lower
+tapped text "Got it" at 540 2237
+screenshot 01-not-connected
+tapped text "Got it" at 540 2237
+screenshot 10-typing
+key names, letters: "Open features menu" [5,1517][115,1633], "This app does not support images here" [140,1517][300,1633], "This app does not support images here" [300,1517][460,1633], "Clipboard" [460,1517][620,1633], "Settings" [620,1517][780,1633], "Theme settings" [780,1517][940,1633], "Use voice typing" [965,1517][1075,1633], "q" [5,1654][112,1808], "q" [12,1654][105,1777], "1" [88,1654][105,1699], "w" [112,1654][219,1808], "w" [119,1654][212,1777], "2" [192,1654][212,1699], "e" [219,1654][326,1808], "e" [226,1654][319,1777], "3" [298,1654][319,1699], "r" [326,1654][433,1808], "r" [333,1654][426,1777], "4" [404,1654][426,1699], "t" [433,1654][540,1808], "t" [440,1654][533,1777], "5" [512,1654][533,1699], "y" [540,1654][647,1808], "y" [547,1654][640,1777], "6" [619,1654][640,1699], "u" [647,1654][754,1808], "u" [654,1654][747,1777], "7" [727,1654][747,1699], "i" [754,1654][861,1808], "i" [761,1654][854,1777], "8" [833,1654][854,1699], "o" [861,1654][968,1808], "o" [868,1654][961,1777], "9" [940,1654][961,1699], "p" [968,1654][1075,1808], "p" [975,1654][1068,1777], "0" [1044,1654][1068,1699], "a" [5,1808][165,1963], "a" [66,1808][158,1932], "s" [165,1808][272,1963], "s" [172,1808][265,1932], "d" [272,1808][379,1963], "d" [279,1808][372,1932], "f" [379,1808][486,1963], "f" [386,1808][479,1932], "g" [486,1808][593,1963], "g" [493,1808][586,1932], "h" [593,1808][700,1963], "h" [600,1808][693,1932], "j" [700,1808][807,1963], "j" [707,1808][800,1932], "k" [807,1808][914,1963], "k" [814,1808][907,1932], "l" [914,1808][1075,1963], "l" [921,1808][1014,1932], "Shift" [5,1963][165,2118], "z" [165,1963][272,2118], "z" [172,1963][265,2087], "x" [272,1963][379,2118], "x" [279,1963][372,2087], "c" [379,1963][486,2118], "c" [386,1963][479,2087], "v" [486,1963][593,2118], "v" [493,1963][586,2087], "b" [593,1963][700,2118], "b" [600,1963][693,2087], "n" [700,1963][807,2118], "n" [707,1963][800,2087], "m" [807,1963][914,2118], "m" [814,1963][907,2087], "Delete" [914,1963][1075,2118], "Symbol keyboard" [5,2118][165,2274], "?123" [35,2149][135,2212], "," [165,2118][272,2274], "," [214,2150][223,2227], "Emoji button" [272,2118][379,2274], "Space" [379,2118][807,2274], "Period" [807,2118][914,2274], "." [857,2150][864,2227], "Done" [914,2118][1075,2274], "Back" [21,2274][204,2400]
+screenshot 10b-digits
+key names, digits: "Open features menu" [5,1517][115,1633], "ggq" [115,1517][387,1633], "ggq" [115,1517][387,1633], "how" [387,1517][693,1633], "how" [387,1517][693,1633], "go" [693,1517][965,1633], "go" [693,1517][965,1633], "Use voice typing" [965,1517][1075,1633], "1" [5,1654][112,1808], "1" [12,1654][105,1777], "2" [112,1654][219,1808], "2" [119,1654][212,1777], "3" [219,1654][326,1808], "3" [226,1654][319,1777], "4" [326,1654][433,1808], "4" [333,1654][426,1777], "5" [433,1654][540,1808], "5" [440,1654][533,1777], "6" [540,1654][647,1808], "6" [547,1654][640,1777], "7" [647,1654][754,1808], "7" [654,1654][747,1777], "8" [754,1654][861,1808], "8" [761,1654][854,1777], "9" [861,1654][968,1808], "9" [868,1654][961,1777], "0" [968,1654][1075,1808], "0" [975,1654][1068,1777], "@" [5,1808][112,1963], "@" [12,1808][105,1932], "Number sign" [112,1808][219,1963], "#" [119,1808][212,1932], "Dollar sign" [219,1808][326,1963], "$" [226,1808][319,1932], "underline" [326,1808][433,1963], "_" [333,1808][426,1932], "Ampersand" [433,1808][540,1963], "&" [440,1808][533,1932], "Dash" [540,1808][647,1963], "-" [547,1808][640,1932], "Plus" [647,1808][754,1963], "+" [654,1808][747,1932], "Left parenthesis" [754,1808][861,1963], "(" [761,1808][854,1932], "Right parenthesis" [861,1808][968,1963], ")" [868,1808][961,1932], "slash" [968,1808][1075,1963], "/" [975,1808][1068,1932], "More symbols" [5,1963][165,2118], "*" [165,1963][272,2118], "*" [172,1963][265,2087], """ [272,1963][379,2118], """ [279,1963][372,2087], "Apostrophe" [379,1963][486,2118], "'" [386,1963][479,2087], "Colon" [486,1963][593,2118], ":" [493,1963][586,2087], "Semicolon" [593,1963][700,2118], ";" [600,1963][693,2087], "Exclamation" [700,1963][807,2118], "!" [707,1963][800,2087], "Question mark" [807,1963][914,2118], "?" [814,1963][907,2087], "Delete" [914,1963][1075,2118], "Letter keyboard" [5,2118][165,2274], "ABC" [37,2144][133,2217], "," [165,2118][272,2274], "," [213,2140][224,2227], "Digit keyboard" [272,2118][379,2274], "Space" [379,2118][807,2274], "Period" [807,2118][914,2274], "." [856,2140][865,2227], "Done" [914,2118][1075,2274], "Back" [21,2274][204,2400]
+screenshot 10c-number-pad
+Pin set to '1234'
+screenshot 11-locked
+Lock credential cleared
+reader: reading
+reader: appUnknown: 0
+reader: error: null
+reader: heldMs: 62
+reader: keyReadMs: 3191
+reader: keyReads: 5
+reader: keysSilent: 1
+reader: letters: 6
+reader: lockUnknown: 0
+reader: lockedOut: 2
+reader: longPresses: 0
+reader: metres: 0.06047471227645874
+reader: mostFingers: 1
+reader: overflows: 0
+reader: passwordUnknown: 0
+reader: passwordsOut: 4
+reader: reports: 24
+reader: running: false
+reader: screens: 11 virtio_input_multi_touch_11 /dev/input/event12 x 0..32767 y 0..32767
+reader: swipes: 1
+reader: taps: 12
+reader: uid: 2000
+reader: waiting: 2
+reader: lookups: 17 in 344 ms
+reader: letters: 1=1 backspace=1 g=2 q=1 space=1
+reader: charger: off=2
+reader: battery: 100%
+reader: app: io.github.stephenjoy98.pulse sideways false taps 11 swipes 1
+reader: tap squares: (11,79)=3, (6,108)=1, (3,112)=1, (35,123)=3, (66,132)=1, (5,142)=1, (39,142)=1
+reader: app: com.google.android.apps.nexuslauncher sideways false taps 1 swipes 0
+reader: tap squares: (35,81)=1
+Performing Streamed Install
+Success
+info: starter begin
+info: killing old process...
+info: apk path is /data/app/~~1ejiT62Uwa_fwHkBvPOqKg==/com.hamondev.shevery-L2urop2N7C5YhqaSWk3SIA==/base.apk
+info: starting server...
+info: shizuku_server pid is 6370
+info: shizuku_starter exit with 0
+Active default network: none
+Performing Streamed Install
+screenshot 20-shevery-running
+tapped desc "Connection: Not active" at 1006 212
+tapped text "Allow" at 540 2206
+screenshot 21-shevery-asks
+tapped text "Allow all the time" at 540 1309
+tapped text "Start counting" at 540 2206
+screenshot 22-counting
+screenshot 23-counted
+u0_a150       3917 com.google.android.apps.pulse
+shell         6369 libshizuku.so
+shell         6370 shizuku_server
+u0_a238       6429 com.hamondev.shevery
+u0_a237       6474 io.github.stephenjoy98.pulse
+shell         6779 io.github.stephenjoy98.pulse:touch
+log: 12-24 09:26:15.125  6370  6446 I UserServiceManager: New service record 0:io.github.stephenjoy98.pulse:touch: version=1300, daemon=true, apk=/data/app/~~bWcrIhAPtnEMSEoknziPQA==/io.github.stephenjoy98.pulse-gEX_QfyICL2d2d1t36aYQw==/base.apk
+log: 12-24 09:26:15.125  6370  6446 V UserServiceRecord: Set starting timeout for service record 4a787898-9933-459c-976f-19f855e81d3a-1798104375113: 30000
+log: 12-24 09:26:15.128  6370  6775 V UserServiceManager: Starting process for service record 0:io.github.stephenjoy98.pulse:touch...
+log: 12-24 09:26:15.142  6370  6416 I UserServiceManager: Found existing service record 0:io.github.stephenjoy98.pulse:touch
+log: 12-24 09:26:15.350  6370  6416 I UserServiceManager: Found existing service record 0:io.github.stephenjoy98.pulse:touch
+log: 12-24 09:26:16.102  6779  6779 D AndroidRuntime: Calling main entry moe.shizuku.starter.ServiceStarter
+log: 12-24 09:26:16.103  6779  6779 I ShizukuServiceStarter: starting service io.github.stephenjoy98.pulse/io.github.stephenjoy98.pulse.touch.TouchService...
+log: 12-24 09:26:16.483  6370  6417 V UserServiceManager: Received binder for service record 0:io.github.stephenjoy98.pulse:touch
+log: 12-24 09:26:16.483  6370  6417 V UserServiceRecord: Binder received for service record 4a787898-9933-459c-976f-19f855e81d3a-1798104375113
+log: 12-24 09:26:16.484  6370  6417 V UserServiceRecord: Broadcast binder received for service record 4a787898-9933-459c-976f-19f855e81d3a-1798104375113
+log: 12-24 09:26:16.484  6779  6779 I ShizukuServiceStarter: send binder to com.hamondev.shevery in user 0
+screenshot 24-again
+GET_USAGE_STATS: default
+tapped text "for screen time" at 536 1297
+screenshot 25-usage
+tapped desc "Apps" at 540 2221
+tapped desc "Search" at 880 212
+screenshot 25b-typed
+tapped desc "Close search" at 880 212
+tapped desc "Today" at 224 2221
+tapped text "Keyboard" at 271 1989
+screenshot 25c-keyboard
+tapped desc "Back" at 74 212
+tapped text "Pulse" at 275 1721
+tapped text "Don't count this app" at 372 2106
+screenshot 26-left-out
+tapped desc "Back" at 74 212
+screenshot 27-after-left-out
+screenshot 28-others-count
+Passed

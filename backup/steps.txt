@@ -1,0 +1,95 @@
+Pulse 0.13.0, backup, on Android 17
+Performing Streamed Install
+Success
+Starting: Intent { cmp=io.github.stephenjoy98.pulse/.ui.MainActivity }
+Status: ok
+LaunchState: COLD
+Activity: io.github.stephenjoy98.pulse/.ui.MainActivity
+TotalTime: 4057
+WaitTime: 4163
+Complete
+screenshot 00-how
+screenshot 00-how-lower
+tapped text "Got it" at 540 2237
+screenshot 01-not-connected
+cloud upgrade: ok
+cloud signin: ok
+cloud devices: ok
+tapped desc "Settings" at 856 2221
+screenshot 12-signed-in
+tapped text "Test Person" at 338 592
+screenshot 13-account
+tapped text "Backup" at 251 1064
+tapped text "Back up now" at 248 959
+screenshot 14-backup
+letters in the backup: 0, expected 0
+tapped text "Include key counts" at 255 1758
+tapped text "Back up now" at 248 959
+letters in the backup: 12361, expected 12361
+tapped text "Include times and battery" at 321 1362
+screenshot 14b-backup-more
+tapped text "Back up now" at 248 959
+screen and charger times: 6935522305 ms on the phone, 3429660000 ms in the backup
+app times and battery: 15128 on the phone, 15129 in the backup
+tapped desc "Back" at 74 212
+tapped text "Devices" at 255 1270
+screenshot 15-devices
+tapped desc "Back" at 74 212
+tapped desc "Back" at 74 212
+tapped desc "Today" at 224 2221
+tapped desc "Showing Test-phone. Change" at 754 212
+screenshot 16-pick-device
+tapped text "All devices" at 316 1525
+screenshot 17-all-devices
+screenshot 18-all-devices-lower
+tapped desc "Showing All devices. Change" at 759 212
+tapped text "Galaxy S22 Ultra" at 372 1937
+screenshot 19-other-device
+tapped desc "Heatmap" at 382 2221
+screenshot 19b-other-heatmap
+cloud totals: touches 666846 heat 313774 others 2
+cloud signin: ok
+tapped text "Got it" at 540 2237
+tapped desc "Settings" at 856 2221
+tapped text "Test Person" at 338 592
+screenshot 19c-restore
+tapped text "Restore" at 875 1575
+screenshot 19d-restored
+cloud after restoring: totals: touches 666846 heat 313774 others 2
+screen and charger times after restoring: 6935642305 ms, before 6935522305 ms
+app times and battery after restoring: 15130, before 15128
+tapped text "Include key counts" at 255 1758
+tapped text "Back up now" at 248 959
+letters in the backup: 0, expected 0
+tapped desc "Back" at 74 212
+tapped desc "Back" at 74 212
+tapped text "Privacy" at 250 1269
+screenshot 19e-privacy
+tapped text "Delete counts" at 312 1932
+screenshot 19f-delete-days
+tapped text "Apps" at 795 1048
+screenshot 19g-delete-apps
+tapped text "Chrome" at 288 1218
+screenshot 19h-delete-ask
+tapped text "Delete" at 887 1480
+tapped text "Days" at 284 1048
+tapped text "Yesterday" at 170 1414
+tapped text "Delete" at 887 1389
+touches: 666846, without Chrome 15540, without yesterday 14051
+tapped text "Delete everything" at 346 812
+tapped text "Delete" at 887 1450
+screenshot 19i-deleted
+tapped desc "Back" at 74 212
+tapped desc "Back" at 74 212
+tapped text "Test Person" at 338 592
+tapped text "Backup" at 251 1064
+tapped text "Back up now" at 248 959
+touches left in the backup: 0
+backup asked for without signing in: 403
+screenshot 19j-update-offered
+tapped text "Update now" at 787 2232
+screenshot 19k-update-android
+tapped text "Update" at 818 1420
+installed 2026-12-24 09:24:36, after updating 2026-12-24 09:30:34
+screenshot 19l-updated
+Passed

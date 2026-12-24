@@ -1,0 +1,101 @@
+Pulse 0.13.0, records, on Android 17
+Performing Streamed Install
+Success
+Starting: Intent { cmp=io.github.stephenjoy98.pulse/.ui.MainActivity }
+Status: ok
+LaunchState: COLD
+Activity: io.github.stephenjoy98.pulse/.ui.MainActivity
+TotalTime: 6831
+WaitTime: 6919
+Complete
+screenshot 00-how
+screenshot 00-how-lower
+tapped text "Got it" at 540 2237
+screenshot 01-not-connected
+tapped desc "Records" at 698 2221
+screenshot 07h-records
+screenshot 07h2-totals
+screenshot 07h4-totals-held
+graphs before content-desc="11 to 24 December. Finger travel 522 m, Screen time 91 h 56 min, Unlocks 719" after content-desc="6 to 19 December. Finger travel 725 m, Screen time 82 h 46 min, Unlocks 801"
+screenshot 07h3-totals-back
+tapped text "Month" at 540 878
+screenshot 07h5-totals-month
+tapped text "Year" at 744 878
+screenshot 07h6-totals-year
+tapped text "All" at 949 878
+screenshot 07h7-totals-all
+screenshot 07i-overview-day
+screenshot 07i2-overview-back-lifted
+page before content-desc="Screen on 56 min" after content-desc="Screen on 5 h 5 min"
+screenshot 07i2-overview-back
+tapped desc "Pick a date" at 425 730
+screenshot 07i3-calendar
+tapped text "Week" at 540 1096
+screenshot 07i4-calendar-week
+tapped text "Month" at 873 1096
+screenshot 07i5-calendar-month
+tapped text "Day" at 206 1306
+tapped desc "Monday, 21 December" at 114 1848
+screenshot 07i6-calendar-picked
+tapped desc "Pick a date" at 425 730
+tapped text "Today" at 127 2233
+tapped last "Week" at 541 580
+screenshot 07j-overview-week
+tapped last "Month" at 880 580
+screenshot 07j2-overview-month
+tapped text "Overview" at 154 730
+screenshot 07j3-style
+tapped text "Detailed" at 260 1029
+screenshot 07k2-detailed-month
+screenshot 07k3-detailed-month-back
+tapped last "Week" at 541 580
+screenshot 07k-detailed-week
+tapped desc "Pick a date" at 407 730
+tapped text "Day" at 206 1096
+tapped text "Today" at 127 2233
+screenshot 07l-detailed-day
+screenshot 07l3-detailed-held
+graphs before content-desc="Today. Screen On 57 min, Charger On 6 h 43 min, Battery 88%" after content-desc="23 Dec 14:02 – 24 Dec 14:02. Screen On 4 h 27 min, Charger On 7 h 45 min, Battery 88%"
+screenshot 07l2-detailed-back
+tapped text "Detailed" at 145 1010
+tapped text "Overview" at 269 1148
+tapped desc "Today" at 224 2221
+tapped text "Chrome" at 298 2338
+tapped desc "Settings" at 856 2221
+screenshot 08-settings
+tapped text "Look and feel" at 310 886
+screenshot 08-look-and-feel
+tapped desc "Back" at 74 212
+tapped text "Counting" at 267 1124
+screenshot 08-counting
+tapped desc "Back" at 74 212
+tapped text "Privacy" at 250 1330
+screenshot 08-privacy
+tapped desc "Back" at 74 212
+tapped text "Updates" at 260 1568
+screenshot 08-updates
+tapped desc "Back" at 74 212
+tapped text "About Pulse" at 297 1835
+screenshot 08-about-pulse
+tapped desc "Back" at 74 212
+tapped text "Look and feel" at 310 886
+tapped text "Winter" at 242 1125
+screenshot 08b-winter-switched
+tapped text "Winter" at 242 1125
+tapped desc "Back" at 74 212
+tapped text "Privacy" at 250 1330
+tapped text "Apps not counted" at 351 1726
+screenshot 08c-not-counted
+tapped desc "Back" at 74 212
+tapped desc "Back" at 74 212
+tapped desc "Connection: Not active" at 1006 212
+screenshot 08b-sheet
+screenshot 09-today-light
+tapped desc "Records" at 698 2221
+screenshot 09b-records-light
+tapped desc "Heatmap" at 382 2221
+tapped text "Keyboard" at 795 349
+screenshot 09c-keyboard-light
+tapped text "Screen" at 285 349
+tapped desc "Today" at 224 2221
+Passed
