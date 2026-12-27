@@ -3,6 +3,17 @@
 Everything that changes in Pulse, newest first. Versions follow [Semantic Versioning](https://semver.org): the first
 number goes up when something you rely on stops working the same way, the second for new features, the third for fixes.
 
+## [0.13.1] - 2026-12-27
+
+### Fixed
+
+- **App icons in About are up to date**: when one of my apps gets a new icon, the list shows it the next time you open About. It
+  could take a week.
+
+### Removed
+
+- Cookbook Recipes from the list of my apps, while it's still work in progress.
+
 ## [0.13.0] - 2026-12-23
 
 ### Added
