@@ -208,6 +208,8 @@ page_back() {
 
 note "Pulse $VERSION, $PART, on Android $(adb shell getprop ro.build.version.release | tr -d '\r')"
 adb install -r "$APK" | tee -a "$NOTES"
+# Every haptic played goes to the log (app-common's docs/HAPTICS.md); steps.txt lists them at the end.
+adb shell setprop log.tag.Haptics VERBOSE
 adb logcat -c
 # What the device is called in Pulse, so the pictures and the taps below know it.
 adb shell settings put global device_name "Test-phone"
@@ -702,6 +704,7 @@ fi
 fi
 
 adb logcat -d > "$OUT/logcat.txt"
+note "haptics played: $(grep -o 'Haptics *: .*' "$OUT/logcat.txt" | sed 's/.*: //' | tr -d '\r' | sort | uniq -c | awk '{printf "%s x%s, ", $2, $1}')"
 adb logcat -d -b crash > "$OUT/crash.txt"
 rm -f "$OUT/.net" "$OUT/.window" "$OUT/.ops" "$OUT/.ui.xml" "$OUT/.reader"
 # It got to the end, so failing again would only take longer: CI tries once more only without this.

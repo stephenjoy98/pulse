@@ -29,7 +29,8 @@ of WhatPulse.
 - **Several devices** in one account: look at each device's counts, or at all of them added up. Heatmaps are shown per
   device, since screens differ.
 - **Updates** from this page's releases, by hand or automatically.
-- **Winter**: from December to February snow falls over the pages and settles on the cards (Settings → Look and feel →
+- **Winter**: from December to February snow falls over the pages and piles up slowly on the cards. It
+  follows the phone's tilt, and slides and tumbles off past 60° (Settings → Look and feel →
   Winter turns it off or on).
 
 ## Privacy

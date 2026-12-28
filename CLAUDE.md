@@ -26,7 +26,7 @@ Expressive motion, app-common haptics and tiles, the shared About page and apps 
   a newer push cancels an older branch run, gradle.properties turns on the build and configuration caches. New taps go
   in the suite they belong to. Every progress update in chat starts with `▰▰▰▰▰▰▰▰▰▱▱▱▱▱▱▱ 57% · about 4 min left`
   (CI: `python3 -I app-common/tools/ci_progress.py <owner/repo> <branch>`).
-- Version only in `gradle.properties` → `appVersion` (currently **0.13.2**), with a CHANGELOG entry.
+- Version only in `gradle.properties` → `appVersion` (currently **0.14.0**), with a CHANGELOG entry.
 
 ## Decisions
 
@@ -137,3 +137,6 @@ done early, in 0.3.0.
 - Firebase: the user made the project and saved the `GOOGLE_SERVICES_JSON` secret (2026-12-22). CI writes the file and
   `tools/check_firebase.py` checks it (never prints values; the log is public). Rules: `firestore.rules`, which the
   user has published; real Google sign-in works on their phone with 0.3.0 (user, 2026-12-22). `firebase.json` is for the local emulators the test uses.
+- **0.14.0 (user, 2026-12-28)**: app-common's snow that piles up, slides, falls and turns with the phone; `UpdateNotes` for an update's
+  notes (`notesText` is gone); its haptics by Google's guides (its docs/HAPTICS.md: read it before adding a control). Gaps
+  filled here: nothing was missing (checked).
