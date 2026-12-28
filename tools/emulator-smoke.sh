@@ -322,7 +322,8 @@ tap desc "Back"; sleep 1
 # Letters, and from there how Pulse counts; Back returns the same way.
 tap text "Keyboard"; shot 07p-keyboard 3
 tap text "All"; sleep 2
-adb shell input swipe 540 1900 540 500 400; shot 07q-keyboard-lower 1
+# Twice, to the end: one swipe goes less far on a slow emulator.
+for _ in 1 2; do adb shell input swipe 540 1900 540 500 400; sleep 1; done; shot 07q-keyboard-lower 1
 tap text "How Pulse counts"; shot 07r-how 2
 tap desc "Back"; sleep 1
 [ -n "$(centre_of "Most pressed")" ] || { note "BACK: expected Keyboard after How Pulse counts"; FAILED=1; }
@@ -396,7 +397,8 @@ hold "Charger " 07l3-detailed-held
 drag_back "Charger " 07l2-detailed-back
 tap text "Detailed"; tap text "Overview"; sleep 1
 # An app's page opens from Today too, and Back returns there.
-tap desc "Today"; adb shell input swipe 540 1900 540 700 400; sleep 1
+# Once the page has changed: a swipe during that scrolls nothing, and the apps are below the dock.
+tap desc "Today"; sleep 2; adb shell input swipe 540 1900 540 700 400; sleep 1; shot 07m2-today-apps 1
 tap text "Chrome"; sleep 2
 adb shell input keyevent KEYCODE_BACK; sleep 2
 [ -n "$(centre_of "Most touched")" ] || { note "BACK: expected Today after an app opened from it"; FAILED=1; }
