@@ -1,21 +1,17 @@
 package io.github.stephenjoy98.pulse.ui
 
+import io.github.stephenjoy98.common.ui.AppDock
+import io.github.stephenjoy98.common.ui.DockTab
 import io.github.stephenjoy98.common.winter.snowCap
 import androidx.annotation.DrawableRes
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -39,21 +35,13 @@ import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import io.github.stephenjoy98.common.haptics.Haptic
-import io.github.stephenjoy98.common.haptics.rememberHaptic
 import io.github.stephenjoy98.common.haptics.tapped
 import io.github.stephenjoy98.common.theme.LocalExpressive
-import io.github.stephenjoy98.common.theme.effectsSpring
-import io.github.stephenjoy98.common.theme.fastSpatialSpring
 import io.github.stephenjoy98.pulse.R
 import io.github.stephenjoy98.pulse.data.AppNames
 import kotlinx.coroutines.Dispatchers
@@ -84,43 +72,11 @@ enum class Tab(val page: Page, val label: String, @DrawableRes val icon: Int) {
     SETTINGS(Page.SETTINGS, "Settings", R.drawable.ic_settings)
 }
 
-private val DOCK_HEIGHT = 64.dp
-private val DOCK_GAP = 12.dp
-
-/** The room to leave under a page for the dock. */
-@Composable
-fun dockInset(): Dp = DOCK_HEIGHT + DOCK_GAP * 2 + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-
-/** The floating dock, as in Waypoint: a step lighter than the cards it floats over. */
+/** app-common's dock with Pulse's tabs: home first and Settings last, as in every app. */
 @Composable
 fun Dock(tab: Tab, onTab: (Tab) -> Unit, modifier: Modifier = Modifier) {
-    val haptic = rememberHaptic()
-    val c = MaterialTheme.colorScheme
-    Row(
-        modifier.fillMaxWidth().navigationBarsPadding().padding(vertical = DOCK_GAP),
-        horizontalArrangement = Arrangement.Center,
-    ) {
-        Surface(
-            shape = RoundedCornerShape(DOCK_HEIGHT / 2), shadowElevation = 8.dp, modifier = Modifier.height(DOCK_HEIGHT),
-            color = if (c.background.luminance() < 0.5f) c.surfaceContainerHigh else c.surfaceContainerHighest,
-        ) {
-            Row(Modifier.padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                for (t in Tab.entries) {
-                    val chosen = t == tab
-                    val pill by animateColorAsState(c.secondaryContainer.copy(alpha = if (chosen) 1f else 0f), effectsSpring(), label = "pill")
-                    val pop by animateFloatAsState(if (chosen) 1.1f else 1f, fastSpatialSpring(), label = "pop")
-                    Box(
-                        Modifier.width(60.dp).height(48.dp).clip(RoundedCornerShape(24.dp)).background(pill)
-                            .clickable { haptic(if (chosen) Haptic.TAP else Haptic.SELECT); onTab(t) }
-                            .semantics { contentDescription = t.label; selected = chosen },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        MaterialIcon(t.icon, null, Modifier.scale(pop), if (chosen) c.onSecondaryContainer else c.onSurfaceVariant)
-                    }
-                }
-            }
-        }
-    }
+    val tabs = Tab.entries.map { DockTab(it.label, it.icon) }
+    AppDock(tabs.first(), tabs.last(), tab.ordinal, { onTab(Tab.entries[it]) }, modifier, middle = tabs.drop(1).dropLast(1))
 }
 
 /** The corner of cards, as settings tiles have it. */

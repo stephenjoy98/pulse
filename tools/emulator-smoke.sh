@@ -208,6 +208,8 @@ page_back() {
 
 note "Pulse $VERSION, $PART, on Android $(adb shell getprop ro.build.version.release | tr -d '\r')"
 adb install -r "$APK" | tee -a "$NOTES"
+# Every haptic played goes to the log (app-common's docs/HAPTICS.md); steps.txt lists them at the end.
+adb shell setprop log.tag.Haptics VERBOSE
 adb logcat -c
 # What the device is called in Pulse, so the pictures and the taps below know it.
 adb shell settings put global device_name "Test-phone"
@@ -238,6 +240,28 @@ if part pages; then
 shot 02-today 3
 adb shell input swipe 540 1900 540 700 400
 shot 03-today-lower 2
+# The dock on a phone only 320 dp wide: all five tabs on the screen, side by side and wide enough to hit.
+adb shell wm density 540; sleep 4
+shot 03a-narrow 2
+tap desc "Settings"; shot 03b-narrow-settings 2; adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1
+adb shell cat /sdcard/ui.xml > "$OUT/.ui.xml"
+DOCK=$(python3 -I - "$OUT/.ui.xml" <<'PY'
+import re, sys, xml.etree.ElementTree as ET
+at = {}
+for node in ET.parse(sys.argv[1]).getroot().iter("node"):
+    if node.get("content-desc") in ("Today", "Heatmap", "Apps", "Records", "Settings"):
+        x1, _, x2, _ = map(int, re.findall(r"\d+", node.get("bounds", "")))
+        at[node.get("content-desc")] = (x1, x2)
+tabs = [at.get(n) for n in ("Today", "Heatmap", "Apps", "Records", "Settings")]
+fits = all(tabs) and tabs[0][0] >= 0 and tabs[-1][1] <= 1080 and all(a[1] <= b[0] for a, b in zip(tabs, tabs[1:]))
+wide = all(tabs) and min(b - a for a, b in tabs) >= 44 * 540 // 160
+print("ok" if fits and wide else "wrong", tabs)
+PY
+)
+note "dock at 320 dp: $DOCK"
+case "$DOCK" in ok*) ;; *) note "DOCK: the tabs don't fit a narrow screen"; FAILED=1 ;; esac
+tap desc "Today"
+adb shell wm density reset; sleep 4
 tap desc "Heatmap"
 shot 04-heatmap 3
 tap text "Swipes"
@@ -702,6 +726,7 @@ fi
 fi
 
 adb logcat -d > "$OUT/logcat.txt"
+note "haptics played: $(grep -o 'Haptics *: .*' "$OUT/logcat.txt" | sed 's/.*: //' | tr -d '\r' | sort | uniq -c | awk '{printf "%s x%s, ", $2, $1}')"
 adb logcat -d -b crash > "$OUT/crash.txt"
 rm -f "$OUT/.net" "$OUT/.window" "$OUT/.ops" "$OUT/.ui.xml" "$OUT/.reader"
 # It got to the end, so failing again would only take longer: CI tries once more only without this.

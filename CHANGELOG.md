@@ -3,6 +3,17 @@
 Everything that changes in Pulse, newest first. Versions follow [Semantic Versioning](https://semver.org): the first
 number goes up when something you rely on stops working the same way, the second for new features, the third for fixes.
 
+## [0.14.0] - 2026-12-28
+
+### Changed
+
+- **The winter snow behaves like snow**: it falls where the phone tilts and piles up slowly on the cards. Tilt the phone far and
+  part of it slides along the card while part crumbles and falls; tilt the other way and it all turns round.
+- **What's new in an update is easier to read**: the notes have a box of their own with a scrollbar.
+- **Vibrations feel clearer**: good news rises, bad news is heavy, and phones without fine vibration get short clicks instead of a
+  buzz. Sliding along a graph gives a soft tick, and anything that asks before deleting warns you once.
+- **The dock is the one all my apps have**: its tabs are as wide as your screen allows, so they're easier to hit.
+
 ## [0.13.2] - 2026-12-28
 
 ### Changed

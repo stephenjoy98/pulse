@@ -39,7 +39,7 @@ app/src/main/
       DevicePicker  the pill with the device's name, and its sheet; only there with two or more devices
       SettingsScreen (the list, look, counting, privacy), AccountScreens (account and backup, on app-common's `AccountPage` and `BackupPage`, and devices)
       TodayScreen, HeatmapScreen, AppsScreen (list, one app, apps not counted), RecordsScreen,
-      ReportScreen (page, saving, sharing), ReportPdf (draws the PDF), UpdatesScreen, AboutScreen, HeatPicture, Palette (the colours of heatmaps and graphs), Parts (Page, dock, cards, numbers),
+      ReportScreen (page, saving, sharing), ReportPdf (draws the PDF), UpdatesScreen, AboutScreen, HeatPicture, Palette (the colours of heatmaps and graphs), Parts (Page, the tabs of app-common's dock, cards, numbers),
       StretchGraphs, MonthGraphs, DayTimeline, TotalsGraphs, DatePicker (the graphs in Records), KeyboardScreen (also draws the letters on Heatmap),
       Report (what Copy report copies about the connection)
 app/src/debug/      ReaderMain runs TouchReader from an ADB shell; FieldsActivity, DemoActivity, CloudTestActivity and
