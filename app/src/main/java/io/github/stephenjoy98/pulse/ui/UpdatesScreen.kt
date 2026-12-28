@@ -3,6 +3,7 @@ package io.github.stephenjoy98.pulse.ui
 import io.github.stephenjoy98.common.changelog.UpdateNotes
 import io.github.stephenjoy98.common.theme.LocalExpressive
 import io.github.stephenjoy98.common.winter.snowCap
+import io.github.stephenjoy98.common.winter.snowRoom
 import io.github.stephenjoy98.common.haptics.*
 import android.Manifest
 import android.content.Intent
@@ -131,7 +132,7 @@ fun UpdatesScreen(onBack: () -> Unit) {
     val release = state.release
 
     PageScaffold("Updates", onBack) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).navigationBarsPadding()) {
+        Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).navigationBarsPadding().snowRoom()) {
             Surface(
                 color = MaterialTheme.colorScheme.surfaceContainer,
                 shape = MaterialTheme.shapes.large,

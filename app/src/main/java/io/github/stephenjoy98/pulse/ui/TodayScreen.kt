@@ -1,6 +1,7 @@
 package io.github.stephenjoy98.pulse.ui
 
 import io.github.stephenjoy98.common.ui.dockInset
+import io.github.stephenjoy98.common.winter.snowRoom
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -66,7 +67,7 @@ fun TodayScreen(
             )
         },
     ) { padding ->
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(padding).padding(bottom = dockInset())) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(padding).padding(bottom = dockInset()).snowRoom()) {
             if (today == null) return@Column
             if (other != null) DeviceLine(other)
             Column(Modifier.padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

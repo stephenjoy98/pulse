@@ -277,7 +277,8 @@ tap text "Keyboard"; shot 07a-heatmap-keyboard 3
 [ -n "$(centre_of "Most pressed")" ] || { note "HEATMAP: no letters"; FAILED=1; }
 tap text "Screen"
 tap desc "Today"
-adb shell input swipe 540 700 540 1900 400
+# Back up, in the margin beside the cards: Android 17's slow emulator once took such a swipe for a tap on the card it began on.
+adb shell input swipe 12 700 12 1900 400
 # The report, and what it saves.
 tap text "Hour by hour"
 shot 07j-report 4
@@ -399,7 +400,7 @@ tap desc "Today"; adb shell input swipe 540 1900 540 700 400; sleep 1
 tap text "Chrome"; sleep 2
 adb shell input keyevent KEYCODE_BACK; sleep 2
 [ -n "$(centre_of "Most touched")" ] || { note "BACK: expected Today after an app opened from it"; FAILED=1; }
-adb shell input swipe 540 700 540 1900 400
+adb shell input swipe 12 700 12 1900 400
 tap desc "Settings"
 shot 08-settings 3
 for page in "Look and feel" Counting Privacy Updates "About Pulse"; do
@@ -477,14 +478,14 @@ elif curl -s -o /dev/null http://127.0.0.1:8080/; then
     adb shell input swipe 540 1700 540 1100 400; sleep 1
     tap text "Include times and battery"; sleep 2
     shot 14b-backup-more 1
-    adb shell input swipe 540 700 540 1900 400; sleep 1
+    adb shell input swipe 12 700 12 1900 400; sleep 1
     tap text "Back up now"
     for _ in 1 2 3 4 5 6; do N=$(cloud uploaded-times | sed 's/.*: //'); [ "$N" -gt 0 ] 2> /dev/null && break; sleep 3; done
     note "screen and charger times: $TIMES ms on the phone, $N ms in the backup"
     [ "$N" -gt 0 ] 2> /dev/null || FAILED=1
     N=$(cloud uploaded-apps-battery | sed 's/.*: //'); note "app times and battery: $MORE on the phone, $N in the backup"
     [ "$N" -gt 0 ] 2> /dev/null || FAILED=1
-    adb shell input swipe 540 700 540 1900 400; sleep 1
+    adb shell input swipe 12 700 12 1900 400; sleep 1
     tap desc "Back"; tap text "Devices"
     shot 15-devices 2
     tap desc "Back"; sleep 1; tap desc "Back"; sleep 1; tap desc "Today"
@@ -494,7 +495,7 @@ elif curl -s -o /dev/null http://127.0.0.1:8080/; then
     shot 17-all-devices 1
     adb shell input swipe 540 1900 540 700 400
     shot 18-all-devices-lower 2
-    adb shell input swipe 540 700 540 1900 400
+    adb shell input swipe 12 700 12 1900 400
     tap desc "Showing All devices. Change"; tap text "Galaxy S22 Ultra"; sleep 3
     shot 19-other-device 1
     tap desc "Heatmap"
@@ -715,7 +716,7 @@ if [ -n "$SHEVERY" ]; then
     shot 26-left-out 3
     taps 2 800 1250; sleep 4
     tap desc "Back"; sleep 1
-    adb shell input swipe 540 700 540 1900 400
+    adb shell input swipe 12 700 12 1900 400
     shot 27-after-left-out 5
     [ -n "$(centre_of "7 taps")" ] || { note "LEFT OUT: expected still 7 taps"; FAILED=1; }
     adb shell input keyevent KEYCODE_HOME; sleep 4; taps 1 540 1250
