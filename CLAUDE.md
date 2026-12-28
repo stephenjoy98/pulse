@@ -26,7 +26,7 @@ Expressive motion, app-common haptics and tiles, the shared About page and apps 
   a newer push cancels an older branch run, gradle.properties turns on the build and configuration caches. New taps go
   in the suite they belong to. Every progress update in chat starts with `▰▰▰▰▰▰▰▰▰▱▱▱▱▱▱▱ 57% · about 4 min left`
   (CI: `python3 -I app-common/tools/ci_progress.py <owner/repo> <branch>`).
-- Version only in `gradle.properties` → `appVersion` (currently **0.13.1**), with a CHANGELOG entry.
+- Version only in `gradle.properties` → `appVersion` (currently **0.13.2**), with a CHANGELOG entry.
 
 ## Decisions
 

@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -28,6 +27,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.stephenjoy98.common.ui.AppTextField
 import io.github.stephenjoy98.common.haptics.Haptic
 import io.github.stephenjoy98.common.haptics.rememberHaptic
 import io.github.stephenjoy98.common.haptics.tapped
@@ -276,7 +276,7 @@ fun DevicesScreen(onBack: () -> Unit) {
         WideAlertDialog(
             onDismiss = { naming = false },
             title = "This $word's name",
-            text = { OutlinedTextField(text, { text = it.take(40) }, Modifier.fillMaxWidth(), singleLine = true) },
+            text = { AppTextField(text, { text = it.take(40) }, Modifier.fillMaxWidth()) },
             confirm = { TextButton(tapped(Haptic.CONFIRM) { naming = false; Devices.setName(text.trim()); tell() }, enabled = text.isNotBlank()) { Text("Save") } },
             dismiss = { TextButton(tapped { naming = false }) { Text("Cancel") } },
         )
