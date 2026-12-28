@@ -6,6 +6,7 @@ import android.provider.Settings
 import androidx.compose.foundation.border
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Switch
+import io.github.stephenjoy98.common.ui.SearchField
 import io.github.stephenjoy98.common.haptics.switched
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.clickable
@@ -30,7 +31,6 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -105,7 +105,7 @@ fun AppsScreen(
             item("choices") {
                 Column {
                     if (other != null) DeviceLine(other)
-                    if (searching) SearchField(query) { query = it }
+                    if (searching) AppSearch(query) { query = it }
                     ConnectedButtonGroup(PERIODS, period.ordinal, { onPeriod(Period.entries[it]) }, Modifier.padding(horizontal = 12.dp))
                     Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         for (s in AppSort.entries) SortChip(s.label, s == sort) { onSort(s) }
@@ -130,15 +130,12 @@ fun AppsScreen(
 }
 
 @Composable
-private fun SearchField(query: String, onQuery: (String) -> Unit) {
+private fun AppSearch(query: String, onQuery: (String) -> Unit) {
     val focus = remember { FocusRequester() }
     // Not again when coming back to the page with a search still in it.
     var focused by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(Unit) { if (!focused) { focused = true; focus.requestFocus() } }
-    OutlinedTextField(
-        query, onQuery, Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 12.dp).focusRequester(focus),
-        placeholder = { Text("Search apps") }, leadingIcon = { MaterialIcon(R.drawable.ic_search, null) }, singleLine = true, shape = RoundedCornerShape(28.dp),
-    )
+    SearchField(query, onQuery, "Search apps", Modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp).focusRequester(focus))
 }
 
 @Composable

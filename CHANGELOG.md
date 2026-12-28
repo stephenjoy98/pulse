@@ -3,6 +3,13 @@
 Everything that changes in Pulse, newest first. Versions follow [Semantic Versioning](https://semver.org): the first
 number goes up when something you rely on stops working the same way, the second for new features, the third for fixes.
 
+## [0.13.2] - 2026-12-28
+
+### Changed
+
+- **Text boxes have a background** now, and the search for apps is a filled pill with a cross to clear it, the same as in all
+  my apps.
+
 ## [0.13.1] - 2026-12-27
 
 ### Fixed
