@@ -6,8 +6,9 @@ users, docs/ARCHITECTURE.md the code, CHANGELOG.md every release.
 ## The project
 
 **Pulse**: an Android app that tracks taps, swipes and app use and draws heatmaps, "similar to WhatPulse" (user,
-2026-12-22). Same owner and **same rules as heat-map, mycopi, recipes, toolkit and waypoint** (read heat-map's
-CLAUDE.md): mockup first, before/after pictures, SemVer, beta/stable CI, wide dialogs, Material Round icons, M3
+2026-12-22). Same owner and **same rules as heat-map, mycopi, recipes, toolkit and waypoint**. The shared rules are in
+app-common (its CLAUDE.md, README.md, docs/CI.md and docs/HAPTICS.md: read them on its latest `main`, as this submodule may be
+behind; the newest dated note counts): mockup first, before/after pictures, SemVer, beta/stable CI, wide dialogs, Material Round icons, M3
 Expressive motion, app-common haptics and tiles, the shared About page and apps list.
 
 - Owner **@stephenjoy98** (Canada). Repo **`stephenjoy98/pulse`**, public, default branch `main`. GPL-3.0-or-later.
@@ -24,9 +25,11 @@ Expressive motion, app-common haptics and tiles, the shared About page and apps 
   <out> <suite>`, `all` runs every one) on a cached emulator snapshot → `pictures` merges them onto ci-screenshots-<API>
   (steps.txt has a section per suite); `publish` on main after build + unit-tests. Docs-only pushes skip the emulator,
   a newer push cancels an older branch run, gradle.properties turns on the build and configuration caches. New taps go
-  in the suite they belong to. Every progress update in chat starts with `▰▰▰▰▰▰▰▰▰▱▱▱▱▱▱▱ 57% · about 4 min left`
-  (CI: `python3 -I app-common/tools/ci_progress.py <owner/repo> <branch>`).
-- Version only in `gradle.properties` → `appVersion` (currently **0.13.2**), with a CHANGELOG entry.
+  in the suite they belong to. Every progress update in chat starts with a bar of 20 blocks in
+  backticks (user, 2026-12-28; it was 16): `▰▰▰▰▰▰▰▰▰▰▰▱▱▱▱▱▱▱▱▱` 57% · about 4 min left (done ~8:31 AM), then a line per step.
+  Times are the user's own, America/Vancouver, never UTC (CI: `TZ=America/Vancouver python3 -I
+  app-common/tools/ci_progress.py <owner/repo> <branch>`).
+- Version only in `gradle.properties` → `appVersion` (currently **0.14.0**), with a CHANGELOG entry.
 
 ## Decisions
 
@@ -57,7 +60,7 @@ Expressive motion, app-common haptics and tiles, the shared About page and apps 
   Updates and About last. `docs/design/settings-mockup.png`, **approved with the
   plain grey icons** (2026-12-22), built in 0.3.0. **Now in app-common**
   (`SettingsTree`, `AccountRow`, `lookTiles`; user, 2026-12-22: "build the settings tree in app-common next"), so every
-  app gets the sections in the same order. Pulse is the first to use it.
+  app gets the sections in the same order. Every app has used it since 2026-12-23.
 - **Records keeps only the bests (user, 2026-12-22): "Only keep the best section and get rid of the rest"**; instead a
   graph of when the screen was on and off, and a separate one for the charger. "Build both and add a toggle" (user,
   2026-12-22): **Overview** as in the Pixel's battery settings (big number, thick bar in pieces, no card, **no dot at the
@@ -118,7 +121,10 @@ done early, in 0.3.0.
   follows the phone's touch feedback. The account's page and Backup are app-common's `AccountPage` and `BackupPage`
   (`settings/BackupParts.kt`), mockup there in `docs/design/account-and-backup.png`: change their look there, for every app.
   Winter theme too, with `snowOnFirst` for lists of tiles made here. `Prefs.backupEveryHours` is the backup's frequency.
-- Sent to the user: 0.3.0 and 0.6.0 (not 0.2.0, 0.4.0 or 0.5.0 on their own).
+- 0.13.1 (2026-12-27): app icons in About stay up to date, and Cookbook Recipes is out of the apps list (both in app-common).
+- 0.13.2 (2026-12-28): app-common's `AppTextField` and `SearchField`; never a bare `OutlinedTextField`.
+- Up to 0.6.0 the user got APKs in chat (0.3.0 and 0.6.0). Since then every merge to `main` publishes a beta, which the app
+  offers by itself. No stable release unless the user says so.
 - Restore only offers backups of the same model: taking over another phone's id would mix two phones. An app-side test
   against the real Firebase needs a Google account, so sign-in itself is only tested by the user.
 - 0.1.0 got stuck at "Starting the touch reader" on the user's phone (2026-12-22). Reproduced on the Android 17
@@ -137,3 +143,8 @@ done early, in 0.3.0.
 - Firebase: the user made the project and saved the `GOOGLE_SERVICES_JSON` secret (2026-12-22). CI writes the file and
   `tools/check_firebase.py` checks it (never prints values; the log is public). Rules: `firestore.rules`, which the
   user has published; real Google sign-in works on their phone with 0.3.0 (user, 2026-12-22). `firebase.json` is for the local emulators the test uses.
+- **0.14.0 (user, 2026-12-28)**: app-common's snow that piles up, slides, falls and turns with the phone; `UpdateNotes` for an update's
+  notes (`notesText` is gone); its haptics by Google's guides (its docs/HAPTICS.md: read it before adding a control): `STEP` along
+  a graph, one warning buzz for a row that opens a "can't be undone" question (`SettingRow(feel = Haptic.WARNING)`). The dock is
+  app-common's `AppDock`; its own copy here is gone. User: "Shared dock should shrink as we have phones with narrower displays
+  too", so its five tabs get narrower than 88 dp. CI has the one check named `emulator` (app-common's docs/CI.md).

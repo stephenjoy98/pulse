@@ -170,7 +170,7 @@ fun BackupScreen(onBack: () -> Unit) {
             below = {
                 if (user != null) tile {
                     SettingRow(R.drawable.ic_delete, "Delete the backup…", "Nothing on this phone changes", enabled = work.doing == null,
-                        onClick = { haptic(Haptic.WARNING); deleting = true })
+                        onClick = { deleting = true }, feel = Haptic.WARNING)
                 }
             },
         )
@@ -264,7 +264,7 @@ fun DevicesScreen(onBack: () -> Unit) {
         }
         SettingsGroup("Other devices") {
             for (d in others) tile {
-                SettingRow(d.kind.icon, d.name, "Up to date as of ${moment(context, d.upTo)}", chevron = true, onClick = { haptic(Haptic.WARNING); removing = d })
+                SettingRow(d.kind.icon, d.name, "Up to date as of ${moment(context, d.upTo)}", chevron = true, onClick = { removing = d }, feel = Haptic.WARNING)
             }
             if (others.isEmpty()) tile {
                 SettingRow(R.drawable.ic_devices, "None yet", "Install Pulse on another device and sign in there with the same account. Its counts then show up here.")

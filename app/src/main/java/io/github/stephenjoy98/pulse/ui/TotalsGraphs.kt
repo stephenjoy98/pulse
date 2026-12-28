@@ -143,7 +143,7 @@ private fun SpanGraphs(totals: Totals, span: Span) {
             val before = picked
             if (x != null && held == null) haptic(Haptic.LONG_PRESS)
             held = x
-            if (x != null && before != null && before != picked) haptic(Haptic.SELECT)
+            if (x != null && before != null && before != picked) haptic(Haptic.STEP)
         }
     }
 

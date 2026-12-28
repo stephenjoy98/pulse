@@ -1,7 +1,9 @@
 package io.github.stephenjoy98.pulse.ui
 
+import io.github.stephenjoy98.common.changelog.UpdateNotes
 import io.github.stephenjoy98.common.theme.LocalExpressive
 import io.github.stephenjoy98.common.winter.snowCap
+import io.github.stephenjoy98.common.winter.snowRoom
 import io.github.stephenjoy98.common.haptics.*
 import android.Manifest
 import android.content.Intent
@@ -18,7 +20,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -106,10 +107,6 @@ fun updateStatus(): String {
     }
 }
 
-/** A release's notes for the screen: headings without their "###", the build marker left out. */
-internal fun notesText(r: Updater.Release): String =
-    r.notes.lines().filterNot { it.startsWith("<!--") }.joinToString("\n") { it.removePrefix("### ").removePrefix("## ") }.trim()
-
 /**
  * Settings › Updates: this version, whether a newer one is out on GitHub and a button to get it (with its notes
  * and download progress), which releases to follow, automatic updates and the install permission.
@@ -135,7 +132,7 @@ fun UpdatesScreen(onBack: () -> Unit) {
     val release = state.release
 
     PageScaffold("Updates", onBack) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).navigationBarsPadding()) {
+        Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).navigationBarsPadding().snowRoom()) {
             Surface(
                 color = MaterialTheme.colorScheme.surfaceContainer,
                 shape = MaterialTheme.shapes.large,
@@ -159,12 +156,7 @@ fun UpdatesScreen(onBack: () -> Unit) {
                     if (release != null && release.notes.isNotBlank()) {
                         Spacer(Modifier.height(12.dp))
                         Text("What's new in ${release.label}", style = MaterialTheme.typography.titleSmall)
-                        Text(
-                            notesText(release),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.heightIn(max = 220.dp).verticalScroll(rememberScrollState()),
-                        )
+                        UpdateNotes(release.notes, Modifier.padding(top = 8.dp))
                     }
                     Spacer(Modifier.height(12.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -326,8 +318,7 @@ fun UpdateSheet(onHome: Boolean) {
                 else -> Unit
             }
             Text("What's new", style = MaterialTheme.typography.titleSmall)
-            Text(notesText(release), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.heightIn(max = 320.dp).verticalScroll(rememberScrollState()))
+            UpdateNotes(release.notes, Modifier.padding(top = 8.dp), maxHeight = 320.dp)
             Spacer(Modifier.height(20.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedButton(onClick = tapped(onClick = close), modifier = Modifier.weight(1f).height(48.dp)) { Text(if (updating) "Hide" else "Later") }

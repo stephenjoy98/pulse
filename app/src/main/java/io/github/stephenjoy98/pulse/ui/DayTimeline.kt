@@ -122,10 +122,10 @@ fun DayTimeline(
             onAt(x?.let { now().let { w -> (w.from + (it / plot).coerceIn(0f, 1f).toDouble() * w.span).toLong().coerceIn(w.from, w.to - 1) } })
         }
     }
-    // A tick for each other app passed.
+    // A soft tick for each other app passed.
     var passed by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(app, at == null) {
-        if (at != null && passed != null && app != null && app != passed) haptic(Haptic.SELECT)
+        if (at != null && passed != null && app != null && app != passed) haptic(Haptic.STEP)
         passed = if (at == null) null else app ?: passed
     }
 

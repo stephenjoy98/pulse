@@ -208,6 +208,8 @@ page_back() {
 
 note "Pulse $VERSION, $PART, on Android $(adb shell getprop ro.build.version.release | tr -d '\r')"
 adb install -r "$APK" | tee -a "$NOTES"
+# Every haptic played goes to the log (app-common's docs/HAPTICS.md); steps.txt lists them at the end.
+adb shell setprop log.tag.Haptics VERBOSE
 adb logcat -c
 # What the device is called in Pulse, so the pictures and the taps below know it.
 adb shell settings put global device_name "Test-phone"
@@ -238,6 +240,28 @@ if part pages; then
 shot 02-today 3
 adb shell input swipe 540 1900 540 700 400
 shot 03-today-lower 2
+# The dock on a phone only 320 dp wide: all five tabs on the screen, side by side and wide enough to hit.
+adb shell wm density 540; sleep 4
+shot 03a-narrow 2
+tap desc "Settings"; shot 03b-narrow-settings 2; adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1
+adb shell cat /sdcard/ui.xml > "$OUT/.ui.xml"
+DOCK=$(python3 -I - "$OUT/.ui.xml" <<'PY'
+import re, sys, xml.etree.ElementTree as ET
+at = {}
+for node in ET.parse(sys.argv[1]).getroot().iter("node"):
+    if node.get("content-desc") in ("Today", "Heatmap", "Apps", "Records", "Settings"):
+        x1, _, x2, _ = map(int, re.findall(r"\d+", node.get("bounds", "")))
+        at[node.get("content-desc")] = (x1, x2)
+tabs = [at.get(n) for n in ("Today", "Heatmap", "Apps", "Records", "Settings")]
+fits = all(tabs) and tabs[0][0] >= 0 and tabs[-1][1] <= 1080 and all(a[1] <= b[0] for a, b in zip(tabs, tabs[1:]))
+wide = all(tabs) and min(b - a for a, b in tabs) >= 44 * 540 // 160
+print("ok" if fits and wide else "wrong", tabs)
+PY
+)
+note "dock at 320 dp: $DOCK"
+case "$DOCK" in ok*) ;; *) note "DOCK: the tabs don't fit a narrow screen"; FAILED=1 ;; esac
+tap desc "Today"
+adb shell wm density reset; sleep 4
 tap desc "Heatmap"
 shot 04-heatmap 3
 tap text "Swipes"
@@ -253,7 +277,8 @@ tap text "Keyboard"; shot 07a-heatmap-keyboard 3
 [ -n "$(centre_of "Most pressed")" ] || { note "HEATMAP: no letters"; FAILED=1; }
 tap text "Screen"
 tap desc "Today"
-adb shell input swipe 540 700 540 1900 400
+# Back up, in the margin beside the cards: Android 17's slow emulator once took such a swipe for a tap on the card it began on.
+adb shell input swipe 12 700 12 1900 400
 # The report, and what it saves.
 tap text "Hour by hour"
 shot 07j-report 4
@@ -297,7 +322,8 @@ tap desc "Back"; sleep 1
 # Letters, and from there how Pulse counts; Back returns the same way.
 tap text "Keyboard"; shot 07p-keyboard 3
 tap text "All"; sleep 2
-adb shell input swipe 540 1900 540 500 400; shot 07q-keyboard-lower 1
+# Twice, to the end: one swipe goes less far on a slow emulator.
+for _ in 1 2; do adb shell input swipe 540 1900 540 500 400; sleep 1; done; shot 07q-keyboard-lower 1
 tap text "How Pulse counts"; shot 07r-how 2
 tap desc "Back"; sleep 1
 [ -n "$(centre_of "Most pressed")" ] || { note "BACK: expected Keyboard after How Pulse counts"; FAILED=1; }
@@ -371,11 +397,12 @@ hold "Charger " 07l3-detailed-held
 drag_back "Charger " 07l2-detailed-back
 tap text "Detailed"; tap text "Overview"; sleep 1
 # An app's page opens from Today too, and Back returns there.
-tap desc "Today"; adb shell input swipe 540 1900 540 700 400; sleep 1
+# Once the page has changed: a swipe during that scrolls nothing, and the apps are below the dock.
+tap desc "Today"; sleep 2; adb shell input swipe 540 1900 540 700 400; sleep 1; shot 07m2-today-apps 1
 tap text "Chrome"; sleep 2
 adb shell input keyevent KEYCODE_BACK; sleep 2
 [ -n "$(centre_of "Most touched")" ] || { note "BACK: expected Today after an app opened from it"; FAILED=1; }
-adb shell input swipe 540 700 540 1900 400
+adb shell input swipe 12 700 12 1900 400
 tap desc "Settings"
 shot 08-settings 3
 for page in "Look and feel" Counting Privacy Updates "About Pulse"; do
@@ -453,14 +480,14 @@ elif curl -s -o /dev/null http://127.0.0.1:8080/; then
     adb shell input swipe 540 1700 540 1100 400; sleep 1
     tap text "Include times and battery"; sleep 2
     shot 14b-backup-more 1
-    adb shell input swipe 540 700 540 1900 400; sleep 1
+    adb shell input swipe 12 700 12 1900 400; sleep 1
     tap text "Back up now"
     for _ in 1 2 3 4 5 6; do N=$(cloud uploaded-times | sed 's/.*: //'); [ "$N" -gt 0 ] 2> /dev/null && break; sleep 3; done
     note "screen and charger times: $TIMES ms on the phone, $N ms in the backup"
     [ "$N" -gt 0 ] 2> /dev/null || FAILED=1
     N=$(cloud uploaded-apps-battery | sed 's/.*: //'); note "app times and battery: $MORE on the phone, $N in the backup"
     [ "$N" -gt 0 ] 2> /dev/null || FAILED=1
-    adb shell input swipe 540 700 540 1900 400; sleep 1
+    adb shell input swipe 12 700 12 1900 400; sleep 1
     tap desc "Back"; tap text "Devices"
     shot 15-devices 2
     tap desc "Back"; sleep 1; tap desc "Back"; sleep 1; tap desc "Today"
@@ -470,7 +497,7 @@ elif curl -s -o /dev/null http://127.0.0.1:8080/; then
     shot 17-all-devices 1
     adb shell input swipe 540 1900 540 700 400
     shot 18-all-devices-lower 2
-    adb shell input swipe 540 700 540 1900 400
+    adb shell input swipe 12 700 12 1900 400
     tap desc "Showing All devices. Change"; tap text "Galaxy S22 Ultra"; sleep 3
     shot 19-other-device 1
     tap desc "Heatmap"
@@ -691,7 +718,7 @@ if [ -n "$SHEVERY" ]; then
     shot 26-left-out 3
     taps 2 800 1250; sleep 4
     tap desc "Back"; sleep 1
-    adb shell input swipe 540 700 540 1900 400
+    adb shell input swipe 12 700 12 1900 400
     shot 27-after-left-out 5
     [ -n "$(centre_of "7 taps")" ] || { note "LEFT OUT: expected still 7 taps"; FAILED=1; }
     adb shell input keyevent KEYCODE_HOME; sleep 4; taps 1 540 1250
@@ -702,6 +729,7 @@ fi
 fi
 
 adb logcat -d > "$OUT/logcat.txt"
+note "haptics played: $(grep -o 'Haptics *: .*' "$OUT/logcat.txt" | sed 's/.*: //' | tr -d '\r' | sort | uniq -c | awk '{printf "%s x%s, ", $2, $1}')"
 adb logcat -d -b crash > "$OUT/crash.txt"
 rm -f "$OUT/.net" "$OUT/.window" "$OUT/.ops" "$OUT/.ui.xml" "$OUT/.reader"
 # It got to the end, so failing again would only take longer: CI tries once more only without this.
