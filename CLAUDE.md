@@ -107,7 +107,12 @@ The chat named "app-common" is the **leader**: it looks after the app-common rep
 - **Orange report (user, 2026-12-23), built in 0.12.0:** "Use a single color gradient like the keyboard", "Add few to many
   bar", then of the six in `docs/design/report-colours-mockup.png` "Use orange and keep these gradients saved": they are
   app-common's `Gradients`. The heatmap of the screen keeps the height map.
-- Planned: a Basic mode without Shevery (usage access + accessibility, approximate positions).
+- **Basic mode (user, 2026-12-29: "We can setup basic mode as soon as the device reboots and until the user grants shizuku, it's
+  wireless debugging access")**: `docs/design/basic-mode-mockup.png` (`mock_basic.py`), **waiting for approval**. An accessibility service counts
+  while Shevery isn't connected, and stops once it is. Read in Android's source: a tiny window with `FLAG_WATCH_OUTSIDE_TOUCH` is told of
+  every first finger down in other apps, but with its place blanked (`ZERO_COORDS`), so places come from the button in the
+  accessibility event. Seeing touches without taking them (`setObservedMotionEventSources`) isn't open to apps. The reader runs as
+  the shell, which should be able to turn the service on without Android's settings. **None of this has been tried yet: probe it on 16 and 17 first.**
 
 ## Status
 
