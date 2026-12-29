@@ -17,6 +17,11 @@ app/src/main/
       TouchParser   kernel events → taps, long presses, swipes                (plain Kotlin)
       Bucket        totals of one hour, app and way of holding; Batch, Cells: their bytes (plain Kotlin)
       HeatGrid      72 x 156 squares: a finger's path, smoothing, turning      (plain Kotlin)
+      AccessibilityList  adds Basic mode to Android's list of accessibility services      (plain Kotlin)
+    basic/          counting without Shevery, in the app's own process
+      BasicService  the accessibility service: hears of touches, asks where the pressed button is
+      BasicCounter  joins "a finger landed" with what the app told about it             (plain Kotlin)
+      Basic         whether it's on and counting, and the totals waiting for Collector
     data/
       Counts        a database with one device's counts, and every question the pages ask it
       DayCounts     a day of counts as it's backed up                         (plain Kotlin)
@@ -36,6 +41,7 @@ app/src/main/
     ui/
       MainActivity  shows the current Page, what's new and updates, and refreshes while open
       ConnectionIcon  the icon at the top of every page, and the sheet that says what's needed
+      BasicScreens  offers Basic mode once, and how to turn it on by hand
       DevicePicker  the pill with the device's name, and its sheet; only there with two or more devices
       SettingsScreen (the list, look, counting, privacy), AccountScreens (account and backup, on app-common's `AccountPage` and `BackupPage`, and devices)
       TodayScreen, HeatmapScreen, AppsScreen (list, one app, apps not counted), RecordsScreen,
@@ -83,6 +89,25 @@ When it lifts, the touch waits for that answer:
 - password or PIN box open: not counted. Asked for touches in the lower 60% of the upright screen, and for all when it's turned
 - can't tell whether it's a password box, or asked more than 0.3 s late: counted without its place
 - else added to the totals of (hour, app, turned). Upside down is turned back to upright, ROTATION_270 to ROTATION_90
+
+## Basic mode
+
+After a restart Shevery needs wireless debugging before the reader can run. Until then, if the person turned it on,
+`BasicService` counts. Android starts an accessibility service by itself once the phone is unlocked.
+
+- It counts while `Prefs.counting` is on and `Connection` is in a step where the reader can't be running (`WITHOUT`), 4 seconds
+  after that began: when Pulse itself starts, Shevery needs a moment to hand over a reader that's already counting. Otherwise
+  it has no window and asks for no events.
+- *That* a finger landed: a window of one invisible pixel with `FLAG_WATCH_OUTSIDE_TOUCH` gets `ACTION_OUTSIDE` for the first
+  finger of each touch. Android blanks its place when the touch was in another app.
+- *Where*, and whether it was a long press or a swipe: from the accessibility event the app sends when a view is clicked, long clicked or
+  scrolled, the middle of that view. `BasicCounter` gives it to the last touch before it. Without one it's a tap without a place.
+- Left out like in the reader: touches while the phone is locked, and all touches while a keyboard is open for a password. If the app
+  doesn't say what the box is for, the touch counts without its place.
+- Turning it on: `TouchService.allowAccessibility` adds it to Android's list, which the shell may write. Without Shevery the person
+  does it in Android's settings (`BasicSetupScreen`). There's no preference for it: `Basic.on` is whether Android runs the service.
+- `BucketKey.basic` keeps its counts apart, in the database (`basic` is part of the key of `touches`) and in the backup (a list `basic`
+  beside `touches`, as older versions would put both in one row and lose one). `Counts.heat` leaves them out unless `Prefs.approximate`.
 
 ## How a key is counted
 
@@ -146,7 +171,7 @@ that like any change. Android still has its usage history, so `meta` keeps from 
 
 ## Storage and background jobs
 
-`counts.db` (see `Counts`): `touches` per hour, app and turned, with the grids as (square, count) pairs; `app_use` and
+`counts.db` (see `Counts`): `touches` per hour, app, turned and basic, with the grids as (square, count) pairs; `app_use` and
 `unlocks` per hour; `letters` per day; `stretches` for the screen and charger, `app_times` and `battery`, by the minute; `meta` for the last batch and how far usage was read; `changed` and `uploaded` for the backup.
 Grids from before 0.7.0 had squares twice as wide and high; the database and `DayCounts` convert them (`HeatGrid.finer`).
 Every other device in the account has a file of its own with the same tables, `device-<id>.db`. Settings and the list of
@@ -174,6 +199,7 @@ under it `days/{day}-{part}`, one day of UTC as `DayCounts` writes it. A device'
 `./gradlew assembleDebug testDebugUnitTest`. CI also runs `tools/emulator-smoke.sh` on Android 16 and 17. It takes pictures
 of the pages with made-up counts, then taps the emulator's touchscreen and checks the reader's counts: in an ordinary
 box, a password box, a PIN box, the home screen and the lock screen. Last, the whole way through the real Shevery with
-the release build, also with Pulse closed.
+the release build, also with Pulse closed. The part `basic` turns Basic mode on through Shevery, restarts the emulator, checks that it counts
+without anyone opening Pulse, starts Shevery again and then stops it, and checks that no touch is counted twice.
 The backup is tested against Firebase's own emulators with the real rules: two made-up devices, all devices together,
 and reinstalling and restoring, which must give the same counts.

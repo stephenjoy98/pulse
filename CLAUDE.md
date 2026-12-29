@@ -29,7 +29,7 @@ Expressive motion, app-common haptics and tiles, the shared About page and apps 
   backticks (user, 2026-12-28; it was 16): `▰▰▰▰▰▰▰▰▰▰▰▱▱▱▱▱▱▱▱▱` 57% · about 4 min left (done ~8:31 AM), then a line per step.
   Times are the user's own, America/Vancouver, never UTC (CI: `TZ=America/Vancouver python3 -I
   app-common/tools/ci_progress.py <owner/repo> <branch>`).
-- Version only in `gradle.properties` → `appVersion` (currently **0.14.0**), with a CHANGELOG entry.
+- Version only in `gradle.properties` → `appVersion` (currently **0.15.0**), with a CHANGELOG entry.
 
 ## Who does what (user, 2026-12-29)
 
