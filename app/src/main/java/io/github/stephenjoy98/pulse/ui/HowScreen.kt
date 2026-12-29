@@ -40,6 +40,10 @@ fun HowScreen(onBack: (() -> Unit)?, onDone: (() -> Unit)?) = PageScaffold("How 
                 }
                 tile { SettingRow(R.drawable.ic_schedule, "Time in each app", "And how often you open it and unlock the phone") }
                 tile { SettingRow(R.drawable.ic_battery_charging_full, "What was on, and when", "When the screen and the charger were on, which app was open and how full the battery was, by the minute, for the graphs in Records") }
+                tile {
+                    SettingRow(R.drawable.ic_accessibility_new, "Basic mode, if you turn it on", "While Shevery isn't connected, Android's accessibility access tells that you touched the screen and where the " +
+                        "button you pressed is. Those places are approximate, and keys aren't counted. What's on the screen isn't kept.")
+                }
             }
             SettingsGroup("What it never keeps") {
                 tile { SettingRow(R.drawable.ic_block, "The order or time of a tap", "For touches the smallest step is one hour, for keys one day") }

@@ -59,6 +59,12 @@ object Prefs {
     private val _detailedGraphs = MutableStateFlow(false)
     /** How Records draws the screen and the charger: in detail, or as an overview. */
     val detailedGraphs: StateFlow<Boolean> = _detailedGraphs
+    private val _approximate = MutableStateFlow(false)
+    /** Whether heatmaps include Basic mode's approximate places. */
+    val approximate: StateFlow<Boolean> = _approximate
+    private val _basicTried = MutableStateFlow(false)
+    /** Whether Basic mode was ever turned on; until then its setting is marked as new. */
+    val basicTried: StateFlow<Boolean> = _basicTried
     private val _howShown = MutableStateFlow(false)
     /** Another name whenever more is counted, so the page is shown again before that begins: "how_shown" was for letters alone. */
     private const val HOW_SHOWN = "how_shown_keys"
@@ -83,9 +89,16 @@ object Prefs {
         _backupLetters.value = prefs.getBoolean("backup_letters", false)
         _backupTimes.value = prefs.getBoolean("backup_times", false)
         _detailedGraphs.value = prefs.getBoolean("detailed_graphs", false)
+        _approximate.value = prefs.getBoolean("approximate_places", false)
+        _basicTried.value = prefs.getBoolean("basic_tried", false)
         _howShown.value = prefs.getBoolean(HOW_SHOWN, false)
         _notCounted.value = prefs.getStringSet("not_counted", null)?.toSet().orEmpty()
     }
+
+    /** Whether Basic mode was offered; that's done once. */
+    var basicOffered: Boolean
+        get() = prefs.getBoolean("basic_offered", false)
+        set(v) = prefs.edit().putBoolean("basic_offered", v).apply()
 
     /** The version that last ran, to show what's new after an update; null in a new install. */
     var lastSeenVersion: String?
@@ -126,6 +139,8 @@ object Prefs {
     fun setBackupLetters(v: Boolean) { _backupLetters.value = v; prefs.edit().putBoolean("backup_letters", v).apply() }
     fun setBackupTimes(v: Boolean) { _backupTimes.value = v; prefs.edit().putBoolean("backup_times", v).apply() }
     fun setDetailedGraphs(v: Boolean) { _detailedGraphs.value = v; prefs.edit().putBoolean("detailed_graphs", v).apply() }
+    fun setApproximate(v: Boolean) { _approximate.value = v; prefs.edit().putBoolean("approximate_places", v).apply() }
+    fun setBasicTried() { _basicTried.value = true; prefs.edit().putBoolean("basic_tried", true).apply() }
     fun setHowShown() { _howShown.value = true; prefs.edit().putBoolean(HOW_SHOWN, true).apply() }
     fun setCounting(v: Boolean) { _counting.value = v; prefs.edit().putBoolean("counting", v).apply() }
     fun setTheme(v: ThemeMode) { _theme.value = v; prefs.edit().putString("theme", v.name).apply() }

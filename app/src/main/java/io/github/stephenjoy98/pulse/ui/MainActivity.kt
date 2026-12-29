@@ -1,5 +1,6 @@
 package io.github.stephenjoy98.pulse.ui
 
+import io.github.stephenjoy98.pulse.basic.Basic
 import io.github.stephenjoy98.common.winter.Snowfall
 import android.app.PendingIntent
 import android.content.Context
@@ -140,6 +141,11 @@ private fun App(requested: String?, onHandled: () -> Unit) {
     val haptic = rememberHaptic()
     val connection by Connection.state.collectAsStateWithLifecycle()
     val counting by Prefs.counting.collectAsStateWithLifecycle()
+    val basicOn by Basic.on.collectAsStateWithLifecycle()
+    val basic by Basic.active.collectAsStateWithLifecycle()
+    val approximate by Prefs.approximate.collectAsStateWithLifecycle()
+    /** Whether Basic mode is being offered. */
+    var offer by rememberSaveable { mutableStateOf(false) }
     val version by Counts.version.collectAsStateWithLifecycle()
     var usageAllowed by remember { mutableStateOf(Usage.allowed(context)) }
     val viewed by Devices.viewed.collectAsStateWithLifecycle()
@@ -192,16 +198,31 @@ private fun App(requested: String?, onHandled: () -> Unit) {
         Prefs.lastSeenVersion = BuildConfig.VERSION_NAME
     }
 
+    // Once, while Shevery can turn it on, and never over another sheet.
+    val mayOffer = counting && !basicOn && howShown && connection.step == Connection.Step.READY && page == Page.TODAY && !sheet && !picking && whatsNew == null
+    LaunchedEffect(mayOffer) {
+        if (!mayOffer || Prefs.basicOffered) return@LaunchedEffect
+        // Right after opening, Android may still be starting Basic mode.
+        delay(2000)
+        Prefs.basicOffered = true
+        offer = true
+    }
+
     // Heatmaps are of one screen: with all devices chosen, this one's.
     val pictured = if (viewed == Devices.ALL) null else viewed
     val other = others.firstOrNull { it.id == pictured }
     val self = remember(ownName) { Devices.self() }
-    val today by produceState<Today?>(null, version, day, viewed, others) {
-        value = withContext(Dispatchers.IO) { Today.load(Devices.sources(context, viewed)) }
+    val today by produceState<Today?>(null, version, day, viewed, others, approximate) {
+        value = withContext(Dispatchers.IO) { Today.load(Devices.sources(context, viewed), approximate) }
     }
-    val grid by produceState<IntArray?>(null, version, day, choice, pictured, others) {
+    val grid by produceState<IntArray?>(null, version, day, choice, pictured, others, approximate) {
         value = withContext(Dispatchers.IO) {
-            Devices.sources(context, pictured).first().counts.heat(choice.period.from(), Long.MAX_VALUE, choice.app, choice.turned, choice.kind)
+            Devices.sources(context, pictured).first().counts.heat(choice.period.from(), Long.MAX_VALUE, choice.app, choice.turned, choice.kind, approximate)
+        }
+    }
+    val basicTouches by produceState(0, version, day, choice, pictured, others) {
+        value = withContext(Dispatchers.IO) {
+            Devices.sources(context, pictured).first().counts.basicTouches(choice.period.from(), Long.MAX_VALUE, choice.app, choice.turned, choice.kind)
         }
     }
     val apps by produceState(emptyList<String>(), version, day, pictured, others) {
@@ -225,9 +246,9 @@ private fun App(requested: String?, onHandled: () -> Unit) {
         if (page == Page.RECORDS) value = withContext(Dispatchers.IO) { Through.load(Devices.sources(context, pictured).first(), throughDays) }
     }
     // With its app and period, so the page never shows one app's name over another's counts.
-    val detail by produceState<Triple<String, Int, AppDetail>?>(null, version, day, viewed, others, app, appPeriod) {
+    val detail by produceState<Triple<String, Int, AppDetail>?>(null, version, day, viewed, others, app, appPeriod, approximate) {
         val (a, p) = app to appPeriod
-        if (a != null) value = Triple(a, p, withContext(Dispatchers.IO) { AppDetail.load(Devices.sources(context, viewed), a, Period.entries[p]) })
+        if (a != null) value = Triple(a, p, withContext(Dispatchers.IO) { AppDetail.load(Devices.sources(context, viewed), a, Period.entries[p], approximate) })
     }
 
     fun parentOf(p: Page): Page? = when (p) { Page.APP -> appFrom; Page.HOW -> howFrom; else -> p.parent }
@@ -257,7 +278,7 @@ private fun App(requested: String?, onHandled: () -> Unit) {
         }
     }
 
-    val icon: @Composable () -> Unit = { ConnectionIcon(CountingState.of(connection, counting)) { sheet = true } }
+    val icon: @Composable () -> Unit = { ConnectionIcon(CountingState.of(connection, counting, basic)) { sheet = true } }
     val corner: @Composable () -> Unit = {
         if (others.isNotEmpty()) DevicePill(if (page != Page.HEATMAP && viewed == Devices.ALL) null else other ?: self) { picking = true }
         icon()
@@ -279,7 +300,7 @@ private fun App(requested: String?, onHandled: () -> Unit) {
                         onUsage = allowUsage, other = other, onDevice = { d -> Devices.view(d.id.takeIf { it != self.id }) },
                     )
                     Page.HEATMAP -> HeatmapScreen(
-                        choice, grid, apps, (other ?: self).screenRatio, corner, letters = { LetterCounts(pictured, it, day, connection) },
+                        choice, grid, apps, (other ?: self).screenRatio, corner, basicTouches, approximate, Prefs::setApproximate, letters = { LetterCounts(pictured, it, day, connection) },
                     ) { choice = it }
                     Page.APPS -> AppsScreen(
                         totals, period, AppSort.entries[appsSort], usageAllowed, other, corner,
@@ -297,12 +318,13 @@ private fun App(requested: String?, onHandled: () -> Unit) {
                     Page.RECORDS -> RecordsScreen(records, sums, through, other, viewed == Devices.ALL, corner, onDays = { if (it > throughDays) throughDays = it })
                     Page.NOT_COUNTED -> NotCountedScreen(::back)
                     Page.DELETE -> DeleteScreen(::back)
-                    Page.SETTINGS -> SettingsScreen(connection, counting, icon, ::open)
+                    Page.SETTINGS -> SettingsScreen(connection, counting, basic, icon, ::open)
                     Page.ACCOUNT -> AccountScreen(::open, ::back)
                     Page.BACKUP -> BackupScreen(::back)
                     Page.DEVICES -> DevicesScreen(::back)
                     Page.LOOK -> LookScreen(::back)
-                    Page.COUNTING -> CountingScreen(connection, counting, usageAllowed, allowUsage, ::back)
+                    Page.COUNTING -> CountingScreen(connection, counting, basic, usageAllowed, allowUsage, onBasicByHand = { open(Page.BASIC) }, ::back)
+                    Page.BASIC -> BasicSetupScreen(::back)
                     Page.PRIVACY -> PrivacyScreen(::open, ::back)
                     Page.UPDATES -> UpdatesScreen(::back)
                     Page.ABOUT -> AboutScreen(::back, ::open)
@@ -314,11 +336,12 @@ private fun App(requested: String?, onHandled: () -> Unit) {
         page.tab?.let { tab ->
             Dock(tab, { backwards = it.ordinal < tab.ordinal; page = it.page }, Modifier.align(Alignment.BottomCenter))
         }
-        if (sheet) ConnectionSheet(connection, counting) { sheet = false; Prefs.setIntroShown() }
+        if (sheet) ConnectionSheet(connection, counting, basic) { sheet = false; Prefs.setIntroShown() }
         if (picking) DevicesSheet(viewed, others, all = page != Page.HEATMAP, { picking = false }, Devices::view)
         whatsNew?.let { WhatsNewSheet(it) { whatsNew = null } }
+        if (offer) BasicOffer(onDismiss = { offer = false }, onByHand = { open(Page.BASIC) })
         // A newer version is offered on Today, once per session, never over another sheet.
-        UpdateSheet(onHome = page == Page.TODAY && !sheet && !picking && whatsNew == null)
+        UpdateSheet(onHome = page == Page.TODAY && !sheet && !picking && !offer && whatsNew == null)
       }
     }
 }

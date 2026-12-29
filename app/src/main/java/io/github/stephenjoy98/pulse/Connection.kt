@@ -15,6 +15,8 @@ import android.view.Surface
 import io.github.stephenjoy98.pulse.touch.ITouchReader
 import io.github.stephenjoy98.pulse.touch.TouchReader
 import io.github.stephenjoy98.pulse.touch.TouchService
+import io.github.stephenjoy98.pulse.basic.Basic
+import io.github.stephenjoy98.pulse.basic.BasicService
 import io.github.stephenjoy98.pulse.data.Prefs
 import io.github.stephenjoy98.pulse.data.Usage
 import io.github.stephenjoy98.pulse.touch.Batch
@@ -71,7 +73,8 @@ object Connection {
 
         override fun onServiceDisconnected(name: ComponentName) {
             reader = null
-            _state.update { it.copy(step = if (Shizuku.pingBinder()) Step.STARTING else Step.NO_SERVER, error = "The reader process ended") }
+            // Not STARTING: nothing starts it until the next check, and Basic mode should count meanwhile.
+            _state.update { it.copy(step = if (Shizuku.pingBinder()) Step.FAILED else Step.NO_SERVER, error = "The reader process ended") }
         }
     }
 
@@ -131,7 +134,7 @@ object Connection {
 
     /** Turns counting on or off for good. Returns whether it worked. */
     suspend fun setCounting(on: Boolean): Boolean {
-        val worked = if (on) start() else call { it.stop(); true }
+        val worked = if (on) start() || Basic.on.value else call { it.stop(); true }
         // Off is off even when the reader can't be reached: it won't be started again.
         if (worked || !on) Prefs.setCounting(on)
         refresh()
@@ -167,6 +170,9 @@ object Connection {
 
     /** Has the reader give Pulse usage access, as Android's own settings page would. */
     suspend fun allowUsageAccess(): Boolean = call { it.allowUsageAccess(BuildConfig.APPLICATION_ID); Usage.allowed(app) }
+
+    /** Has the reader let Basic mode run, as Android's accessibility settings would. */
+    suspend fun allowBasic(): Boolean = call { it.allowAccessibility(ComponentName(app, BasicService::class.java).flattenToString()); true }
 
     /** Asks how the reader is doing; pages do this while they're open. */
     suspend fun refresh() {

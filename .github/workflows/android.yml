@@ -195,7 +195,7 @@ jobs:
       matrix:
         api: ["36", "37.2"]
         # Side by side, each on an emulator of its own: one after the other they take about 25 minutes.
-        part: [pages, records, backup, counting]
+        part: [pages, records, backup, counting, basic]
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v5
@@ -209,7 +209,7 @@ jobs:
 
       # The real Shevery, so the test covers the whole way: connect, allow, start the reader, count.
       - name: Download Shevery
-        if: matrix.part == 'counting'
+        if: matrix.part == 'counting' || matrix.part == 'basic'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -294,7 +294,7 @@ jobs:
           force-avd-creation: false
           disable-animations: true
           emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: rm -rf emulator-output && bash tools/emulator-smoke.sh "$(find apk -name app-debug.apk | head -n1)" "${{ needs.build.outputs.version }}" emulator-output "$(ls shevery/*.apk 2> /dev/null | grep -v debug | head -n1)" ${{ matrix.part }}
+          script: rm -rf first-try && mv emulator-output first-try; mkdir -p emulator-output && mv first-try emulator-output/first-try; bash tools/emulator-smoke.sh "$(find apk -name app-debug.apk | head -n1)" "${{ needs.build.outputs.version }}" emulator-output "$(ls shevery/*.apk 2> /dev/null | grep -v debug | head -n1)" ${{ matrix.part }}
 
       - uses: actions/upload-artifact@v4
         if: always()
@@ -354,7 +354,7 @@ jobs:
       - name: Put the parts together
         run: |
           mkdir -p emulator-output parts
-          for part in pages records backup counting; do
+          for part in pages records backup counting basic; do
             dir="parts/emulator-${{ matrix.api }}-$part"
             [ -d "$dir" ] || { echo "$part: no output" >> emulator-output/steps.txt; continue; }
             cp "$dir"/*.png emulator-output/ 2> /dev/null || true

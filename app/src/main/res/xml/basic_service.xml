@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Basic mode. It asks for events itself, and only while it counts (BasicService.listen). -->
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:accessibilityFeedbackType="feedbackGeneric"
+    android:accessibilityFlags="flagRetrieveInteractiveWindows"
+    android:canRetrieveWindowContent="true"
+    android:description="@string/basic_description"
+    android:notificationTimeout="0"
+    android:settingsActivity="io.github.stephenjoy98.pulse.ui.MainActivity"
+    android:summary="@string/basic_summary" />

@@ -71,6 +71,7 @@ import io.github.stephenjoy98.common.about.*
 /** Everything Pulse currently does. Keep this in step with every release (see CLAUDE.md). */
 private val FEATURES = listOf(
     R.drawable.ic_touch_app to "Counts every tap, swipe and long press in every app, also while Pulse is closed, through Shevery or Shizuku",
+    R.drawable.ic_autorenew to "Basic mode, if you want it: goes on counting after a restart, with approximate places, until Shevery is connected",
     R.drawable.ic_insights to "Heatmaps of where you touch: of all apps or one, for today, the last 7 or 30 days or all time, upright or sideways, taps or swipes alone, and of the keyboard",
     R.drawable.ic_bar_chart to "Today: touches compared with your usual, how far your finger travelled, screen time, unlocks, your busiest hours and most touched apps",
     R.drawable.ic_grid_view to "Apps by touches, time, touches a minute or times opened, each with its own page; leave out the ones you don't want counted",

@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.Build
 import io.github.stephenjoy98.pulse.BuildConfig
 import io.github.stephenjoy98.pulse.Connection
+import io.github.stephenjoy98.pulse.basic.Basic
 import io.github.stephenjoy98.pulse.touch.TouchReader
 import java.util.Locale
 
@@ -18,6 +19,7 @@ fun report(context: Context, state: Connection.State): String = buildString {
     appendLine("Server: ${installed.joinToString().ifEmpty { "none installed" }}; ${Connection.serverInfo()}")
     appendLine("Step: ${state.step}; error: ${state.error ?: "none"}")
     state.startLog?.let { appendLine("Shevery's log of the start:\n$it") }
+    appendLine(Basic.report())
     val s = state.status ?: return@buildString
     fun int(key: String) = s.getInt(key)
     appendLine("Reader: uid ${int(TouchReader.UID)}, running ${s.getBoolean(TouchReader.RUNNING)}, ${int(TouchReader.WAITING)} totals waiting")

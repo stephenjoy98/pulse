@@ -21,7 +21,7 @@ Expressive motion, app-common haptics and tiles, the shared About page and apps 
   `D0:86:FC:42:E6:D9:3E:EC:F1:B8:F2:0C:24:4F:DA:17:7A:D0:7A:40`.
 - **Fast CI and progress in chat (user, 2026-12-24: "Apply the same CI setup to all other apps and all chats in the
   future")**: the workflow follows app-common's `docs/CI.md`: `build` (debug only on branches, release too on main) ‖
-  `unit-tests` ‖ the emulator smoke test as a matrix of suites (pages, records, backup, counting, each on Android 16 and 17; `tools/emulator-smoke.sh <apk> <version>
+  `unit-tests` ‖ the emulator smoke test as a matrix of suites (pages, records, backup, counting, basic, each on Android 16 and 17; `tools/emulator-smoke.sh <apk> <version>
   <out> <suite>`, `all` runs every one) on a cached emulator snapshot → `pictures` merges them onto ci-screenshots-<API>
   (steps.txt has a section per suite); `publish` on main after build + unit-tests. Docs-only pushes skip the emulator,
   a newer push cancels an older branch run, gradle.properties turns on the build and configuration caches. New taps go
@@ -29,7 +29,7 @@ Expressive motion, app-common haptics and tiles, the shared About page and apps 
   backticks (user, 2026-12-28; it was 16): `▰▰▰▰▰▰▰▰▰▰▰▱▱▱▱▱▱▱▱▱` 57% · about 4 min left (done ~8:31 AM), then a line per step.
   Times are the user's own, America/Vancouver, never UTC (CI: `TZ=America/Vancouver python3 -I
   app-common/tools/ci_progress.py <owner/repo> <branch>`).
-- Version only in `gradle.properties` → `appVersion` (currently **0.14.0**), with a CHANGELOG entry.
+- Version only in `gradle.properties` → `appVersion` (currently **0.15.0**), with a CHANGELOG entry.
 
 ## Who does what (user, 2026-12-29)
 
@@ -107,7 +107,16 @@ The chat named "app-common" is the **leader**: it looks after the app-common rep
 - **Orange report (user, 2026-12-23), built in 0.12.0:** "Use a single color gradient like the keyboard", "Add few to many
   bar", then of the six in `docs/design/report-colours-mockup.png` "Use orange and keep these gradients saved": they are
   app-common's `Gradients`. The heatmap of the screen keeps the height map.
-- Planned: a Basic mode without Shevery (usage access + accessibility, approximate positions).
+- **Basic mode, 0.15.0 (user, 2026-12-29: "We can setup basic mode as soon as the device reboots and until the user grants shizuku, it's
+  wireless debugging access"; then "approved, dont include approximate places by default")**: `docs/design/basic-mode-mockup.png`.
+  `basic/`: `BasicService` (accessibility service) counts while `Connection` is in a step where the reader can't. A one-pixel window with
+  `FLAG_WATCH_OUTSIDE_TOUCH` is told of every first finger down, its place blanked for other apps (`ZERO_COORDS`); the place is the
+  middle of the button or list in the accessibility event. `BasicCounter` joins the two by time. Turned on by the reader (`settings put
+  secure`), else by hand (`BasicSetupScreen`). Its rows in `touches` have `basic` = 1; in the backup they're a list of their own, "basic".
+  `Prefs.approximate` (off) puts its places in every heatmap. Force-stopping an app switches its accessibility service off, and `uiautomator dump`
+  suspends it for a moment: mind both in the emulator test (part `basic`, with a real restart).
+  Checked on Android 16 and 17: Shevery turns it on, it starts by itself after a restart, takes over about 5 s after Shevery goes and
+  hands back within 2 s, nothing counted twice, nothing from password boxes. Shevery's starter restarts its server 5 s after a crash.
 
 ## Status
 

@@ -3,6 +3,15 @@
 Everything that changes in Pulse, newest first. Versions follow [Semantic Versioning](https://semver.org): the first
 number goes up when something you rely on stops working the same way, the second for new features, the third for fixes.
 
+## [0.15.0] - 2026-12-29
+
+### Added
+
+- **Basic mode**: Pulse goes on counting after a restart, until Shevery has wireless debugging again, and whenever Shevery drops out. Then exact counting takes over by itself, and nothing is counted twice. It's off until you turn it on: Pulse offers it once, and it's in Settings, Counting.
+- Basic mode counts taps, swipes and long presses per app and hour, with approximate places. It can't count keys or finger travel, and leaves out the lock screen and passwords as always.
+- A switch on the Heatmap page to include Basic mode's approximate places. It's off, so heatmaps stay exact.
+- The connection icon has a blue dot in Basic mode; tap it to see how to get exact counting back.
+
 ## [0.14.0] - 2026-12-28
 
 ### Changed

@@ -18,6 +18,7 @@ import java.util.zip.InflaterInputStream
  *     {"grid": [72, 156],
  *      "touches": [{"h": hour, "app": …, "turned": true, "taps": n, "long": n, "swipes": n, "m": metres, "held": ms,
  *                   "tapCells": [square, n, square, n, …], "swipeCells": […]}],
+ *      "basic": [as in touches, counted by Basic mode, so with approximate places],
  *      "use": [{"h": hour, "app": …, "ms": n, "opens": n}], "unlocks": [{"h": hour, "n": n}], "names": {app: name},
  *      "letters": [{"d": when the day began there, "n": {letter: n}}],  (this and "times" only if the person wants them in the backup)
  *      "times": {"screen": [from, to, 1 for on or 0 for off, from, to, …], "charger": […],
@@ -45,10 +46,13 @@ class DayCounts(
     fun toBytes(): ByteArray {
         val json = JSONObject()
         json.put("grid", JSONArray(listOf(HeatGrid.COLUMNS, HeatGrid.ROWS)))
-        json.put("touches", JSONArray(touches.map { (key, b) ->
+        // Apart from the exact ones: versions before 0.15 would put both in the same row and lose one of them.
+        fun list(touches: Map<BucketKey, Bucket>) = JSONArray(touches.map { (key, b) ->
             JSONObject().put("h", key.hour).put("app", key.app).put("turned", key.turned).put("taps", b.taps).put("long", b.longPresses)
                 .put("swipes", b.swipes).put("m", b.metres).put("held", b.heldMs).put("tapCells", cells(b.tapCells)).put("swipeCells", cells(b.swipeCells))
-        }))
+        })
+        json.put("touches", list(touches.filterKeys { !it.basic }))
+        touches.filterKeys { it.basic }.let { if (it.isNotEmpty()) json.put("basic", list(it)) }
         json.put("use", JSONArray(use.map { (key, v) -> JSONObject().put("h", key.first).put("app", key.second).put("ms", v.ms).put("opens", v.opens) }))
         json.put("unlocks", JSONArray(unlocks.map { (hour, n) -> JSONObject().put("h", hour).put("n", n) }))
         json.put("names", JSONObject(names))
@@ -83,14 +87,15 @@ class DayCounts(
                 else if (oldGrid) HeatGrid.finer(IntArray(HeatGrid.OLD_COLUMNS * HeatGrid.OLD_ROWS).also { read(from, it) }, passes).copyInto(to)
             }
             val times = json.optJSONObject("times")
+            fun touches(name: String, basic: Boolean) = list(name).associate { o ->
+                BucketKey(o.getLong("h"), o.getString("app"), o.optBoolean("turned"), basic) to Bucket().apply {
+                    taps = o.optInt("taps"); longPresses = o.optInt("long"); swipes = o.optInt("swipes")
+                    metres = o.optDouble("m", 0.0); heldMs = o.optLong("held")
+                    grid(o.optJSONArray("tapCells"), tapCells, 1); grid(o.optJSONArray("swipeCells"), swipeCells, 2)
+                }
+            }
             return DayCounts(
-                list("touches").associate { o ->
-                    BucketKey(o.getLong("h"), o.getString("app"), o.optBoolean("turned")) to Bucket().apply {
-                        taps = o.optInt("taps"); longPresses = o.optInt("long"); swipes = o.optInt("swipes")
-                        metres = o.optDouble("m", 0.0); heldMs = o.optLong("held")
-                        grid(o.optJSONArray("tapCells"), tapCells, 1); grid(o.optJSONArray("swipeCells"), swipeCells, 2)
-                    }
-                },
+                touches("touches", basic = false) + touches("basic", basic = true),
                 list("use").associate { o -> (o.getLong("h") to o.getString("app")) to AppUse(o.optLong("ms"), o.optInt("opens")) },
                 list("unlocks").associate { o -> o.getLong("h") to o.optInt("n") },
                 json.optJSONObject("names")?.let { o -> o.keys().asSequence().associateWith { o.getString(it) } }.orEmpty(),

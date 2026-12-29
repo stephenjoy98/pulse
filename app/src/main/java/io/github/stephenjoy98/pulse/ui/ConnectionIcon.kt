@@ -39,10 +39,13 @@ enum class CountingState(@DrawableRes val icon: Int, val dot: Color, val label: 
     /** Connected but switched off: without its own colour the icon would look fine while nothing is counted. */
     OFF(R.drawable.ic_link, Color(0xFFF5A623), "Counting is off"),
     STARTING(R.drawable.ic_link, Color(0xFF8E918F), "Starting"),
+    /** Shevery isn't connected, but touches are counted all the same. */
+    BASIC(R.drawable.ic_link_off, Color(0xFF4C9BFF), "Basic mode"),
     NOT_ACTIVE(R.drawable.ic_link_off, Color(0xFFF5A623), "Not active");
 
     companion object {
-        fun of(connection: Connection.State, counting: Boolean): CountingState = when {
+        fun of(connection: Connection.State, counting: Boolean, basic: Boolean): CountingState = when {
+            basic -> BASIC
             connection.step == Connection.Step.STARTING -> STARTING
             connection.step != Connection.Step.READY || connection.error != null -> NOT_ACTIVE
             counting -> ACTIVE
@@ -64,7 +67,7 @@ fun ConnectionIcon(state: CountingState, onClick: () -> Unit) = Box {
 /** Says how counting is going and, when something is needed, has the one button that does it. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ConnectionSheet(connection: Connection.State, counting: Boolean, onDismiss: () -> Unit) {
+fun ConnectionSheet(connection: Connection.State, counting: Boolean, basic: Boolean, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val haptic = rememberHaptic()
@@ -78,7 +81,16 @@ fun ConnectionSheet(connection: Connection.State, counting: Boolean, onDismiss: 
     val title: String
     val text: String
     when (connection.step) {
-        Connection.Step.NO_SERVER -> {
+        Connection.Step.NO_SERVER -> if (basic) {
+            title = "Counting in Basic mode"
+            val limits = "Touches are counted, but their places are approximate, and keys and finger travel aren't counted."
+            if (server == null) text = "$limits\n\nTo count exactly, install Shevery or Shizuku and start it. Pulse then switches by itself."
+            else {
+                text = "$name isn't connected. $limits\n\nConnect to Wi-Fi so $name can use wireless debugging. Pulse then switches to exact counting by itself."
+                button = "Open $name"
+                action = { context.packageManager.getLaunchIntentForPackage(server.first)?.let(context::startActivity); close() }
+            }
+        } else {
             title = "$name isn't active"
             if (server == null) text = "Pulse counts through Shevery or Shizuku. Install one of them, start it, then come back."
             else {

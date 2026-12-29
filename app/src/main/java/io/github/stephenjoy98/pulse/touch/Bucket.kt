@@ -11,8 +11,9 @@ import java.nio.ByteBuffer
 /**
  * What a count belongs to: the hour it happened in ([hour], when that hour began in ms), the app in front, and whether
  * the phone was held sideways. An hour is the finest step Pulse knows; nothing finer ever leaves the reader.
+ * [basic]: counted by Basic mode, so its places are approximate and it has no finger travel.
  */
-data class BucketKey(val hour: Long, val app: String, val turned: Boolean)
+data class BucketKey(val hour: Long, val app: String, val turned: Boolean, val basic: Boolean = false)
 
 /** The totals of one [BucketKey]. Adding is all it can do, so no order can be read back from it. */
 class Bucket {
