@@ -804,7 +804,7 @@ shot 42-basic-pressed 0
 # new page; else the one that's open comes back, with its old box.
 box() { adb shell am start -W -f 0x10008000 -n "$PKG/.touch.FieldsActivity" --ez "$1" true > /dev/null; sleep 5; }
 box plain; taps 2 540 1900; sleep 1; box password; shot 43-basic-password 0
-adb shell dumpsys input_method > "$OUT/.window"; grep -qiE 'inputType=0x(0*)81\b' "$OUT/.window" || { note "BASIC: no password box is open, so this tests nothing"; FAILED=1; }
+adb shell dumpsys input_method > "$OUT/.window"; grep -qiE 'inputType=0x[0-9a-f]*81\b' "$OUT/.window" || { note "BASIC: no password box is open, so this tests nothing"; FAILED=1; }
 taps 2 540 1900; sleep 6
 adb logcat -d -s PulseBasic > "$OUT/basic-log.txt"; sed 's/^/basic: /' "$OUT/basic-log.txt" | tee -a "$NOTES"
 grep -q 'SWIPE at' "$OUT/basic-log.txt" || { note "BASIC: no swipe with a place"; FAILED=1; }
@@ -840,7 +840,8 @@ adb shell ps -A -o USER,PID,NAME | grep -i 'shizuku\|pulse' | tee -a "$NOTES"
 [ "$M" = $((N + 2)) ] || { note "BASIC: 2 taps with Shevery back made $N into $M"; FAILED=1; }
 # Shevery goes without a restart. Its reader has to end too, or both would count.
 adb shell input keyevent KEYCODE_HOME; sleep 8
-adb shell 'kill -9 $(pidof shizuku_server)'; FROM=$SECONDS
+# Its starter first, as that starts the server again 5 seconds after it ends.
+adb shell 'kill -9 $(pidof libshizuku.so); kill -9 $(pidof shizuku_server)'; FROM=$SECONDS
 if basic_is yes 60; then note "took over $((SECONDS - FROM)) s after Shevery went"; else note "BASIC: it didn't take over when Shevery went"; FAILED=1; fi
 adb shell ps -A -o USER,PID,NAME | grep -i 'shizuku\|pulse' | tee -a "$NOTES"
 taps 1 540 1250; sleep 6
@@ -853,6 +854,7 @@ adb shell settings get secure enabled_accessibility_services | tee -a "$NOTES" >
 grep -qF "$BASIC" "$OUT/.on" && { note "BASIC: it's still on"; FAILED=1; }
 CALM=0
 tap text "Basic mode"; shot 50-basic-setup 3
+shows "Open accessibility settings" || { note "BASIC: how to turn it on by hand isn't shown"; FAILED=1; }
 rm -f "$OUT/.on"
 fi
 
