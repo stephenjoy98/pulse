@@ -7,7 +7,7 @@ users, docs/ARCHITECTURE.md the code, CHANGELOG.md every release.
 
 **Pulse**: an Android app that tracks taps, swipes and app use and draws heatmaps, "similar to WhatPulse" (user,
 2026-12-22). Same owner and **same rules as heat-map, mycopi, recipes, toolkit and waypoint**. The shared rules are in
-app-common (its CLAUDE.md, README.md, docs/CI.md and docs/HAPTICS.md: read them on its latest `main`, as this submodule may be
+app-common (its CLAUDE.md, README.md, docs/CI.md, docs/HAPTICS.md and docs/ROLLOUT.md: read them on its latest `main`, as this submodule may be
 behind; the newest dated note counts): mockup first, before/after pictures, SemVer, beta/stable CI, wide dialogs, Material Round icons, M3
 Expressive motion, app-common haptics and tiles, the shared About page and apps list.
 
@@ -30,6 +30,22 @@ Expressive motion, app-common haptics and tiles, the shared About page and apps 
   Times are the user's own, America/Vancouver, never UTC (CI: `TZ=America/Vancouver python3 -I
   app-common/tools/ci_progress.py <owner/repo> <branch>`).
 - Version only in `gradle.properties` → `appVersion` (currently **0.14.0**), with a CHANGELOG entry.
+
+## Who does what (user, 2026-12-29)
+
+The chat named "app-common" is the **leader**: it looks after the app-common repo, all versions and all messages between chats
+(app-common's `docs/ROLLOUT.md`). This chat looks after Pulse; the user asks for Pulse's own features here.
+
+1. Send messages to the leader only, never to another app's chat. If another chat writes, tell the leader.
+2. Never push to app-common, nor open or merge pull requests there. Send the leader what is needed and why, the file, and the
+   code if it was tried here. No copy of it in Pulse meanwhile. Unfinished work there is handed over: branch, number, done, left.
+3. When the leader says a shared change is ready, that counts as the user's request. Without asking: move the submodule to the
+   commit it names, make the changes it lists, raise the version, update CHANGELOG, README, About and this file, run every
+   test, open a pull request. Once all checks pass and the test pictures were looked at: merge it and release it as a beta.
+4. Ask the user first for: a stable release, a new design (with a mockup), anything that deletes data or changes who can see it,
+   and anything the leader asks for beyond 3.
+5. After each release, and when something big starts or ends, tell the leader: app, version, beta tag, app-common commit, what
+   changed, what was left out and why, and any problem in shared code.
 
 ## Decisions
 
@@ -119,7 +135,7 @@ done early, in 0.3.0.
   whatever is inside a key. The emulator test notes all key names ("key names" in steps.txt).
 - **0.13.0 (user, 2026-12-23)**: no Vibration switch in Look and feel any more ("Remove the vibration buttons"); the buzzing stays and
   follows the phone's touch feedback. The account's page and Backup are app-common's `AccountPage` and `BackupPage`
-  (`settings/BackupParts.kt`), mockup there in `docs/design/account-and-backup.png`: change their look there, for every app.
+  (`settings/BackupParts.kt`), mockup there in `docs/design/account-and-backup.png`: their look changes there, for every app, through the leader.
   Winter theme too, with `snowOnFirst` for lists of tiles made here. `Prefs.backupEveryHours` is the backup's frequency.
 - 0.13.1 (2026-12-27): app icons in About stay up to date, and Cookbook Recipes is out of the apps list (both in app-common).
 - 0.13.2 (2026-12-28): app-common's `AppTextField` and `SearchField`; never a bare `OutlinedTextField`.
@@ -148,3 +164,9 @@ done early, in 0.3.0.
   a graph, one warning buzz for a row that opens a "can't be undone" question (`SettingRow(feel = Haptic.WARNING)`). The dock is
   app-common's `AppDock`; its own copy here is gone. User: "Shared dock should shrink as we have phones with narrower displays
   too", so its five tabs get narrower than 88 dp. CI has the one check named `emulator` (app-common's docs/CI.md).
+  Released as v0.14.0-beta.73, app-common `eb23e85`. A page that scrolls and starts with a card Pulse draws itself needs
+  `snowRoom()`, or the snow is cut off flat (Today, Updates). The emulator test looks at the dock on a 320 dp wide screen too.
+- In the emulator test, start a swipe that goes back up at x=12, beside the cards: the slow Android 17 emulator takes one that starts
+  on a card for a tap. Wait for the page to change before swiping, and swipe twice to reach a page's end.
+- Still Pulse's own though app-common has them (`ui/Basics.kt`, 2026-12-28): `MaterialIcon`, `TipIconButton` and `WideAlertDialog` in
+  `ui/Common.kt`. Delete them when the leader says to move the submodule past `eb23e85`, which doesn't have them yet.
