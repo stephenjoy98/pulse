@@ -35,6 +35,8 @@ class Today(
     val devices: List<Share> = emptyList(),
     /** Letters pressed. */
     val letters: Int = 0,
+    /** How many of the touches Basic mode counted. It doesn't know finger travel. */
+    val basic: Int = 0,
 ) {
     /** Touches in the hours [moreThanUsual] compares. */
     private var soFar = 0
@@ -49,9 +51,9 @@ class Today(
         private const val USUAL_DAYS = 14L
         private const val USUAL_NEEDS = 3
 
-        /** Today on one device, or on several added up. */
-        fun load(sources: List<Source>, now: Long = System.currentTimeMillis(), zone: ZoneId = ZoneId.systemDefault()): Today {
-            val each = sources.map { load(it.counts, minOf(now, it.upTo), now, zone) }
+        /** Today on one device, or on several added up; with Basic mode's places in the heatmap if [approximate]. */
+        fun load(sources: List<Source>, approximate: Boolean, now: Long = System.currentTimeMillis(), zone: ZoneId = ZoneId.systemDefault()): Today {
+            val each = sources.map { load(it.counts, minOf(now, it.upTo), approximate, now, zone) }
             each.singleOrNull()?.let { return it }
             val hours = IntArray(24) { h -> each.sumOf { it.hours[h] } }
             // Against what was usual on the devices that have a usual, each up to when its counts end.
@@ -65,11 +67,11 @@ class Today(
                 each.flatMap { it.use.entries }.groupBy({ it.key }, { it.value }).mapValues { it.value.sum() },
                 heat = null,
                 sources.zip(each) { s, t -> Share(s.device, t.touches.all, t.screenMs) }.sortedByDescending { it.touches },
-                each.sumOf { it.letters },
+                each.sumOf { it.letters }, each.sumOf { it.basic },
             )
         }
 
-        private fun load(counts: Counts, upTo: Long, now: Long, zone: ZoneId): Today {
+        private fun load(counts: Counts, upTo: Long, approximate: Boolean, now: Long, zone: ZoneId): Today {
             val today = Period.dayOf(now, zone)
             val from = Period.startOf(today, zone)
             val to = Period.startOf(today.plusDays(1), zone)
@@ -81,8 +83,8 @@ class Today(
                 counts.touches(from, to), hours, 
                 if (upTo >= from) moreThanUsual(hours, before, Instant.ofEpochMilli(upTo).atZone(zone).hour, zone) else null,
                 use.values.sum(), counts.unlocks(from, to), counts.byApp(from, to), use,
-                counts.heat(from, to, null, turned = false, HeatKind.ALL),
-                letters = counts.letters(from, to).values.sum(),
+                counts.heat(from, to, null, turned = false, HeatKind.ALL, approximate),
+                letters = counts.letters(from, to).values.sum(), basic = counts.basicTouches(from, to),
             ).also { it.soFar = hours.take(Instant.ofEpochMilli(maxOf(upTo, from)).atZone(zone).hour).sum() }
         }
 

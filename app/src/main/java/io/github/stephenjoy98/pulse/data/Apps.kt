@@ -93,7 +93,7 @@ class AppDetail(
     val turned: Boolean,
 ) {
     companion object {
-        fun load(sources: List<Today.Source>, app: String, period: Period, zone: ZoneId = ZoneId.systemDefault()): AppDetail {
+        fun load(sources: List<Today.Source>, app: String, period: Period, approximate: Boolean, zone: ZoneId = ZoneId.systemDefault()): AppDetail {
             val today = LocalDate.now(zone)
             val from = period.from(today, zone)
             val all = AppTotals.sorted(AppTotals.load(sources, period), AppSort.TOUCHES)
@@ -101,7 +101,7 @@ class AppDetail(
             val first = sources.mapNotNull { it.counts.since }.minOrNull()?.let { Period.dayOf(it, zone) } ?: today
             val hours = HashMap<Long, Int>()
             for (s in sources) for ((h, n) in s.counts.byHour(from, Long.MAX_VALUE, app)) hours.merge(h, n, Int::plus)
-            val grids = sources.singleOrNull()?.counts?.let { c -> listOf(false, true).map { c.heat(from, Long.MAX_VALUE, app, it, HeatKind.ALL) } }
+            val grids = sources.singleOrNull()?.counts?.let { c -> listOf(false, true).map { c.heat(from, Long.MAX_VALUE, app, it, HeatKind.ALL, approximate) } }
             val turned = grids != null && grids[1].sum() > grids[0].sum()
             return AppDetail(totals, all.indexOfFirst { it.app == app } + 1, Bars.of(hours, period, first, today, zone), grids?.get(if (turned) 1 else 0), turned)
         }

@@ -107,12 +107,14 @@ The chat named "app-common" is the **leader**: it looks after the app-common rep
 - **Orange report (user, 2026-12-23), built in 0.12.0:** "Use a single color gradient like the keyboard", "Add few to many
   bar", then of the six in `docs/design/report-colours-mockup.png` "Use orange and keep these gradients saved": they are
   app-common's `Gradients`. The heatmap of the screen keeps the height map.
-- **Basic mode (user, 2026-12-29: "We can setup basic mode as soon as the device reboots and until the user grants shizuku, it's
-  wireless debugging access")**: `docs/design/basic-mode-mockup.png` (`mock_basic.py`), **waiting for approval**. An accessibility service counts
-  while Shevery isn't connected, and stops once it is. Read in Android's source: a tiny window with `FLAG_WATCH_OUTSIDE_TOUCH` is told of
-  every first finger down in other apps, but with its place blanked (`ZERO_COORDS`), so places come from the button in the
-  accessibility event. Seeing touches without taking them (`setObservedMotionEventSources`) isn't open to apps. The reader runs as
-  the shell, which should be able to turn the service on without Android's settings. **None of this has been tried yet: probe it on 16 and 17 first.**
+- **Basic mode, 0.15.0 (user, 2026-12-29: "We can setup basic mode as soon as the device reboots and until the user grants shizuku, it's
+  wireless debugging access"; then "approved, dont include approximate places by default")**: `docs/design/basic-mode-mockup.png`.
+  `basic/`: `BasicService` (accessibility service) counts while `Connection` is in a step where the reader can't. A one-pixel window with
+  `FLAG_WATCH_OUTSIDE_TOUCH` is told of every first finger down, its place blanked for other apps (`ZERO_COORDS`); the place is the
+  middle of the button or list in the accessibility event. `BasicCounter` joins the two by time. Turned on by the reader (`settings put
+  secure`), else by hand (`BasicSetupScreen`). Its rows in `touches` have `basic` = 1; in the backup they're a list of their own, "basic".
+  `Prefs.approximate` (off) puts its places in every heatmap. Force-stopping an app switches its accessibility service off, and `uiautomator dump`
+  suspends it for a moment: mind both in the emulator test (part `basic`, with a real restart).
 
 ## Status
 

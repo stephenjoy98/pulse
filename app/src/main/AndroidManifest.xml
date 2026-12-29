@@ -65,6 +65,20 @@
                 android:resource="@xml/files" />
         </provider>
 
+        <!-- Basic mode. Off until the person turns it on, in Pulse or in Android's settings; only Android can bind to it. -->
+        <service
+            android:name=".basic.BasicService"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/basic_service" />
+        </service>
+
         <receiver
             android:name=".update.InstallReceiver"
             android:exported="false" />

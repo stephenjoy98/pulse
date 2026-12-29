@@ -8,7 +8,7 @@
 #
 #   tools/emulator-smoke.sh <debug.apk> <version> [output dir] [shevery.apk] [part]
 #
-# A part ("pages", "records", "backup" or "counting") tests only that, so CI can run them side by side on emulators of
+# A part ("pages", "records", "backup", "counting" or "basic") tests only that, so CI can run them side by side on emulators of
 # their own. Without one, everything is tested.
 set -uo pipefail
 
@@ -17,7 +17,7 @@ VERSION=$2
 OUT=${3:-emulator-output}
 SHEVERY=${4:-}
 PART=${5:-all}
-case "$PART" in all|pages|records|backup|counting) ;; *) echo "No such part: $PART"; exit 2 ;; esac
+case "$PART" in all|pages|records|backup|counting|basic) ;; *) echo "No such part: $PART"; exit 2 ;; esac
 part() { [ "$PART" = all ] || [ "$PART" = "$1" ]; }
 PKG=io.github.stephenjoy98.pulse
 mkdir -p "$OUT"
@@ -67,7 +67,7 @@ alive() {
 }
 
 # Taps the centre of the first on-screen element whose text (mode text) or content description (mode desc)
-# is exactly $2; mode last takes the last one with that text. Saves the UI tree and notes it if there's no such element.
+# is exactly $2 (or begins with it, mode desc-start); mode last takes the last one with that text. Saves the UI tree and notes it if there's no such element.
 # A slow emulator can still be drawing (or showing the launcher) at the first look, so it looks again for ~15 s.
 tap() {
     local mode=$1 label=$2 xy="" try
@@ -90,7 +90,7 @@ except Exception:
     sys.exit(0)
 nodes = list(root.iter("node"))
 for node in reversed(nodes) if mode == "last" else nodes:
-    if node.get(attr) == label:
+    if node.get(attr) == label or mode == "desc-start" and node.get("content-desc", "").startswith(label):
         x1, y1, x2, y2 = map(int, re.findall(r"\d+", node.get("bounds", "")))
         print((x1 + x2) // 2, (y1 + y2) // 2)
         break
@@ -100,6 +100,8 @@ PY
     sleep 2
     done
     if [ -n "$xy" ]; then
+        # Looking at the screen switches Basic mode off for a moment: with CALM, wait until it's back before tapping.
+        sleep "${CALM:-0}"
         # shellcheck disable=SC2086
         adb shell input tap $xy
         note "tapped $mode \"$label\" at $xy"
@@ -204,6 +206,42 @@ page_back() {
     after=$(said "$1"); note "page before $before after $after"
     [ -n "$after" ] && [ "$before" != "$after" ] || { note "GRAPHS: dragging $1 did nothing"; FAILED=1; }
     shot "$2" 0
+}
+
+# The touchscreen itself, as a finger: "adb shell input tap" is injected further up.
+press() { adb emu event mouse "$1" "$2" 0 "$3" > /dev/null; }
+taps() { for _ in $(seq "$1"); do press "$2" "$3" 1; press "$2" "$3" 0; sleep 0.8; done; }
+field() { adb shell am force-stop "$PKG"; adb shell am start -W -n "$PKG/.touch.FieldsActivity" --ez "$1" true > /dev/null; sleep 5; }
+# What Shevery's "start by computer" step runs.
+start_shevery() {
+    LIB=$(adb shell dumpsys package com.hamondev.shevery | tr -d '\r' | sed -n 's/.*legacyNativeLibraryDir=//p' | head -n1)
+    ABI=$(adb shell ls "$LIB" | tr -d '\r' | head -n1)
+    adb shell "$LIB/$ABI/libshizuku.so" 2>&1 | tail -n 15 | tee -a "$NOTES"
+}
+# Installs Shevery, then Pulse again from $1, connects them and starts counting.
+connect_shevery() {
+    adb shell cmd uimode night yes
+    adb install -r -g "$SHEVERY" | tee -a "$NOTES"
+    start_shevery
+    # Reinstalled so its request for Shevery's permission, unknown to Android until now, takes effect.
+    # It always asks the real GitHub for updates, and a published beta would be offered over the pages. So no network from
+    # here on; nothing below needs one. (A proxy that isn't there doesn't help: Android then connects without it.)
+    adb shell "svc wifi disable; svc data disable"
+    for _ in $(seq 20); do adb shell dumpsys connectivity > "$OUT/.net"; grep -q 'Active default network: none' "$OUT/.net" && break; sleep 1; done
+    grep -m1 'Active default network' "$OUT/.net" | tee -a "$NOTES"
+    grep -q 'Active default network: none' "$OUT/.net" || { note "NETWORK: it's still on, so a real update may cover the pages"; FAILED=1; }
+    adb shell am force-stop "$PKG"
+    adb install -r "$1" | tee -a "$NOTES"
+    adb shell am start -W -n "$PKG/.ui.MainActivity" > /dev/null
+    shot 20-shevery-running 5
+    # Today has an "Allow" of its own, for screen time; the one for Shevery is in the icon's sheet.
+    tap desc "Connection: Not active"
+    sleep 2
+    tap text "Allow"
+    shot 21-shevery-asks 3
+    tap text "Allow all the time"
+    sleep 12
+    tap text "Start counting"
 }
 
 note "Pulse $VERSION, $PART, on Android $(adb shell getprop ro.build.version.release | tr -d '\r')"
@@ -590,8 +628,6 @@ adb shell dumpsys battery set ac 1
 adb shell "CLASSPATH=$CP app_process /system/bin $PKG.touch.ReaderMain 1080 2400 240" > "$OUT/reader.txt" 2>&1 &
 READER=$!
 sleep 5
-press() { adb emu event mouse "$1" "$2" 0 "$3" > /dev/null; }
-taps() { for _ in $(seq "$1"); do press "$2" "$3" 1; press "$2" "$3" 0; sleep 0.8; done; }
 # What the keyboard calls its keys, for when a new one names them differently ("Keys" in LetterCounter.kt).
 key_names() {
     adb shell uiautomator dump --windows /sdcard/keys.xml > /dev/null 2>&1; adb pull -q /sdcard/keys.xml "$OUT/keys-$1.xml" > /dev/null 2>&1
@@ -602,7 +638,6 @@ names = [f'"{n.get("content-desc") or n.get("text")}" {n.get("bounds")}' for n i
 print(f"key names, {sys.argv[2]}: " + ", ".join(names))
 PY
 }
-field() { adb shell am force-stop "$PKG"; adb shell am start -W -n "$PKG/.touch.FieldsActivity" --ez "$1" true > /dev/null; sleep 5; }
 adb shell am start -W -n "$PKG/.ui.MainActivity" > /dev/null; sleep 4
 tap text "Got it"; sleep 2
 adb shell input keyevent KEYCODE_BACK; sleep 1 # the sheet that opens on a new phone
@@ -656,32 +691,11 @@ expect 'app: .*launcher.* taps 1 '
 
 # The whole way through Shevery.
 if [ -n "$SHEVERY" ]; then
-    adb shell cmd uimode night yes
-    adb install -r -g "$SHEVERY" | tee -a "$NOTES"
-    # What its "start by computer" step runs.
-    LIB=$(adb shell dumpsys package com.hamondev.shevery | tr -d '\r' | sed -n 's/.*legacyNativeLibraryDir=//p' | head -n1)
-    ABI=$(adb shell ls "$LIB" | tr -d '\r' | head -n1)
-    adb shell "$LIB/$ABI/libshizuku.so" 2>&1 | tail -n 15 | tee -a "$NOTES"
-    # From here the release build, the one people install. Reinstalled so its request for Shevery's permission, unknown to Android until now, takes effect.
-    # It always asks the real GitHub for updates, and a published beta would be offered over the pages. So no network from
-    # here on; nothing below needs one. (A proxy that isn't there doesn't help: Android then connects without it.)
-    adb shell "svc wifi disable; svc data disable"
-    for _ in $(seq 20); do adb shell dumpsys connectivity > "$OUT/.net"; grep -q 'Active default network: none' "$OUT/.net" && break; sleep 1; done
-    grep -m1 'Active default network' "$OUT/.net" | tee -a "$NOTES"
-    grep -q 'Active default network: none' "$OUT/.net" || { note "NETWORK: it's still on, so a real update may cover the pages"; FAILED=1; }
-    adb shell am force-stop "$PKG"
-    adb install -r "$(find "$(dirname "$APK")/.." -name app-release.apk | head -n1)" | tee -a "$NOTES"
-    adb shell am start -W -n "$PKG/.ui.MainActivity" > /dev/null
-    shot 20-shevery-running 5
-    # Today has an "Allow" of its own, for screen time; the one for Shevery is in the icon's sheet.
-    tap desc "Connection: Not active"
-    sleep 2
-    tap text "Allow"
-    shot 21-shevery-asks 3
-    tap text "Allow all the time"
-    sleep 12
-    tap text "Start counting"
+    RELEASE=$(find "$(dirname "$APK")/.." -name app-release.apk | head -n1)
+    connect_shevery "${RELEASE:-$APK}"
     shot 22-counting 3
+    # Basic mode is offered once; the "basic" part tests it.
+    tap text "Not now"; sleep 1
     # On the "finger travel" card, which does nothing.
     taps 3 180 1230
     press 300 2000 1; for y in 1900 1800 1700 1600; do press 300 $y 1; done; press 300 1600 0
@@ -726,6 +740,117 @@ if [ -n "$SHEVERY" ]; then
     shot 28-others-count 8
     [ -n "$(centre_of "8 taps")" ] || { note "LEFT OUT: expected 8 taps, as other apps still count"; FAILED=1; }
 fi
+fi
+
+# Basic mode: turned on through Shevery, counting by itself after a real restart, handing over to the exact reader and
+# taking over again when Shevery goes. Looking at the screen (uiautomator) switches every accessibility service off for a
+# moment, so while it counts this goes by the log, the windows and fixed places.
+if part basic && [ -n "$SHEVERY" ]; then
+BASIC="$PKG/$PKG.basic.BasicService"
+adb shell pm clear "$PKG" > /dev/null
+adb shell settings put secure show_ime_with_hard_keyboard 1
+adb uninstall com.hamondev.shevery > /dev/null 2>&1 # there when every part runs on one emulator
+adb shell am start -W -n "$PKG/.ui.MainActivity" > /dev/null; sleep 4
+tap text "Got it"; sleep 2
+adb shell input keyevent KEYCODE_BACK; sleep 1 # the sheet that opens on a new phone
+connect_shevery "$APK"
+shows "Keep counting after a restart?" || { note "BASIC: it isn't offered"; FAILED=1; }
+shot 40-basic-offer 1
+# Another app's service, to see that it stays in the list. Android may itself take out one that isn't installed.
+OTHER=com.example.reader/com.example.reader.ReaderService
+adb shell settings put secure enabled_accessibility_services "$OTHER"; sleep 1
+KEPT=$(adb shell settings get secure enabled_accessibility_services | grep -cF "$OTHER")
+tap text "Turn on Basic mode"; sleep 6
+adb shell settings get secure enabled_accessibility_services | tee -a "$NOTES" > "$OUT/.on"
+grep -qF "$BASIC" "$OUT/.on" || { note "BASIC: Shevery didn't turn it on"; FAILED=1; }
+[ "$KEPT" = 0 ] || grep -qF "$OTHER" "$OUT/.on" || { note "BASIC: another accessibility service was lost"; FAILED=1; }
+# Whether Basic mode has its window up, so whether it counts; waits up to $2 seconds for "$1" (yes or no).
+basic_is() {
+    local end=$((SECONDS + $2)) now
+    while :; do
+        adb shell dumpsys window windows > "$OUT/.window" 2> /dev/null
+        now=no; grep -q 'Pulse Basic mode' "$OUT/.window" && now=yes
+        [ "$now" = "$1" ] && return 0
+        [ $SECONDS -ge $end ] && return 1
+        sleep 2
+    done
+}
+basic_is no 5 || { note "BASIC: it counts while Shevery is connected"; FAILED=1; }
+adb shell input keyevent KEYCODE_HOME; sleep 4
+taps 2 540 1250; sleep 2
+adb shell am start -W -n "$PKG/.ui.MainActivity" > /dev/null; sleep 6
+[ -n "$(centre_of "2 taps")" ] || { note "BASIC: expected 2 taps before the restart"; FAILED=1; }
+
+note "restarting"; FROM=$SECONDS
+adb reboot; sleep 15
+timeout 240 adb wait-for-device
+for _ in $(seq 120); do [ "$(timeout 20 adb shell getprop sys.boot_completed 2> /dev/null | tr -d '\r')" = 1 ] && break; sleep 2; done
+note "started again after $((SECONDS - FROM)) s"
+sleep 5; adb shell wm dismiss-keyguard; adb shell setprop log.tag.PulseBasic VERBOSE; adb shell setprop log.tag.Haptics VERBOSE
+adb shell svc power stayon true
+# Nobody opens Pulse: Android has to start it.
+if basic_is yes 120; then note "Basic mode counts, $((SECONDS - FROM)) s after the restart began"; else note "BASIC: it didn't start by itself after the restart"; FAILED=1; fi
+adb shell ps -A -o NAME | grep -i 'shizuku\|pulse' | tee -a "$NOTES"
+sleep 10; dismiss_system_dialogs; sleep 10
+adb shell input keyevent KEYCODE_HOME; sleep 4
+adb logcat -c
+taps 2 540 1250
+adb shell am start -W -a android.settings.SETTINGS > /dev/null; sleep 5
+shot 41-basic-settings 0
+press 540 1900 1; for y in 1700 1500 1300 1100 900; do press 540 $y 1; done; press 540 900 0; sleep 4
+taps 1 540 1300; sleep 4
+shot 42-basic-pressed 0
+# Without stopping Pulse first, as Android then switches its accessibility service off.
+box() { adb shell am start -W -n "$PKG/.touch.FieldsActivity" --ez "$1" true > /dev/null; sleep 5; }
+box plain; taps 2 540 1900; sleep 1; box password; shot 43-basic-password 0; taps 2 540 1900; sleep 6
+adb logcat -d -s PulseBasic > "$OUT/basic-log.txt"; sed 's/^/basic: /' "$OUT/basic-log.txt" | tee -a "$NOTES"
+grep -q 'SWIPE at' "$OUT/basic-log.txt" || { note "BASIC: no swipe with a place"; FAILED=1; }
+grep -q 'TAP at' "$OUT/basic-log.txt" || { note "BASIC: no tap with a place"; FAILED=1; }
+[ "$(grep -c 'TAP ' "$OUT/basic-log.txt")" = 5 ] || { note "BASIC: expected 5 taps, none of them in the password box"; FAILED=1; }
+adb shell am start -W -n "$PKG/.ui.MainActivity" > /dev/null
+shot 44-basic-today 8
+[ -n "$(centre_of "7 taps")" ] || { note "BASIC: expected 7 taps on Today"; FAILED=1; }
+CALM=7
+tap desc-start "Connection: "; shot 45-basic-sheet 2
+adb shell input keyevent KEYCODE_BACK; sleep 1
+tap desc "Heatmap"; shot 46-basic-heatmap 7
+tap text "Include approximate places"; shot 47-basic-heatmap-included 3
+tap desc "Settings"; tap text "Counting"; shot 48-basic-setting 7
+tap desc "Back"; tap desc "Today"
+CALM=0
+
+# Shevery is back: the exact reader takes over by itself, and only that counts.
+adb shell input keyevent KEYCODE_HOME
+start_shevery; FROM=$SECONDS
+if basic_is no 60; then note "handed over to Shevery after $((SECONDS - FROM)) s"; else note "BASIC: it goes on although Shevery is back"; FAILED=1; fi
+# How many taps Today shows. The taps this test does on buttons count in Basic mode too, so from here on it compares.
+taps_shown() {
+    adb shell am start -W -n "$PKG/.ui.MainActivity" > /dev/null; sleep 8
+    adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1
+    adb shell cat /sdcard/ui.xml | grep -oE 'text="[0-9,]+ taps?"' | head -n1 | tr -dc 0-9
+}
+N=$(taps_shown)
+adb shell input keyevent KEYCODE_HOME; sleep 4; taps 2 540 1250; sleep 2
+M=$(taps_shown); note "taps with Shevery back: $N, then 2 more: $M"
+shot 49-exact-again 0
+adb shell ps -A -o USER,PID,NAME | grep -i 'shizuku\|pulse' | tee -a "$NOTES"
+[ "$M" = $((N + 2)) ] || { note "BASIC: 2 taps with Shevery back made $N into $M"; FAILED=1; }
+# Shevery goes without a restart. Its reader has to end too, or both would count.
+adb shell input keyevent KEYCODE_HOME; sleep 8
+adb shell 'kill -9 $(pidof shizuku_server)'; FROM=$SECONDS
+if basic_is yes 60; then note "took over $((SECONDS - FROM)) s after Shevery went"; else note "BASIC: it didn't take over when Shevery went"; FAILED=1; fi
+adb shell ps -A -o USER,PID,NAME | grep -i 'shizuku\|pulse' | tee -a "$NOTES"
+taps 1 540 1250; sleep 6
+N=$(taps_shown); note "after Shevery went and 1 more: $N"
+[ "$N" = $((M + 1)) ] || { note "BASIC: 1 tap after Shevery went made $M into $N"; FAILED=1; }
+# Off again, in Pulse. By hand after that, as nothing can turn it on.
+CALM=7
+tap desc "Settings"; tap text "Counting"; tap text "Basic mode"; sleep 3
+adb shell settings get secure enabled_accessibility_services | tee -a "$NOTES" > "$OUT/.on"
+grep -qF "$BASIC" "$OUT/.on" && { note "BASIC: it's still on"; FAILED=1; }
+CALM=0
+tap text "Basic mode"; shot 50-basic-setup 3
+rm -f "$OUT/.on"
 fi
 
 adb logcat -d > "$OUT/logcat.txt"

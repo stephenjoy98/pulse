@@ -26,6 +26,7 @@ import io.github.stephenjoy98.common.settings.*
 import io.github.stephenjoy98.pulse.BuildConfig
 import io.github.stephenjoy98.pulse.Connection
 import io.github.stephenjoy98.pulse.R
+import io.github.stephenjoy98.pulse.basic.Basic
 import io.github.stephenjoy98.pulse.cloud.Account
 import io.github.stephenjoy98.pulse.cloud.FirebaseGate
 import io.github.stephenjoy98.pulse.data.Prefs
@@ -34,7 +35,7 @@ import kotlinx.coroutines.launch
 
 /** Settings: a short list of sections, each with a page of its own. app-common's [SettingsTree] decides their order. */
 @Composable
-fun SettingsScreen(connection: Connection.State, counting: Boolean, corner: @Composable () -> Unit, open: (Page) -> Unit) {
+fun SettingsScreen(connection: Connection.State, counting: Boolean, basic: Boolean, corner: @Composable () -> Unit, open: (Page) -> Unit) {
     val snackbar = remember { SnackbarHostState() }
     val user by Account.user.collectAsStateWithLifecycle()
     PageScaffold("Settings", onBack = {}, snackbar = snackbar, navIcon = {}, actions = corner) { padding ->
@@ -48,7 +49,7 @@ fun SettingsScreen(connection: Connection.State, counting: Boolean, corner: @Com
             },
         ) {
             group {
-                section(R.drawable.ic_touch_app, "Counting", "${CountingState.of(connection, counting).label} · touches, screen time") { open(Page.COUNTING) }
+                section(R.drawable.ic_touch_app, "Counting", "${CountingState.of(connection, counting, basic).label} · touches, screen time") { open(Page.COUNTING) }
                 section(R.drawable.ic_lock, "Privacy", "What's counted, left out and kept") { open(Page.PRIVACY) }
             }
         }
@@ -83,10 +84,13 @@ fun LookScreen(onBack: () -> Unit) = SettingsPage("Look and feel", onBack) {
 }
 
 @Composable
-fun CountingScreen(connection: Connection.State, counting: Boolean, usageAllowed: Boolean, onUsage: () -> Unit, onBack: () -> Unit) {
+fun CountingScreen(connection: Connection.State, counting: Boolean, basic: Boolean, usageAllowed: Boolean, onUsage: () -> Unit, onBasicByHand: () -> Unit, onBack: () -> Unit) {
     val context = LocalContext.current
     val haptic = rememberHaptic()
     val scope = rememberCoroutineScope()
+    val basicOn by Basic.on.collectAsStateWithLifecycle()
+    val basicTried by Prefs.basicTried.collectAsStateWithLifecycle()
+    val ready = connection.step == Connection.Step.READY
     SettingsPage("Counting", onBack) {
         SettingsGroup(null) {
             tile {
@@ -94,11 +98,22 @@ fun CountingScreen(connection: Connection.State, counting: Boolean, usageAllowed
                     R.drawable.ic_touch_app, "Count touches",
                     when {
                         !counting -> "Off"
-                        connection.step == Connection.Step.READY -> "On, also while Pulse is closed"
+                        ready -> "On, also while Pulse is closed"
+                        basic -> "On, in Basic mode until Shevery is back"
                         else -> "On, but nothing is counted until the connection is back"
                     },
-                    checked = counting, enabled = counting || connection.step == Connection.Step.READY,
+                    checked = counting, enabled = counting || ready || basicOn,
                     onChecked = { on -> scope.launch { if (!Connection.setCounting(on)) haptic(Haptic.REJECT) } },
+                )
+            }
+            tile(highlight = !basicTried) {
+                SettingRow(
+                    R.drawable.ic_autorenew, "Basic mode", "Counts after a restart, until Shevery is connected. Places are approximate.", new = !basicTried, checked = basicOn,
+                    onChecked = { on ->
+                        if (!on) Basic.turnOff()
+                        else if (!ready) onBasicByHand()
+                        else scope.launch { if (Basic.turnOn()) Prefs.setBasicTried() else { haptic(Haptic.REJECT); onBasicByHand() } }
+                    },
                 )
             }
             tile {
@@ -110,7 +125,7 @@ fun CountingScreen(connection: Connection.State, counting: Boolean, usageAllowed
             tile {
                 val letters by Prefs.countLetters.collectAsStateWithLifecycle()
                 SettingRow(
-                    R.drawable.ic_text_fields, "Count keys", "How often, never in which order", checked = letters,
+                    R.drawable.ic_text_fields, "Count keys", "How often, never in which order. Not in Basic mode.", checked = letters,
                     onChecked = { Prefs.setCountLetters(it); scope.launch { Connection.sendLetterChoice() } },
                 )
             }

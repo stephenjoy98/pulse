@@ -71,9 +71,11 @@ fun TodayScreen(
             if (today == null) return@Column
             if (other != null) DeviceLine(other)
             Column(Modifier.padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                // Basic mode doesn't know how far a finger travelled, and 0 would be wrong.
+                val allBasic = today.basic > 0 && today.basic == today.touches.all
                 Total(today, if (today.heat == null) null else onHeatmap)
                 Row(Modifier.height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Stat(R.drawable.ic_route, distance(today.touches.metres), "finger travel", Modifier.weight(1f))
+                    Stat(R.drawable.ic_route, if (allBasic) "–" else distance(today.touches.metres), "finger travel", Modifier.weight(1f))
                     Stat(
                         R.drawable.ic_schedule, if (usageAllowed) duration(today.screenMs) else "Allow",
                         if (usageAllowed) "screen time" else "for screen time", Modifier.weight(1f), if (usageAllowed) null else onUsage,
@@ -105,7 +107,7 @@ private fun Total(today: Today, onClick: (() -> Unit)?) = Card(Modifier.fillMaxW
                 val percent = (abs(it) * 100).roundToInt()
                 if (percent < 3) " · about as usual" else " · $percent% ${if (it > 0) "more" else "less"} than usual"
             }
-            Text("touches so far" + usual.orEmpty(), style = MaterialTheme.typography.bodyMedium, color = grey)
+            Text("touches so far" + if (today.basic > 0 && today.basic == today.touches.all) " · all in Basic mode" else usual.orEmpty(), style = MaterialTheme.typography.bodyMedium, color = grey)
             Column(Modifier.padding(top = 12.dp)) {
                 for ((n, what) in listOf(today.touches.taps to "tap", today.touches.swipes to "swipe", today.touches.longPresses to "long press")) {
                     Text(

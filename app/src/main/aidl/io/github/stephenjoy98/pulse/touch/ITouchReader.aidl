@@ -25,4 +25,7 @@ interface ITouchReader {
 
     /** Whether to count letters (not until this is called), and the apps to leave out, as letters come without their app. */
     void letters(boolean count, in String[] leaveOut) = 7;
+
+    /** Turns on an accessibility service (Basic mode), as Android's own settings page would. Others stay as they are. */
+    void allowAccessibility(String component) = 8;
 }

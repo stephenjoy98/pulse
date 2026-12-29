@@ -7,6 +7,7 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import io.github.stephenjoy98.pulse.Connection
+import io.github.stephenjoy98.pulse.basic.Basic
 import io.github.stephenjoy98.pulse.touch.Batch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -21,7 +22,7 @@ import java.util.concurrent.TimeUnit
 class Collector(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         // Shevery hands over the connection a moment after the app's process starts.
-        if (Prefs.counting.value) Connection.awaitReady(15_000)
+        if (Prefs.counting.value && !Connection.awaitReady(15_000)) Connection.check()
         collect(applicationContext)
         withContext(Dispatchers.IO) { runCatching { Usage.store(applicationContext) } }
         return Result.success()
@@ -36,6 +37,7 @@ class Collector(context: Context, params: WorkerParameters) : CoroutineWorker(co
         private suspend fun fetch(context: Context) {
             withContext(Dispatchers.IO) {
                 val counts = Counts.get(context)
+                Basic.take().filterKeys { it.app !in Prefs.notCounted.value }.let { if (it.isNotEmpty()) counts.add(it) }
                 while (true) {
                     val batch = Connection.take() ?: break
                     val leftOut = Prefs.notCounted.value

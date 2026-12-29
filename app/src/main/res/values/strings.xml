@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Pulse</string>
+    <string name="basic_summary">Counts touches while Shevery isn\'t connected</string>
+    <string name="basic_description">Lets Pulse count touches after a restart, until Shevery is connected.\n\nPulse looks only at which button you press: where it is, and in which app. It never keeps what\'s on the screen, what you read or what you write. The lock screen and passwords are left out.\n\nYou can turn this off here, or in Pulse under Settings, Counting.</string>
 </resources>

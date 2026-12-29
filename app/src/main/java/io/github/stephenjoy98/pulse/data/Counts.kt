@@ -34,7 +34,8 @@ enum class HeatKind { ALL, TAPS, SWIPES }
  * All that Pulse keeps of one device. This phone's counts are in the app's private database `counts.db`; what was
  * downloaded of another device is in a file of its own with the same tables ([other]), so counts never mix:
  *
- * - `touches`: one row per hour, app and way of holding the phone, with the totals and the two grids ([Cells])
+ * - `touches`: one row per hour, app and way of holding the phone, with the totals and the two grids ([Cells]). What
+ *   Basic mode counted is in rows of its own (`basic` is 1), as its places are approximate
  * - `app_use`: per hour and app, how long it was in front and how often it was opened
  * - `unlocks`: per hour
  * - `letters`: how often each letter was pressed on a day, without the app
@@ -45,13 +46,9 @@ enum class HeatKind { ALL, TAPS, SWIPES }
  *
  * There's no row for a single touch, and nothing about touches finer than an hour. Call from a background thread.
  */
-class Counts private constructor(context: Context, file: String) : SQLiteOpenHelper(context, file, null, 5) {
+class Counts private constructor(context: Context, file: String) : SQLiteOpenHelper(context, file, null, 6) {
     override fun onCreate(db: SQLiteDatabase) {
-        db.execSQL(
-            """CREATE TABLE touches (hour INTEGER NOT NULL, app TEXT NOT NULL, turned INTEGER NOT NULL,
-                taps INTEGER NOT NULL, long_presses INTEGER NOT NULL, swipes INTEGER NOT NULL, metres REAL NOT NULL,
-                held_ms INTEGER NOT NULL, tap_cells BLOB NOT NULL, swipe_cells BLOB NOT NULL, PRIMARY KEY (hour, app, turned))""",
-        )
+        createTouches(db)
         db.execSQL("CREATE TABLE app_use (hour INTEGER NOT NULL, app TEXT NOT NULL, ms INTEGER NOT NULL, opens INTEGER NOT NULL, PRIMARY KEY (hour, app))")
         db.execSQL("CREATE TABLE unlocks (hour INTEGER NOT NULL PRIMARY KEY, n INTEGER NOT NULL)")
         db.execSQL("CREATE TABLE meta (name TEXT NOT NULL PRIMARY KEY, value INTEGER NOT NULL)")
@@ -72,6 +69,21 @@ class Counts private constructor(context: Context, file: String) : SQLiteOpenHel
             db.refineGrids()
         }
         if (oldVersion < 5) createTimes(db)
+        if (oldVersion < 6) db.tellBasicApart()
+    }
+
+    private fun createTouches(db: SQLiteDatabase) = db.execSQL(
+        """CREATE TABLE touches (hour INTEGER NOT NULL, app TEXT NOT NULL, turned INTEGER NOT NULL, basic INTEGER NOT NULL,
+            taps INTEGER NOT NULL, long_presses INTEGER NOT NULL, swipes INTEGER NOT NULL, metres REAL NOT NULL,
+            held_ms INTEGER NOT NULL, tap_cells BLOB NOT NULL, swipe_cells BLOB NOT NULL, PRIMARY KEY (hour, app, turned, basic))""",
+    )
+
+    /** Basic mode's touches (0.15) are rows of their own, so the table's key has to have them, and that can't be changed in place. */
+    private fun SQLiteDatabase.tellBasicApart() {
+        execSQL("ALTER TABLE touches RENAME TO touches_before")
+        createTouches(this)
+        execSQL("INSERT INTO touches SELECT hour, app, turned, 0, $BUCKET FROM touches_before")
+        execSQL("DROP TABLE touches_before")
     }
 
     /** To the squares half as wide and high of 0.7. A row at a time, as all grids together may not fit in memory. */
@@ -141,8 +153,17 @@ class Counts private constructor(context: Context, file: String) : SQLiteOpenHel
         }
     }
 
+    /** Adds what Basic mode counted. It hands it over only once, so there's nothing to compare. */
+    fun add(buckets: Map<BucketKey, Bucket>) = inTransaction {
+        for ((key, b) in buckets) {
+            put(key, stored(key)?.apply { add(b) } ?: b)
+            markChanged(DayCounts.dayOf(key.hour))
+        }
+    }
+
     private fun SQLiteDatabase.stored(key: BucketKey): Bucket? = rawQuery(
-        "SELECT $BUCKET FROM touches WHERE hour = ? AND app = ? AND turned = ?", arrayOf(key.hour.toString(), key.app, if (key.turned) "1" else "0"),
+        "SELECT $BUCKET FROM touches WHERE hour = ? AND app = ? AND turned = ? AND basic = ?",
+        arrayOf(key.hour.toString(), key.app, if (key.turned) "1" else "0", if (key.basic) "1" else "0"),
     ).use { if (it.moveToFirst()) it.bucket() else null }
 
     /** The bucket in a row of [BUCKET]. */
@@ -153,7 +174,7 @@ class Counts private constructor(context: Context, file: String) : SQLiteOpenHel
 
     private fun SQLiteDatabase.put(key: BucketKey, b: Bucket) {
         replaceOrThrow("touches", null, ContentValues().apply {
-            put("hour", key.hour); put("app", key.app); put("turned", if (key.turned) 1 else 0)
+            put("hour", key.hour); put("app", key.app); put("turned", if (key.turned) 1 else 0); put("basic", if (key.basic) 1 else 0)
             put("taps", b.taps); put("long_presses", b.longPresses); put("swipes", b.swipes)
             put("metres", b.metres); put("held_ms", b.heldMs)
             put("tap_cells", Cells.encode(b.tapCells)); put("swipe_cells", Cells.encode(b.swipeCells))
@@ -371,8 +392,8 @@ class Counts private constructor(context: Context, file: String) : SQLiteOpenHel
         val hours = range(day * DayCounts.DAY_MS, (day + 1) * DayCounts.DAY_MS)
         val db = readableDatabase
         return DayCounts(
-            db.rawQuery("SELECT $BUCKET, hour, app, turned FROM touches WHERE hour >= ? AND hour < ?", hours).use { c ->
-                buildMap { while (c.moveToNext()) put(BucketKey(c.getLong(7), c.getString(8), c.getInt(9) != 0), c.bucket()) }
+            db.rawQuery("SELECT $BUCKET, hour, app, turned, basic FROM touches WHERE hour >= ? AND hour < ?", hours).use { c ->
+                buildMap { while (c.moveToNext()) put(BucketKey(c.getLong(7), c.getString(8), c.getInt(9) != 0, c.getInt(10) != 0), c.bucket()) }
             },
             db.rawQuery("SELECT hour, app, ms, opens FROM app_use WHERE hour >= ? AND hour < ?", hours).use { c ->
                 buildMap { while (c.moveToNext()) put(c.getLong(0) to c.getString(1), AppUse(c.getLong(2), c.getInt(3))) }
@@ -460,6 +481,15 @@ class Counts private constructor(context: Context, file: String) : SQLiteOpenHel
         "SELECT SUM(taps), SUM(long_presses), SUM(swipes), SUM(metres) FROM touches WHERE hour >= ? AND hour < ?", range(from, to),
     ).use { it.moveToFirst(); Touches(it.getInt(0), it.getInt(1), it.getInt(2), it.getDouble(3)) }
 
+    /** How many of the touches a heatmap would show were counted by Basic mode. */
+    fun basicTouches(from: Long, to: Long, app: String? = null, turned: Boolean? = null, kind: HeatKind = HeatKind.ALL): Int {
+        val what = when (kind) { HeatKind.ALL -> "taps + long_presses + swipes"; HeatKind.TAPS -> "taps + long_presses"; HeatKind.SWIPES -> "swipes" }
+        return readableDatabase.rawQuery(
+            "SELECT SUM($what) FROM touches WHERE basic = 1 AND hour >= ? AND hour < ?" + (if (turned != null) " AND turned = ${if (turned) 1 else 0}" else "") + if (app != null) " AND app = ?" else "",
+            listOfNotNull(from.toString(), to.toString(), app).toTypedArray(),
+        ).use { it.moveToFirst(); it.getInt(0) }
+    }
+
     /** Touches per hour, by when the hour began, in one [app] or all (null). */
     fun byHour(from: Long, to: Long, app: String? = null): Map<Long, Int> = readableDatabase.rawQuery(
         "SELECT hour, SUM(taps + long_presses + swipes) FROM touches WHERE hour >= ? AND hour < ?" + (if (app != null) " AND app = ?" else "") + " GROUP BY hour",
@@ -515,11 +545,11 @@ class Counts private constructor(context: Context, file: String) : SQLiteOpenHel
         "SELECT SUM(n) FROM unlocks WHERE hour >= ? AND hour < ?", range(from, to),
     ).use { it.moveToFirst(); it.getInt(0) }
 
-    /** The summed grid of a period, for one [app] or all (null). */
-    fun heat(from: Long, to: Long, app: String?, turned: Boolean, kind: HeatKind): IntArray {
+    /** The summed grid of a period, for one [app] or all (null); Basic mode's places only if [approximate]. */
+    fun heat(from: Long, to: Long, app: String?, turned: Boolean, kind: HeatKind, approximate: Boolean = false): IntArray {
         val cells = IntArray(HeatGrid.CELLS)
         readableDatabase.rawQuery(
-            "SELECT tap_cells, swipe_cells FROM touches WHERE hour >= ? AND hour < ? AND turned = ?" + if (app != null) " AND app = ?" else "",
+            "SELECT tap_cells, swipe_cells FROM touches WHERE hour >= ? AND hour < ? AND turned = ?" + (if (approximate) "" else " AND basic = 0") + if (app != null) " AND app = ?" else "",
             listOfNotNull(from.toString(), to.toString(), if (turned) "1" else "0", app).toTypedArray(),
         ).use {
             while (it.moveToNext()) {

@@ -106,6 +106,17 @@ object HeatGrid {
         }
     }
 
+    /**
+     * The square of a point of the picture as it's shown now, [width] x [height]. A sideways one is turned to
+     * ROTATION_90, upright or not is all that's kept; see [sideways] for the way back.
+     */
+    fun cellOnScreen(x: Float, y: Float, width: Int, height: Int): Int {
+        val across = x / width
+        val down = y / height
+        val (column, row) = if (width > height) (1 - down) to across else across to down
+        return (row * ROWS).toInt().coerceIn(0, ROWS - 1) * COLUMNS + (column * COLUMNS).toInt().coerceIn(0, COLUMNS - 1)
+    }
+
     /** The square half a turn away: for a phone held upside down, or sideways to the right. */
     fun halfTurn(cell: Int): Int = CELLS - 1 - cell
 

@@ -18,6 +18,16 @@ class DayCountsTest {
 
     private fun packed(json: String) = ByteArrayOutputStream().also { o -> DeflaterOutputStream(o).use { it.write(json.toByteArray()) } }.toByteArray()
 
+    /** A version before 0.15 doesn't look at "basic", and so can't put it in the place of the exact counts. */
+    @Test fun basicModeStaysApart() {
+        val exact = BucketKey(7_200_000, "a", false)
+        val counts = DayCounts(mapOf(exact to Bucket().apply { taps = 5 }, exact.copy(basic = true) to Bucket().apply { taps = 2; tapCells[9] = 2 }), emptyMap(), emptyMap())
+        val back = DayCounts.fromBytes(counts.toBytes()).touches
+        assertEquals(5, back.getValue(exact).taps)
+        assertEquals(2, back.getValue(exact.copy(basic = true)).tapCells[9])
+        assertEquals(2, back.size)
+    }
+
     @Test
     fun comesBackAsItWas() {
         val b = Bucket().apply {

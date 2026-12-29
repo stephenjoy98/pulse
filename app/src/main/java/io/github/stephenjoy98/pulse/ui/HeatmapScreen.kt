@@ -40,6 +40,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.stephenjoy98.common.haptics.Haptic
 import io.github.stephenjoy98.common.haptics.tapped
+import io.github.stephenjoy98.common.settings.SettingRow
 import io.github.stephenjoy98.common.ui.ConnectedButtonGroup
 import io.github.stephenjoy98.pulse.R
 import io.github.stephenjoy98.pulse.data.HeatKind
@@ -55,10 +56,11 @@ data class HeatChoice(
 
 /**
  * The big heatmap: of any app, period, way of holding the phone, and of taps or swipes alone. [apps]: most touched first,
- * [screenRatio]: width / height of the device's screen. [letters] draws the keyboard, for a period.
+ * [screenRatio]: width / height of the device's screen. [letters] draws the keyboard, for a period. [basic]: how many of the touches chosen Basic mode counted; with any, a
+ * switch puts their approximate places in the picture.
  */
 @Composable
-fun HeatmapScreen(choice: HeatChoice, grid: IntArray?, apps: List<String>, screenRatio: Float, corner: @Composable () -> Unit, letters: @Composable (Period) -> Unit, onChoice: (HeatChoice) -> Unit) {
+fun HeatmapScreen(choice: HeatChoice, grid: IntArray?, apps: List<String>, screenRatio: Float, corner: @Composable () -> Unit, basic: Int, approximate: Boolean, onApproximate: (Boolean) -> Unit, letters: @Composable (Period) -> Unit, onChoice: (HeatChoice) -> Unit) {
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).statusBarsPadding()) {
         Row(Modifier.padding(start = 24.dp, end = 4.dp, top = 8.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("Heatmap", Modifier.weight(1f), MaterialTheme.colorScheme.onBackground, style = MaterialTheme.typography.headlineMedium)
@@ -93,14 +95,21 @@ fun HeatmapScreen(choice: HeatChoice, grid: IntArray?, apps: List<String>, scree
                 .clip(shape).border(2.dp, MaterialTheme.colorScheme.outlineVariant, shape)
             if (grid != null) HeatPicture(grid, "Where you touched", frame, choice.turned)
             if (grid != null && grid.all { it == 0 }) Text(
-                "No touches here yet", style = MaterialTheme.typography.bodyLarge, color = Color(0xFFE3E3E3), textAlign = TextAlign.Center,
+                if (basic > 0 && !approximate) "Only approximate places here so far" else "No touches here yet", Modifier.padding(horizontal = 24.dp),
+                style = MaterialTheme.typography.bodyLarge, color = Color(0xFFE3E3E3), textAlign = TextAlign.Center,
             )
         }
         FewToMany(HeatColours, Modifier.align(Alignment.CenterHorizontally).padding(bottom = 12.dp))
         ConnectedButtonGroup(
             listOf("All", "Taps", "Swipes"), choice.kind.ordinal, { onChoice(choice.copy(kind = HeatKind.entries[it])) },
-            Modifier.padding(horizontal = 12.dp).padding(bottom = dockInset()),
+            Modifier.padding(horizontal = 12.dp).padding(bottom = if (basic > 0) 8.dp else dockInset()),
         )
+        if (basic > 0) Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = dockInset())) {
+            SettingRow(
+                R.drawable.ic_touch_app, "Include approximate places", "${number(basic)} ${if (basic == 1) "touch" else "touches"} from Basic mode",
+                checked = approximate, onChecked = onApproximate,
+            )
+        }
     }
 }
 
