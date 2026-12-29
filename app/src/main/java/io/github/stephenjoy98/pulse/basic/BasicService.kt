@@ -69,6 +69,7 @@ class BasicService : AccessibilityService() {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Int, String>) = size > 50
     }
     private var pixel: View? = null
+    private var ended = false
 
     override fun onServiceConnected() {
         Basic.connected(this)
@@ -200,13 +201,14 @@ class BasicService : AccessibilityService() {
         super.onDestroy()
     }
 
+    /** Android calls both onUnbind and onDestroy, and only the first may clean up: after that the thread has ended. */
     private fun gone() {
-        if (thread.looper.thread.isAlive) {
-            end()
-            Basic.connected(null)
-            scope.cancel()
-            thread.quitSafely()
-        }
+        if (ended) return
+        ended = true
+        end()
+        Basic.connected(null)
+        scope.cancel()
+        thread.quitSafely()
     }
 
     private companion object {

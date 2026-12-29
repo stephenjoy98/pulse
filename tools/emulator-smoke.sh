@@ -779,7 +779,7 @@ basic_is no 5 || { note "BASIC: it counts while Shevery is connected"; FAILED=1;
 adb shell input keyevent KEYCODE_HOME; sleep 4
 taps 2 540 1250; sleep 2
 adb shell am start -W -n "$PKG/.ui.MainActivity" > /dev/null; sleep 6
-[ -n "$(centre_of "2 taps")" ] || { note "BASIC: expected 2 taps before the restart"; FAILED=1; }
+shows "2 taps" || { note "BASIC: expected 2 taps before the restart"; FAILED=1; }
 
 note "restarting"; FROM=$SECONDS
 adb reboot; sleep 15
@@ -800,16 +800,19 @@ shot 41-basic-settings 0
 press 540 1900 1; for y in 1700 1500 1300 1100 900; do press 540 $y 1; done; press 540 900 0; sleep 4
 taps 1 540 1300; sleep 4
 shot 42-basic-pressed 0
-# Without stopping Pulse first, as Android then switches its accessibility service off.
-box() { adb shell am start -W -n "$PKG/.touch.FieldsActivity" --ez "$1" true > /dev/null; sleep 5; }
-box plain; taps 2 540 1900; sleep 1; box password; shot 43-basic-password 0; taps 2 540 1900; sleep 6
+# Without stopping Pulse first, as Android then switches its accessibility service off. The flags (new task, clear it) make a
+# new page; else the one that's open comes back, with its old box.
+box() { adb shell am start -W -f 0x10008000 -n "$PKG/.touch.FieldsActivity" --ez "$1" true > /dev/null; sleep 5; }
+box plain; taps 2 540 1900; sleep 1; box password; shot 43-basic-password 0
+adb shell dumpsys input_method > "$OUT/.window"; grep -qiE 'inputType=0x(0*)81\b' "$OUT/.window" || { note "BASIC: no password box is open, so this tests nothing"; FAILED=1; }
+taps 2 540 1900; sleep 6
 adb logcat -d -s PulseBasic > "$OUT/basic-log.txt"; sed 's/^/basic: /' "$OUT/basic-log.txt" | tee -a "$NOTES"
 grep -q 'SWIPE at' "$OUT/basic-log.txt" || { note "BASIC: no swipe with a place"; FAILED=1; }
 grep -q 'TAP at' "$OUT/basic-log.txt" || { note "BASIC: no tap with a place"; FAILED=1; }
 [ "$(grep -c 'TAP ' "$OUT/basic-log.txt")" = 5 ] || { note "BASIC: expected 5 taps, none of them in the password box"; FAILED=1; }
 adb shell am start -W -n "$PKG/.ui.MainActivity" > /dev/null
 shot 44-basic-today 8
-[ -n "$(centre_of "7 taps")" ] || { note "BASIC: expected 7 taps on Today"; FAILED=1; }
+shows "7 taps" || { note "BASIC: expected 7 taps on Today"; FAILED=1; }
 CALM=7
 tap desc-start "Connection: "; shot 45-basic-sheet 2
 adb shell input keyevent KEYCODE_BACK; sleep 1
