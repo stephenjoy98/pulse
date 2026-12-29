@@ -294,7 +294,7 @@ jobs:
           force-avd-creation: false
           disable-animations: true
           emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: rm -rf emulator-output && bash tools/emulator-smoke.sh "$(find apk -name app-debug.apk | head -n1)" "${{ needs.build.outputs.version }}" emulator-output "$(ls shevery/*.apk 2> /dev/null | grep -v debug | head -n1)" ${{ matrix.part }}
+          script: rm -rf first-try && mv emulator-output first-try; mkdir -p emulator-output && mv first-try emulator-output/first-try; bash tools/emulator-smoke.sh "$(find apk -name app-debug.apk | head -n1)" "${{ needs.build.outputs.version }}" emulator-output "$(ls shevery/*.apk 2> /dev/null | grep -v debug | head -n1)" ${{ matrix.part }}
 
       - uses: actions/upload-artifact@v4
         if: always()

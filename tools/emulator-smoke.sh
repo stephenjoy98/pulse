@@ -110,6 +110,7 @@ PY
         name="missing-$(echo "$label" | tr -c 'A-Za-z0-9' '-')"
         cp "$OUT/.ui.xml" "$OUT/$name.xml" 2>/dev/null
         note "MISSING $mode \"$label\" (UI tree saved as $name.xml)"
+        note "on the screen instead: $(grep -oE '(text|content-desc)="[^"]+"' "$OUT/.ui.xml" 2> /dev/null | cut -d'"' -f2 | head -n 14 | paste -sd'|' | cut -c1-500)"
         FAILED=1
         # Then something is in the way for good: leave the time to the second try.
         MISSED=$((MISSED + 1))
