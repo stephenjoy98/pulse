@@ -16,6 +16,8 @@ import io.github.stephenjoy98.common.haptics.Haptic
 import io.github.stephenjoy98.common.haptics.tapped
 import io.github.stephenjoy98.common.settings.SettingRow
 import io.github.stephenjoy98.common.settings.SettingsGroup
+import io.github.stephenjoy98.common.ui.BackButton
+import io.github.stephenjoy98.common.ui.PageScaffold
 import io.github.stephenjoy98.pulse.R
 
 /**

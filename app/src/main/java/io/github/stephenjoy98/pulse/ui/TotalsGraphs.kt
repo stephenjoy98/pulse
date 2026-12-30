@@ -59,6 +59,7 @@ import io.github.stephenjoy98.common.haptics.Haptic
 import io.github.stephenjoy98.common.haptics.rememberHaptic
 import io.github.stephenjoy98.common.theme.effectsSpring
 import io.github.stephenjoy98.common.ui.ConnectedButtonGroup
+import io.github.stephenjoy98.common.ui.MaterialIcon
 import io.github.stephenjoy98.pulse.R
 import io.github.stephenjoy98.pulse.data.Span
 import io.github.stephenjoy98.pulse.data.Total

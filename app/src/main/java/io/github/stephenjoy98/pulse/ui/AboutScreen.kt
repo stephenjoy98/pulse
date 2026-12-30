@@ -17,6 +17,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.em
+import io.github.stephenjoy98.common.ui.PageScaffold
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin

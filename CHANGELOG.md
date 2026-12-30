@@ -3,6 +3,13 @@
 Everything that changes in Pulse, newest first. Versions follow [Semantic Versioning](https://semver.org): the first
 number goes up when something you rely on stops working the same way, the second for new features, the third for fixes.
 
+## [0.15.1] - 2026-12-29
+
+### Fixed
+
+- A tap right after going back no longer presses something on the page you just left.
+- The search box lets go when the keyboard is hidden, so the keyboard doesn't come back by itself.
+
 ## [0.15.0] - 2026-12-29
 
 ### Added

@@ -54,6 +54,9 @@ import io.github.stephenjoy98.common.haptics.rememberHaptic
 import io.github.stephenjoy98.common.haptics.tapped
 import io.github.stephenjoy98.common.settings.tileShape
 import io.github.stephenjoy98.common.ui.ConnectedButtonGroup
+import io.github.stephenjoy98.common.ui.MaterialIcon
+import io.github.stephenjoy98.common.ui.TipIconButton
+import io.github.stephenjoy98.common.ui.PageScaffold
 import io.github.stephenjoy98.pulse.R
 import io.github.stephenjoy98.pulse.data.AppNames
 import io.github.stephenjoy98.pulse.data.Bars

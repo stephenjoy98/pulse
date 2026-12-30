@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import io.github.stephenjoy98.common.haptics.Haptic
 import io.github.stephenjoy98.common.haptics.tapped
 import io.github.stephenjoy98.common.settings.SettingsGroup
+import io.github.stephenjoy98.common.ui.MaterialIcon
 import io.github.stephenjoy98.pulse.R
 import io.github.stephenjoy98.pulse.data.Device
 import io.github.stephenjoy98.pulse.data.Devices

@@ -29,7 +29,7 @@ Expressive motion, app-common haptics and tiles, the shared About page and apps 
   backticks (user, 2026-12-28; it was 16): `▰▰▰▰▰▰▰▰▰▰▰▱▱▱▱▱▱▱▱▱` 57% · about 4 min left (done ~8:31 AM), then a line per step.
   Times are the user's own, America/Vancouver, never UTC (CI: `TZ=America/Vancouver python3 -I
   app-common/tools/ci_progress.py <owner/repo> <branch>`).
-- Version only in `gradle.properties` → `appVersion` (currently **0.15.0**), with a CHANGELOG entry.
+- Version only in `gradle.properties` → `appVersion` (currently **0.15.1**), with a CHANGELOG entry.
 
 ## Who does what (user, 2026-12-29)
 
@@ -177,5 +177,6 @@ done early, in 0.3.0.
   `snowRoom()`, or the snow is cut off flat (Today, Updates). The emulator test looks at the dock on a 320 dp wide screen too.
 - In the emulator test, start a swipe that goes back up at x=12, beside the cards: the slow Android 17 emulator takes one that starts
   on a card for a tap. Wait for the page to change before swiping, and swipe twice to reach a page's end.
-- Still Pulse's own though app-common has them (`ui/Basics.kt`, 2026-12-28): `MaterialIcon`, `TipIconButton` and `WideAlertDialog` in
-  `ui/Common.kt`. Delete them when the leader says to move the submodule past `eb23e85`, which doesn't have them yet.
+- **0.15.1 (2026-12-29, through the leader)**: app-common `eb9a4e0`: a page that's leaving takes no touches, and `SearchField` lets go of the
+  focus with the keyboard. Pulse's `ui/Common.kt` is gone: `MaterialIcon`, `TipIconButton`, `WideAlertDialog`, `BackButton` and
+  `PageScaffold` come from app-common's `ui/Basics.kt`. The emulator test checks both fixes ("SEARCH" in pages, "BACK" in records).
