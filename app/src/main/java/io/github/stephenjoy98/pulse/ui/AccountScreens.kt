@@ -40,6 +40,7 @@ import io.github.stephenjoy98.common.settings.SettingsGroup
 import io.github.stephenjoy98.common.settings.StoragePart
 import io.github.stephenjoy98.common.settings.rememberBackupWork
 import io.github.stephenjoy98.common.settings.section
+import io.github.stephenjoy98.common.ui.WideAlertDialog
 import io.github.stephenjoy98.pulse.R
 import io.github.stephenjoy98.pulse.cloud.Account
 import io.github.stephenjoy98.pulse.cloud.Backup

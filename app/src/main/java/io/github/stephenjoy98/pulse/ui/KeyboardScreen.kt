@@ -40,6 +40,7 @@ import io.github.stephenjoy98.common.settings.SettingRow
 import io.github.stephenjoy98.common.settings.SettingsGroup
 import io.github.stephenjoy98.common.settings.tileShape
 import io.github.stephenjoy98.common.ui.ConnectedButtonGroup
+import io.github.stephenjoy98.common.ui.MaterialIcon
 import io.github.stephenjoy98.pulse.Connection
 import io.github.stephenjoy98.pulse.R
 import io.github.stephenjoy98.pulse.data.Counts

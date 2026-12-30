@@ -34,6 +34,9 @@ import io.github.stephenjoy98.common.settings.SettingRow
 import io.github.stephenjoy98.common.settings.SettingsGroup
 import io.github.stephenjoy98.common.settings.tileShape
 import io.github.stephenjoy98.common.ui.ConnectedButtonGroup
+import io.github.stephenjoy98.common.ui.MaterialIcon
+import io.github.stephenjoy98.common.ui.WideAlertDialog
+import io.github.stephenjoy98.common.ui.PageScaffold
 import io.github.stephenjoy98.pulse.R
 import io.github.stephenjoy98.pulse.cloud.Account
 import io.github.stephenjoy98.pulse.cloud.SyncWorker

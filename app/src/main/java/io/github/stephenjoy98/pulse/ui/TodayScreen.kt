@@ -1,5 +1,6 @@
 package io.github.stephenjoy98.pulse.ui
 
+import io.github.stephenjoy98.common.ui.MaterialIcon
 import io.github.stephenjoy98.common.ui.dockInset
 import io.github.stephenjoy98.common.winter.snowRoom
 import androidx.compose.foundation.clickable

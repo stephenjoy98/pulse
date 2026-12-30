@@ -54,6 +54,8 @@ import androidx.compose.ui.unit.sp
 import io.github.stephenjoy98.common.haptics.Haptic
 import io.github.stephenjoy98.common.haptics.tapped
 import io.github.stephenjoy98.common.ui.ConnectedButtonGroup
+import io.github.stephenjoy98.common.ui.MaterialIcon
+import io.github.stephenjoy98.common.ui.TipIconButton
 import io.github.stephenjoy98.pulse.R
 import io.github.stephenjoy98.pulse.data.Span
 import kotlinx.coroutines.launch

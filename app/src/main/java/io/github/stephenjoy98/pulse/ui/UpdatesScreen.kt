@@ -2,6 +2,8 @@ package io.github.stephenjoy98.pulse.ui
 
 import io.github.stephenjoy98.common.changelog.UpdateNotes
 import io.github.stephenjoy98.common.theme.LocalExpressive
+import io.github.stephenjoy98.common.ui.MaterialIcon
+import io.github.stephenjoy98.common.ui.PageScaffold
 import io.github.stephenjoy98.common.winter.snowCap
 import io.github.stephenjoy98.common.winter.snowRoom
 import io.github.stephenjoy98.common.haptics.*

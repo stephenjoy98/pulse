@@ -29,6 +29,7 @@ import io.github.stephenjoy98.common.haptics.Haptic
 import io.github.stephenjoy98.common.haptics.IndeterminateHaptics
 import io.github.stephenjoy98.common.haptics.rememberHaptic
 import io.github.stephenjoy98.common.haptics.tapped
+import io.github.stephenjoy98.common.ui.TipIconButton
 import io.github.stephenjoy98.pulse.Connection
 import io.github.stephenjoy98.pulse.R
 import kotlinx.coroutines.launch

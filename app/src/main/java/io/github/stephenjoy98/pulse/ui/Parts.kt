@@ -2,6 +2,7 @@ package io.github.stephenjoy98.pulse.ui
 
 import io.github.stephenjoy98.common.ui.AppDock
 import io.github.stephenjoy98.common.ui.DockTab
+import io.github.stephenjoy98.common.ui.MaterialIcon
 import io.github.stephenjoy98.common.winter.snowCap
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Image

@@ -375,10 +375,29 @@ for sort in Time "Per minute" Opened; do
     shot "07c-apps-$(echo "$sort" | tr 'A-Z ' 'a-z-')" 2
 done
 tap text "Touches"
-tap desc "Search"; adb shell input text you; sleep 2
+adb shell settings put secure show_ime_with_hard_keyboard 1
+# Whether the search box has the cursor and the keyboard is up: "true true", "false false"...
+search_state() {
+    adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1
+    echo "$(adb shell cat /sdcard/ui.xml | grep -oE '<node [^>]*class="android.widget.EditText"[^>]*' | grep -oE ' focused="[a-z]+"' | head -n1 | cut -d'"' -f2)" \
+        "$(adb shell dumpsys input_method | grep -oE 'mInputShown=[a-z]+' | head -n1 | cut -d= -f2)"
+}
+# $1 is what it should be, $2 when; waits up to ~15 s, as the keyboard takes its time.
+search_is() {
+    local now try
+    for try in 1 2 3 4 5; do now=$(search_state); [ "$now" = "$1" ] && break; sleep 2; done
+    note "search $2: cursor and keyboard $now"
+    [ "$now" = "$1" ] || { note "SEARCH: $2, expected $1"; FAILED=1; }
+}
+tap desc "Search"; search_is "true true" "opened"
+adb shell input text you; sleep 2; shot 07d-apps-search-typing 0
+adb shell input keyevent KEYCODE_BACK; sleep 2; search_is "false false" "after Back"
+tap text "you"; search_is "true true" "tapped again"
+adb shell input keyevent KEYCODE_BACK; sleep 2; search_is "false false" "after Back again"
 [ -n "$(centre_of "YouTube")" ] && [ -z "$(centre_of "Chrome")" ] || { note "SEARCH: expected YouTube alone"; FAILED=1; }
 shot 07d-apps-search 1
 tap desc "Close search"; sleep 1
+adb shell settings delete secure show_ime_with_hard_keyboard > /dev/null
 tap text "Chrome"
 shot 07e-app 4
 adb shell input swipe 540 1900 540 700 400
@@ -451,7 +470,23 @@ for page in "Look and feel" Counting Privacy Updates "About Pulse"; do
     sleep 1
 done
 # The winter theme is on by itself from December to February; the switch turns it off, and on again.
-tap text "Look and feel"; tap text "Winter"; shot 08b-winter-switched 1; tap text "Winter"; tap desc "Back"; sleep 1
+tap text "Look and feel"; tap text "Winter"; shot 08b-winter-switched 1; tap text "Winter"; sleep 1
+# A tap right after Back must not reach the page that's leaving (app-common's PredictiveBackPages). First the same tap with the page
+# open, to know it hits the switch; then with slow animations, so the page is still on its way out.
+expressive() { adb shell run-as "$PKG" cat shared_prefs/pulse.xml | grep -oE 'name="expressive" value="[a-z]+"' | cut -d'"' -f4; }
+SPOT=$(centre_of "Material expressive"); WAS=$(expressive)
+# shellcheck disable=SC2086
+adb shell input tap $SPOT; sleep 2; NOW=$(expressive); adb shell input tap $SPOT; sleep 2; WAS=$(expressive)
+note "Material expressive at $SPOT: tapped $NOW, tapped again $WAS"
+[ -n "$SPOT" ] && [ -n "$WAS" ] && [ "$NOW" != "$WAS" ] || { note "BACK: the switch to test with doesn't switch"; FAILED=1; }
+adb shell settings put global animator_duration_scale 5; sleep 2
+adb shell "input keyevent KEYCODE_BACK; sleep 0.3; input tap $SPOT"; sleep 6
+adb shell settings put global animator_duration_scale 0; sleep 1
+[ "$(expressive)" = "$WAS" ] || { note "BACK: a tap after Back changed a setting on the page just left"; FAILED=1; }
+shot 08b-tapped-after-back 0
+# The tap was for the page below, where it may have opened a section.
+adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1
+if adb shell cat /sdcard/ui.xml | grep -q 'content-desc="Back"'; then note "the tap opened the section below it"; tap desc "Back"; sleep 1; fi
 tap text "Privacy"; tap text "Apps not counted"
 shot 08c-not-counted 4
 tap desc "Back"; sleep 1; tap desc "Back"; sleep 1
