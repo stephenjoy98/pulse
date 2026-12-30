@@ -698,6 +698,8 @@ names = [f'"{n.get("content-desc") or n.get("text")}" {n.get("bounds")}' for n i
          if "inputmethod" in (n.get("package") or "") and (n.get("content-desc") or n.get("text"))]
 print(f"key names, {sys.argv[2]}: " + ", ".join(names))
 PY
+    # On a slow emulator the keyboard tells the reader nothing right after this look at it (2026-12-30, both keys pressed then were lost).
+    sleep 5
 }
 adb shell am start -W -n "$PKG/.ui.MainActivity" > /dev/null; sleep 4
 tap text "Got it"; sleep 2
