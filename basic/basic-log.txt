@@ -1,0 +1,7 @@
+--------- beginning of main
+12-30 15:26:32.206  1882  3347 V PulseBasic: TAP without a place
+12-30 15:26:33.008  1882  3347 V PulseBasic: TAP without a place
+12-30 15:26:39.978  1882  3347 V PulseBasic: SWIPE at 36, 87
+12-30 15:26:44.082  1882  3347 V PulseBasic: TAP at 36, 78
+12-30 15:26:54.844  1882  3347 V PulseBasic: TAP without a place
+12-30 15:26:55.647  1882  3347 V PulseBasic: TAP without a place

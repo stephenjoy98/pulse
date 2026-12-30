@@ -1,0 +1,88 @@
+Pulse 0.16.0, basic, on Android 17
+Performing Streamed Install
+Success
+Starting: Intent { cmp=io.github.stephenjoy98.pulse/.ui.MainActivity }
+Status: ok
+LaunchState: COLD
+Activity: io.github.stephenjoy98.pulse/.ui.MainActivity
+TotalTime: 6050
+WaitTime: 6055
+Complete
+screenshot 00-how
+screenshot 00-how-lower
+tapped text "Got it" at 540 2237
+screenshot 01-not-connected
+tapped text "Got it" at 540 2237
+Performing Streamed Install
+Success
+info: starter begin
+info: killing old process...
+info: apk path is /data/app/~~KroHWoMds4_mlggrX4xlHQ==/com.hamondev.shevery-nOVSGWRdtsjYTAJYRTzCEQ==/base.apk
+info: starting server...
+info: shizuku_server pid is 5523
+info: shizuku_starter exit with 0
+Active default network: none
+Performing Streamed Install
+Success
+screenshot 20-shevery-running
+tapped desc "Connection: Not active" at 1006 212
+tapped text "Allow" at 540 2206
+screenshot 21-shevery-asks
+tapped text "Allow all the time" at 540 1309
+tapped text "Start counting" at 540 2206
+screenshot 40-basic-offer
+tapped text "Turn on Basic mode" at 540 2090
+io.github.stephenjoy98.pulse/io.github.stephenjoy98.pulse.basic.BasicService
+restarting
+started again after 29 s
+Basic mode counts, 53 s after the restart began
+io.github.stephenjoy98.pulse
+com.google.android.apps.pulse
+screenshot 41-basic-settings
+screenshot 42-basic-pressed
+screenshot 43-basic-password
+basic: --------- beginning of main
+basic: 12-30 15:26:32.206  1882  3347 V PulseBasic: TAP without a place
+basic: 12-30 15:26:33.008  1882  3347 V PulseBasic: TAP without a place
+basic: 12-30 15:26:39.978  1882  3347 V PulseBasic: SWIPE at 36, 87
+basic: 12-30 15:26:44.082  1882  3347 V PulseBasic: TAP at 36, 78
+basic: 12-30 15:26:54.844  1882  3347 V PulseBasic: TAP without a place
+basic: 12-30 15:26:55.647  1882  3347 V PulseBasic: TAP without a place
+screenshot 44-basic-today
+tapped desc-start "Connection: " at 1006 212
+screenshot 45-basic-sheet
+tapped desc "Heatmap" at 348 2221
+screenshot 46-basic-heatmap
+tapped text "Include approximate places" at 449 1975
+screenshot 47-basic-heatmap-included
+tapped desc "Settings" at 921 2221
+tapped text "Counting" at 267 1156
+screenshot 48-basic-setting
+tapped desc "Back" at 74 212
+tapped desc "Today" at 158 2221
+info: starter begin
+info: killing old process...
+info: apk path is /data/app/~~KroHWoMds4_mlggrX4xlHQ==/com.hamondev.shevery-nOVSGWRdtsjYTAJYRTzCEQ==/base.apk
+info: starting server...
+info: shizuku_server pid is 4709
+info: shizuku_starter exit with 0
+handed over to Shevery after 2 s
+taps with Shevery back: 14, then 2 more: 16
+screenshot 49-exact-again
+u0_a237       1882 io.github.stephenjoy98.pulse
+u0_a150       2818 com.google.android.apps.pulse
+shell         4708 libshizuku.so
+shell         4709 shizuku_server
+shell         4752 io.github.stephenjoy98.pulse:touch
+took over 4 s after Shevery went
+u0_a237       1882 io.github.stephenjoy98.pulse
+u0_a150       2818 com.google.android.apps.pulse
+after Shevery went and 1 more: 17
+tapped desc "Settings" at 921 2221
+tapped text "Counting" at 267 1156
+tapped text "Basic mode" at 294 896
+null
+tapped text "Basic mode" at 294 896
+screenshot 50-basic-setup
+haptics played: OFF x1, ON x2, SELECT x4, SHEET x1, TAP x4, 
+Passed
