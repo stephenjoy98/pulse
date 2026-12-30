@@ -1,5 +1,6 @@
 package io.github.stephenjoy98.pulse
 
+import io.github.stephenjoy98.common.localization.Localization
 import android.app.Application
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -18,6 +19,7 @@ class PulseApp : Application() {
         super.onCreate()
         Haptics.init(this)
         Prefs.init(this)
+        Localization.init(Prefs.store)
         Devices.init(this)
         Account.init(this)
         Connection.init(this)

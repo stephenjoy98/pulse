@@ -1,5 +1,6 @@
 package io.github.stephenjoy98.pulse.ui
 
+import io.github.stephenjoy98.common.ui.AppSheet
 import io.github.stephenjoy98.common.changelog.UpdateNotes
 import io.github.stephenjoy98.common.theme.LocalExpressive
 import io.github.stephenjoy98.common.ui.MaterialIcon
@@ -33,7 +34,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
@@ -91,6 +91,11 @@ fun updateWaiting(): Boolean {
     return state is Updater.State.Available || state is Updater.State.Ready
 }
 
+/** An update's download, felt: its progress, and at the end that it's ready or didn't work, also when Android refuses to install it. */
+@Composable
+private fun UpdateHaptics(state: Updater.State) =
+    DownloadHaptics((state as? Updater.State.Downloading)?.fraction, done = state is Updater.State.Ready || state is Updater.State.Installing, failed = state is Updater.State.Failed)
+
 /** One line on the update's state, for Settings and the Updates page. */
 @Composable
 fun updateStatus(): String {
@@ -133,6 +138,7 @@ fun UpdatesScreen(onBack: () -> Unit) {
     LaunchedEffect(Unit) { if (Updater.state.value == Updater.State.Idle) Updater.check(context) }
     val release = state.release
 
+    UpdateHaptics(state)
     PageScaffold("Updates", onBack) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).navigationBarsPadding().snowRoom()) {
             Surface(
@@ -153,7 +159,6 @@ fun UpdatesScreen(onBack: () -> Unit) {
                     (state as? Updater.State.Downloading)?.let {
                         Spacer(Modifier.height(8.dp))
                         LinearProgressIndicator(progress = { it.fraction }, modifier = Modifier.fillMaxWidth())
-                        io.github.stephenjoy98.common.haptics.ProgressHaptics(it.fraction)
                     }
                     if (release != null && release.notes.isNotBlank()) {
                         Spacer(Modifier.height(12.dp))
@@ -285,11 +290,12 @@ fun UpdateSheet(onHome: Boolean) {
     }
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val close: () -> Unit = { scope.launch { sheet.hide() }.invokeOnCompletion { open = false; updating = false } }
-    ModalBottomSheet(
+    AppSheet(
         onDismissRequest = { open = false; updating = false },
         sheetState = sheet,
         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
     ) {
+        UpdateHaptics(state)
         Column(Modifier.padding(horizontal = 24.dp).navigationBarsPadding().padding(bottom = 16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 MaterialIcon(R.drawable.ic_system_update, null, Modifier.size(28.dp), MaterialTheme.colorScheme.primary)
@@ -306,7 +312,6 @@ fun UpdateSheet(onHome: Boolean) {
                     Text("Downloading… ${(s.fraction * 100).toInt()}%", style = MaterialTheme.typography.bodyMedium)
                     Spacer(Modifier.height(8.dp))
                     LinearProgressIndicator(progress = { s.fraction }, modifier = Modifier.fillMaxWidth())
-                    io.github.stephenjoy98.common.haptics.ProgressHaptics(s.fraction)
                     Spacer(Modifier.height(12.dp))
                 }
                 is Updater.State.Installing -> {

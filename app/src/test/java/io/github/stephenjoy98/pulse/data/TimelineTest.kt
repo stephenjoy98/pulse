@@ -107,7 +107,7 @@ class TimelineTest {
         assertEquals("Today 17:00 – 23:00", windowName(Window(t + 17 * h, 6 * h), today, zone))
         assertEquals("Today 18:00 – 24:00", windowName(Window(t + 18 * h, 6 * h), today, zone))
         assertEquals("21 Dec 12:00 – 22 Dec 12:00", windowName(Window(t - 12 * h, 24 * h), today, zone))
-        assertEquals("Mon 21 Dec", windowName(Window(t - 24 * h, 24 * h), today, zone))
+        assertEquals("Mon, 2026-12-21", windowName(Window(t - 24 * h, 24 * h), today, zone))
         val vancouver = ZoneId.of("America/Vancouver")
         val short = LocalDate.of(2026, 3, 8)
         assertEquals("23 hours are a whole day too", "Today", windowName(Window(Period.startOf(short, vancouver), 23 * h), short, vancouver))

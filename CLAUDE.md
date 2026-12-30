@@ -29,7 +29,7 @@ Expressive motion, app-common haptics and tiles, the shared About page and apps 
   backticks (user, 2026-12-28; it was 16): `▰▰▰▰▰▰▰▰▰▰▰▱▱▱▱▱▱▱▱▱` 57% · about 4 min left (done ~8:31 AM), then a line per step.
   Times are the user's own, America/Vancouver, never UTC (CI: `TZ=America/Vancouver python3 -I
   app-common/tools/ci_progress.py <owner/repo> <branch>`).
-- Version only in `gradle.properties` → `appVersion` (currently **0.15.1**), with a CHANGELOG entry.
+- Version only in `gradle.properties` → `appVersion` (currently **0.16.0**), with a CHANGELOG entry.
 
 ## Who does what (user, 2026-12-29)
 
@@ -180,3 +180,6 @@ done early, in 0.3.0.
 - **0.15.1 (2026-12-29, through the leader)**: app-common `eb9a4e0`: a page that's leaving takes no touches, and `SearchField` lets go of the
   focus with the keyboard. Pulse's `ui/Common.kt` is gone: `MaterialIcon`, `TipIconButton`, `WideAlertDialog`, `BackButton` and
   `PageScaffold` come from app-common's `ui/Basics.kt`. The emulator test checks both fixes ("SEARCH" in pages, "BACK" in records).
+- **0.16.0 (2026-12-30, through the leader; user: "Yes" to all apps, beta only)**: app-common `4ec5a95`: Localization (`Dates.show` for every
+  full date, `weekdayAndDate` in Parts.kt), `AppSheet` for every sheet, `UpdateHaptics` in UpdatesScreen, the new swipe back. Short on
+  purpose: week ranges, dates beside times (the date button has no room), graph labels, the report's first column.

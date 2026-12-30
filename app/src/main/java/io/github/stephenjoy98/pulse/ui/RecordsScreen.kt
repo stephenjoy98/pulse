@@ -27,8 +27,6 @@ import io.github.stephenjoy98.pulse.data.Through
 import io.github.stephenjoy98.pulse.data.Totals
 import java.time.LocalDate
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.time.temporal.ChronoUnit
 
 /**
  * Bests over all time, totals per day to year, and what happened through the day. [records], [totals], [through]: null
@@ -87,8 +85,4 @@ private fun Line(icon: Int, tint: Color, title: String, text: String, end: @Comp
         end()
     }
 
-/** "Saturday, 12 December", with the year once it's long ago. */
-private fun day(d: LocalDate): String {
-    val pattern = "EEEE, d MMMM" + if (ChronoUnit.MONTHS.between(d, LocalDate.now()) >= 10) " yyyy" else ""
-    return d.format(DateTimeFormatter.ofPattern(pattern))
-}
+private fun day(d: LocalDate): String = weekdayAndDate(d)

@@ -1,5 +1,6 @@
 package io.github.stephenjoy98.pulse.ui
 
+import io.github.stephenjoy98.common.ui.AppSheet
 import android.content.Intent
 import android.provider.Settings
 import androidx.annotation.DrawableRes
@@ -19,7 +20,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -56,7 +56,7 @@ fun BasicOffer(onDismiss: () -> Unit, onByHand: () -> Unit) {
     val haptic = rememberHaptic()
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var busy by remember { mutableStateOf(false) }
-    ModalBottomSheet(onDismiss, sheetState = sheet) {
+    AppSheet(onDismiss, sheetState = sheet) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(start = 24.dp, end = 24.dp, bottom = 16.dp)) {
             Text("Keep counting after a restart?", style = MaterialTheme.typography.headlineSmall)
             Text(

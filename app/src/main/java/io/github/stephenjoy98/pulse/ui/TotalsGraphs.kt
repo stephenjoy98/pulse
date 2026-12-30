@@ -1,5 +1,6 @@
 package io.github.stephenjoy98.pulse.ui
 
+import io.github.stephenjoy98.common.localization.Dates
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.calculateTargetValue
@@ -99,7 +100,7 @@ fun TotalsSection(totals: Totals) {
                 val since = totals.since(sum.of)
                 RecordRow(
                     sum.icon, sum.title,
-                    if (since == null) "Nothing yet" else "Since ${since.format(DATE)} · ${sum.text(all / totals.daysFrom(since))} a day", sum.text(all),
+                    if (since == null) "Nothing yet" else "Since ${Dates.show(since)} · ${sum.text(all / totals.daysFrom(since))} a day", sum.text(all),
                 )
             }
         })
@@ -193,13 +194,12 @@ internal fun rangeName(span: Span, from: LocalDate, last: LocalDate, today: Loca
 
 /** What one bar is called. */
 private fun name(span: Span, start: LocalDate, today: LocalDate): String = when (span) {
-    Span.DAY -> start.format(DateTimeFormatter.ofPattern(if (start.year == today.year) "EEEE, d MMMM" else "EEE, d MMMM yyyy"))
-    Span.WEEK -> if (start == today) start.format(DateTimeFormatter.ofPattern("d MMMM")) else rangeName(span, start, start, today)
+    Span.DAY -> weekdayAndDate(start)
+    Span.WEEK -> if (start == today) Dates.show(start) else rangeName(span, start, start, today)
     Span.MONTH -> start.format(DateTimeFormatter.ofPattern("MMMM yyyy"))
     Span.YEAR -> "${start.year}"
 }
 
-private val DATE = DateTimeFormatter.ofPattern("d MMMM yyyy")
 
 /** The room for the numbers at the right of a graph; grows with the text size. */
 val GUTTER = 44.sp

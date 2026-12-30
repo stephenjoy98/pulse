@@ -1,5 +1,6 @@
 package io.github.stephenjoy98.pulse.ui
 
+import io.github.stephenjoy98.common.localization.Dates
 import android.content.ClipData
 import android.content.Context
 import android.content.Intent
@@ -167,7 +168,7 @@ fun ReportScreen(viewed: String?, other: Device?, today: LocalDate, onBack: () -
                     WeekGrid(weekName(back, first), first, Report.grid(rows, first, zone), onEarlier = { back += 1 }.takeIf { now.since != null && first > now.since }, onLater = { back -= 1 }.takeIf { back > 0 })
                 }
                 for ((day, hours) in rows.groupBy { Period.dayOf(it.start, zone) }) {
-                    item("day $day") { Column(Modifier.padding(horizontal = 12.dp)) { Heading(day.format(DateTimeFormatter.ofPattern("EEEE, d MMMM"))) } }
+                    item("day $day") { Column(Modifier.padding(horizontal = 12.dp)) { Heading(weekdayAndDate(day)) } }
                     item("head $day") { TableHead(step, hours.size + 1) }
                     itemsIndexed(hours, key = { _, r -> r.start }) { i, r -> TableRow(r, step, zone, i + 1, hours.size + 1) }
                 }
@@ -196,7 +197,7 @@ fun ReportScreen(viewed: String?, other: Device?, today: LocalDate, onBack: () -
                         }
                     }
                     if (step == Step.HOUR) Text(
-                        "The PDF has these seven days, the CSV every hour since ${now.since.format(DateTimeFormatter.ofPattern("d MMMM"))}.",
+                        "The PDF has these seven days, the CSV every hour since ${Dates.show(now.since)}.",
                         Modifier.padding(horizontal = 4.dp, vertical = 12.dp), MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium,
                     )
                 }
@@ -248,13 +249,12 @@ private suspend fun make(context: Context, kind: Kind, viewed: String?, step: St
     for (r in rows) {
         if (step == Step.HOUR && Period.dayOf(r.start, zone) != day) {
             day = Period.dayOf(r.start, zone)
-            lines += ReportPdf.Line(listOf(day.format(DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy"))))
+            lines += ReportPdf.Line(listOf(weekdayAndDate(day)))
         }
         lines += ReportPdf.Line(listOf(label(r, step, zone), number(r.touches.all), tapsAndSwipes(r), brief(r.screenMs), number(r.unlocks), r.top?.let(nameOf).orEmpty()))
     }
     val whose = if (sources.size > 1) "All devices" else sources.single().device.name
-    val dates = DateTimeFormatter.ofPattern("d MMMM yyyy")
-    val range = if (onlyWeek) "${first.format(dates)} – ${first.plusDays(WEEK_DAYS - 1).format(dates)}" else "By ${step.name.lowercase()}, until ${LocalDate.now(zone).format(dates)}"
+    val range = if (onlyWeek) "${Dates.show(first)} – ${Dates.show(first.plusDays(WEEK_DAYS - 1))}" else "By ${step.name.lowercase()}, until ${Dates.show(LocalDate.now(zone))}"
     ByteArrayOutputStream().also { out ->
         ReportPdf.write(
             out, if (onlyWeek) "$week, hour by hour" else "${step.label} by ${step.label.lowercase()}", "$whose · $range",

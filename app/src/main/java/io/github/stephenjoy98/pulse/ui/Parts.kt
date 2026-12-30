@@ -1,5 +1,8 @@
 package io.github.stephenjoy98.pulse.ui
 
+import io.github.stephenjoy98.common.localization.Dates
+import java.time.format.TextStyle
+import java.time.LocalDate
 import io.github.stephenjoy98.common.ui.AppDock
 import io.github.stephenjoy98.common.ui.DockTab
 import io.github.stephenjoy98.common.ui.MaterialIcon
@@ -51,6 +54,9 @@ import java.text.NumberFormat
 import java.util.Locale
 import kotlin.math.roundToInt
 
+/** "Monday, 2026-12-21": the weekday with the date as chosen in Settings › Localization. */
+internal fun weekdayAndDate(d: LocalDate, weekday: TextStyle = TextStyle.FULL): String = "${d.dayOfWeek.getDisplayName(weekday, Locale.getDefault())}, ${Dates.show(d)}"
+
 /** Every page, with the one that Back goes to. */
 enum class Page(val parent: Page?) {
     TODAY(null), HEATMAP(TODAY), APPS(TODAY), RECORDS(TODAY), SETTINGS(TODAY),
@@ -58,7 +64,7 @@ enum class Page(val parent: Page?) {
     APP(APPS),
     REPORT(TODAY), KEYBOARD(TODAY),
     ACCOUNT(SETTINGS), BACKUP(ACCOUNT), DEVICES(ACCOUNT),
-    LOOK(SETTINGS), COUNTING(SETTINGS), BASIC(COUNTING), PRIVACY(SETTINGS), NOT_COUNTED(PRIVACY), DELETE(PRIVACY),
+    LOOK(SETTINGS), LOCALIZATION(SETTINGS), COUNTING(SETTINGS), BASIC(COUNTING), PRIVACY(SETTINGS), NOT_COUNTED(PRIVACY), DELETE(PRIVACY),
     /** Back goes to where it was opened from. */
     HOW(PRIVACY), UPDATES(SETTINGS),
     ABOUT(SETTINGS), FEATURES(ABOUT), CHANGELOG(ABOUT);
