@@ -32,6 +32,7 @@ of WhatPulse.
   brings your counts back.
 - **Several devices** in one account: look at each device's counts, or at all of them added up. Heatmaps are shown per
   device, since screens differ.
+- **Localization**: how dates are written, the same in my other apps on the phone if you like (Settings → Localization).
 - **Updates** from this page's releases, by hand or automatically.
 - **Winter**: from December to February snow falls over the pages and piles up slowly on the cards. It
   follows the phone's tilt, and slides and tumbles off past 60° (Settings → Look and feel →
@@ -52,6 +53,8 @@ of WhatPulse.
 - Counts stay in Pulse's private storage unless you sign in. Then the same totals, with the names of the apps, your
   devices' names and models, also go to a Firebase database, where only you can read them. You can delete them there, or
   sign out, at any time.
+- Other apps on the phone can read one choice from Pulse: how dates are written, so that my apps can have the same. Turn off
+  Settings, Localization, Same in all my apps and they can't.
 - Besides the backup, Pulse uses the internet to ask GitHub for updates and for the list of my other apps. There are no
   ads and no tracking.
 

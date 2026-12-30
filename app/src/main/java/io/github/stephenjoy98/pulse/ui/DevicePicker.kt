@@ -1,5 +1,6 @@
 package io.github.stephenjoy98.pulse.ui
 
+import io.github.stephenjoy98.common.ui.AppSheet
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -12,7 +13,6 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -59,7 +59,7 @@ fun DevicesSheet(viewed: String?, others: List<Device>, all: Boolean, onDismiss:
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     fun pick(id: String?) { onPick(id); scope.launch { sheet.hide(); onDismiss() } }
     val self = Devices.self()
-    ModalBottomSheet(onDismiss, sheetState = sheet) {
+    AppSheet(onDismiss, sheetState = sheet) {
         Column(Modifier.navigationBarsPadding().padding(start = 12.dp, end = 12.dp, bottom = 24.dp)) {
             Text("Devices", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(start = 12.dp, bottom = 16.dp))
             SettingsGroup(null) {

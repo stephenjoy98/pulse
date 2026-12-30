@@ -1,5 +1,6 @@
 package io.github.stephenjoy98.pulse.ui
 
+import java.time.format.TextStyle
 import androidx.compose.animation.core.AnimationState
 import androidx.compose.animation.core.animateDecay
 import androidx.compose.animation.rememberSplineBasedDecay
@@ -177,7 +178,7 @@ fun Reading(at: Long, app: String?, screenOn: Boolean?, zone: ZoneId) = Pill {
         Column {
             val what = if (app != null) info?.name else if (screenOn == false) "Screen off" else null
             Text(time.format(CLOCK) + what?.let { " · $it" }.orEmpty(), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(time.format(DateTimeFormatter.ofPattern("EEEE, d MMMM")), style = MaterialTheme.typography.bodySmall)
+            Text(weekdayAndDate(time.toLocalDate()), style = MaterialTheme.typography.bodySmall)
         }
     }
 }
@@ -187,7 +188,7 @@ private val CLOCK = DateTimeFormatter.ofPattern("HH:mm")
 /** All of [day], which has 23 or 25 hours twice a year. */
 fun wholeDay(day: LocalDate, zone: ZoneId): Window = Period.startOf(day, zone).let { Window(it, Period.startOf(day.plusDays(1), zone) - it) }
 
-/** "Today", "Mon 21 Dec", "21 Dec 12:00 – 22 Dec 12:00", "Today 17:00 – 23:00". */
+/** "Today", "Mon, 2026-12-21", "21 Dec 12:00 – 22 Dec 12:00", "Today 17:00 – 23:00". Beside times a date stays short: there's no room for more. */
 internal fun windowName(view: Window, today: LocalDate, zone: ZoneId): String {
     fun near(time: Long) = Instant.ofEpochMilli(Stretches.minute(time)).atZone(zone)
     val a = near(view.from)
@@ -197,7 +198,7 @@ internal fun windowName(view: Window, today: LocalDate, zone: ZoneId): String {
     // Until midnight is still the same day: 24:00.
     val end = if (b.toLocalTime().toSecondOfDay() == 0) b.toLocalDate().minusDays(1) to "24:00" else b.toLocalDate() to b.format(CLOCK)
     val start = a.toLocalDate()
-    return if (whole) day(start) else if (end.first == start) "${day(start)} ${a.format(CLOCK)} – ${end.second}"
+    return if (whole) (if (start == today) "Today" else weekdayAndDate(start, TextStyle.SHORT)) else if (end.first == start) "${day(start)} ${a.format(CLOCK)} – ${end.second}"
     else "${day(start, "")} ${a.format(CLOCK)} – ${day(end.first, "")} ${end.second}"
 }
 

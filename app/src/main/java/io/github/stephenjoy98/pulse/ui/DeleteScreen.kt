@@ -50,7 +50,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 
 /** A question before something is deleted, and how to. */
 private class Asked(val title: String, val text: String, val delete: Counts.(now: Long) -> Unit)
@@ -154,5 +153,5 @@ private fun touches(n: Int) = "${number(n)} ${if (n == 1) "touch" else "touches"
 private fun dayName(d: LocalDate): String = when (d) {
     LocalDate.now() -> "today"
     LocalDate.now().minusDays(1) -> "yesterday"
-    else -> d.format(DateTimeFormatter.ofPattern(if (d.year == LocalDate.now().year) "EEEE, d MMMM" else "EEEE, d MMMM yyyy"))
+    else -> weekdayAndDate(d)
 }

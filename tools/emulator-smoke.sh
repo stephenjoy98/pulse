@@ -34,11 +34,21 @@ shot() {
     adb exec-out screencap -p > "$OUT/$1.png" && note "screenshot $1"
 }
 
+# Looks at the screen, into /sdcard/ui.xml. A look can fail, which would leave the one before it there: start from none and look again.
+look() {
+    local try
+    for try in 1 2 3; do
+        adb shell "rm -f /sdcard/ui.xml; uiautomator dump /sdcard/ui.xml" > /dev/null 2>&1
+        adb shell "[ -s /sdcard/ui.xml ]" && return
+        sleep 1
+    done
+}
+
 # The emulator itself sometimes shows "… isn't responding" (often the launcher); tap Wait so it doesn't block.
 dismiss_system_dialogs() {
     # A slow emulator can take a swipe for one that pulls the notifications down over the app.
     adb shell cmd statusbar collapse > /dev/null 2>&1
-    adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1
+    look
     if adb shell cat /sdcard/ui.xml | grep -q "isn't responding\|keeps stopping"; then
         local xy
         xy=$(adb shell cat /sdcard/ui.xml | python3 -I -c "
@@ -122,7 +132,7 @@ PY
 shows() {
     local try
     for try in 1 2 3 4 5 6 7 8; do
-        adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1
+        look
         adb shell cat /sdcard/ui.xml > "$OUT/.ui.xml"
         grep -q "text=\"$1" "$OUT/.ui.xml" && return 0
         sleep 2
@@ -132,7 +142,7 @@ shows() {
 
 # Prints "x y" for the centre of the first element whose text is exactly $1 (nothing if there's none).
 centre_of() {
-    adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1
+    look; rm -f "$OUT/.ui.xml"
     adb pull /sdcard/ui.xml "$OUT/.ui.xml" > /dev/null 2>&1
     python3 -I - "$OUT/.ui.xml" "$1" <<'PY'
 import re, sys, xml.etree.ElementTree as ET
@@ -160,7 +170,7 @@ clear_of_bar() {
 
 # Prints "x y" for the centre of the graphs, which are one element that says in words what they show: $1 is part of that.
 graph() {
-    adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1
+    look
     adb shell cat /sdcard/ui.xml | python3 -I -c '
 import re, sys
 for d, x1, y1, x2, y2 in re.findall(r"content-desc=\"([^\"]*)\"[^>]*bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", sys.stdin.read()):
@@ -181,7 +191,7 @@ hold() {
 }
 
 # What the graphs with $1 in them say.
-said() { adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1; adb shell cat /sdcard/ui.xml | grep -o "content-desc=\"[^\"]*$1[^\"]*\"" | head -1; }
+said() { look; adb shell cat /sdcard/ui.xml | grep -o "content-desc=\"[^\"]*$1[^\"]*\"" | head -1; }
 
 # Drags the graphs with $1 in them to the right, to earlier times: what they say must change. Then takes picture $2.
 drag_back() {
@@ -249,7 +259,7 @@ note "Pulse $VERSION, $PART, on Android $(adb shell getprop ro.build.version.rel
 adb install -r "$APK" | tee -a "$NOTES"
 # Every haptic played goes to the log (app-common's docs/HAPTICS.md); steps.txt lists them at the end.
 adb shell setprop log.tag.Haptics VERBOSE
-adb logcat -c
+adb logcat -G 16M; adb logcat -c
 # What the device is called in Pulse, so the pictures and the taps below know it.
 adb shell settings put global device_name "Test-phone"
 # Else a page on writing with a stylus can cover the keyboard.
@@ -282,7 +292,7 @@ shot 03-today-lower 2
 # The dock on a phone only 320 dp wide: all five tabs on the screen, side by side and wide enough to hit.
 adb shell wm density 540; sleep 4
 shot 03a-narrow 2
-tap desc "Settings"; shot 03b-narrow-settings 2; adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1
+tap desc "Settings"; shot 03b-narrow-settings 2; look
 adb shell cat /sdcard/ui.xml > "$OUT/.ui.xml"
 DOCK=$(python3 -I - "$OUT/.ui.xml" <<'PY'
 import re, sys, xml.etree.ElementTree as ET
@@ -378,7 +388,7 @@ tap text "Touches"
 adb shell settings put secure show_ime_with_hard_keyboard 1
 # Whether the search box has the cursor and the keyboard is up: "true true", "false false"...
 search_state() {
-    adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1
+    look
     echo "$(adb shell cat /sdcard/ui.xml | grep -oE '<node [^>]*class="android.widget.EditText"[^>]*' | grep -oE ' focused="[a-z]+"' | head -n1 | cut -d'"' -f2)" \
         "$(adb shell dumpsys input_method | grep -oE 'mInputShown=[a-z]+' | head -n1 | cut -d= -f2)"
 }
@@ -432,7 +442,7 @@ tap text "Day"
 BEFORE=$(( $(adb shell date +%s | tr -d '\r') - 3 * 86400 ))
 [ "$(adb shell date -d "@$BEFORE" +%m)" = "$(adb shell date +%m)" ] || tap desc "Month before"
 tap desc "$(adb shell date -d "@$BEFORE" '+%A,_%-d_%B' | tr -d '\r' | tr _ ' ')"; sleep 2
-PICKED=$(adb shell date -d "@$BEFORE" '+%a_%-d_%b' | tr -d '\r' | tr _ ' ')
+PICKED=$(adb shell date -d "@$BEFORE" '+%a,_%Y-%m-%d' | tr -d '\r' | tr _ ' ')
 [ -n "$(centre_of "$PICKED")" ] || { note "CALENDAR: expected $PICKED"; FAILED=1; }
 shot 07i6-calendar-picked 1
 tap desc "Pick a date"; sleep 1; tap text "Today"; sleep 2
@@ -463,12 +473,27 @@ adb shell input keyevent KEYCODE_BACK; sleep 2
 adb shell input swipe 12 700 12 1900 400
 tap desc "Settings"
 shot 08-settings 3
-for page in "Look and feel" Counting Privacy Updates "About Pulse"; do
+for page in "Look and feel" Counting Privacy Localization Updates "About Pulse"; do
+    # The last ones are under the dock on this screen.
+    case "$page" in Updates|"About Pulse") adb shell input swipe 12 1500 12 700 400; sleep 1 ;; esac
     tap text "$page"
     shot "08-$(echo "$page" | tr 'A-Z ' 'a-z-')" 3
     tap desc "Back"
     sleep 1
 done
+# Another way to write dates: they change at once, and my other apps can read it.
+adb shell input swipe 12 700 12 1500 400; sleep 1
+dates() { look; adb shell cat /sdcard/ui.xml | grep -oE "$1" | head -n1; }
+ISO='20[0-9]{2}-[0-9]{2}-[0-9]{2}'; WORDS='[A-Z][a-z]{2,3} [0-9]{2}, 20[0-9]{2}'
+tap desc "Records"; sleep 2; WAS=$(dates "$ISO")
+tap desc "Settings"; tap text "Localization"; tap text "Date format"; shot 08d-date-format 1
+tap text "Jan 31, 2028"; shot 08d-date-format-chosen 1
+tap desc "Back"; sleep 1; tap desc "Records"; shot 08e-records-dates 2; NOW=$(dates "$WORDS")
+OFFERED=$(adb shell content query --uri "content://$PKG.shared" | tr -d '\r')
+note "dates in Records: $WAS, then $NOW; offered to the other apps: $OFFERED"
+[ -n "$WAS" ] && [ -n "$NOW" ] || { note "DATES: Records didn't follow the format"; FAILED=1; }
+grep -q "date_format.*MMM dd, yyyy" <<< "$OFFERED" || { note "DATES: the other apps can't read the format"; FAILED=1; }
+tap desc "Settings"; sleep 1
 # The winter theme is on by itself from December to February; the switch turns it off, and on again.
 tap text "Look and feel"; tap text "Winter"; shot 08b-winter-switched 1; tap text "Winter"; sleep 1
 # A tap right after Back must not reach the page that's leaving (app-common's PredictiveBackPages). First the same tap with the page
@@ -485,7 +510,7 @@ adb shell settings put global animator_duration_scale 0; sleep 1
 [ "$(expressive)" = "$WAS" ] || { note "BACK: a tap after Back changed a setting on the page just left"; FAILED=1; }
 shot 08b-tapped-after-back 0
 # The tap was for the page below, where it may have opened a section.
-adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1
+look
 if adb shell cat /sdcard/ui.xml | grep -q 'content-desc="Back"'; then note "the tap opened the section below it"; tap desc "Back"; sleep 1; fi
 tap text "Privacy"; tap text "Apps not counted"
 shot 08c-not-counted 4
@@ -673,6 +698,8 @@ names = [f'"{n.get("content-desc") or n.get("text")}" {n.get("bounds")}' for n i
          if "inputmethod" in (n.get("package") or "") and (n.get("content-desc") or n.get("text"))]
 print(f"key names, {sys.argv[2]}: " + ", ".join(names))
 PY
+    # On a slow emulator the keyboard tells the reader nothing right after this look at it (2026-12-30, both keys pressed then were lost).
+    sleep 5
 }
 adb shell am start -W -n "$PKG/.ui.MainActivity" > /dev/null; sleep 4
 tap text "Got it"; sleep 2
@@ -865,7 +892,7 @@ if basic_is no 60; then note "handed over to Shevery after $((SECONDS - FROM)) s
 # How many taps Today shows. The taps this test does on buttons count in Basic mode too, so from here on it compares.
 taps_shown() {
     adb shell am start -W -n "$PKG/.ui.MainActivity" > /dev/null; sleep 8
-    adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1
+    look
     adb shell cat /sdcard/ui.xml | grep -oE 'text="[0-9,]+ taps?"' | head -n1 | tr -dc 0-9
 }
 N=$(taps_shown)

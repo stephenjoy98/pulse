@@ -3,6 +3,18 @@
 Everything that changes in Pulse, newest first. Versions follow [Semantic Versioning](https://semver.org): the first
 number goes up when something you rely on stops working the same way, the second for new features, the third for fixes.
 
+## [0.16.0] - 2026-12-30
+
+### Added
+
+- **Localization** in Settings: choose how dates are written, from six ways. They start as 2028-01-31.
+- **Same in all my apps**: the date format you choose is used by my other apps on this phone too, once they have this page. No account needed, and one switch turns it off.
+
+### Changed
+
+- **Vibrations are stronger**, and you feel a sheet coming up and an update downloading, until it's ready or didn't work.
+- **Swiping back** keeps the page solid under your finger, smaller, over the page you go back to. A tap right after going back counts at once.
+
 ## [0.15.1] - 2026-12-29
 
 ### Fixed

@@ -1,5 +1,6 @@
 package io.github.stephenjoy98.pulse.ui
 
+import io.github.stephenjoy98.common.ui.AppSheet
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -25,7 +26,6 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -70,7 +70,7 @@ import java.util.Locale
 
 // What the graphs in Records show: the row under Day, Week and Month, and the calendar it opens.
 
-/** "Today", "Mon 21 Dec", "This week", "14 to 20 December", "December 2026": the [span] with [day] in it. */
+/** "Today", "Mon, 2026-12-21", "This week", "14 to 20 December", "December 2026": the [span] with [day] in it. */
 internal fun dateName(span: Span, day: LocalDate, today: LocalDate, zone: ZoneId): String {
     val start = span.startOf(day)
     return when (span) {
@@ -139,7 +139,7 @@ internal fun CalendarSheet(span: Span, shown: LocalDate, first: LocalDate, today
         onPick(of, day.coerceIn(first, today))
         scope.launch { sheet.hide() }.invokeOnCompletion { onDismiss() }
     }
-    ModalBottomSheet(onDismiss, sheetState = sheet) {
+    AppSheet(onDismiss, sheetState = sheet) {
         Column(Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding().padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
             ConnectedButtonGroup(SPANS.map { it.label }, SPANS.indexOf(of), { of = SPANS[it] }, Modifier.fillMaxWidth())
             val years = of == Span.MONTH

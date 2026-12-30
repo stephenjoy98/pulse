@@ -43,7 +43,7 @@ app/src/main/
       ConnectionIcon  the icon at the top of every page, and the sheet that says what's needed
       BasicScreens  offers Basic mode once, and how to turn it on by hand
       DevicePicker  the pill with the device's name, and its sheet; only there with two or more devices
-      SettingsScreen (the list, look, counting, privacy), AccountScreens (account and backup, on app-common's `AccountPage` and `BackupPage`, and devices)
+      SettingsScreen (the list, look, localization, counting, privacy), AccountScreens (account and backup, on app-common's `AccountPage` and `BackupPage`, and devices)
       TodayScreen, HeatmapScreen, AppsScreen (list, one app, apps not counted), RecordsScreen,
       ReportScreen (page, saving, sharing), ReportPdf (draws the PDF), UpdatesScreen, AboutScreen, HeatPicture, Palette (the colours of heatmaps and graphs), Parts (Page, the tabs of app-common's dock, cards, numbers),
       StretchGraphs, MonthGraphs, DayTimeline, TotalsGraphs, DatePicker (the graphs in Records), KeyboardScreen (also draws the letters on Heatmap),
@@ -58,7 +58,10 @@ app-common/                        shared theme, tiles, icons, vibration (git su
 `Page` (in Parts.kt) lists every page with its parent, which is where Back goes. To add one: an entry there, a line in
 `App`'s `when`, and a tile that opens it. `Page.APP` is the one page whose Back depends on where it was opened. Settings is a tree
 of short pages. app-common's `SettingsTree` draws the first one and fixes the order: account (with Backup and Devices
-inside), look and feel, Pulse's own sections, updates, About. A new section of Pulse's goes into its `group`.
+inside), look and feel, Pulse's own sections, localization, updates, About. A new section of Pulse's goes into its `group`.
+A full date people see goes through app-common's `Dates.show` (`weekdayAndDate` in Parts.kt adds the weekday), so it follows Settings,
+Localization. Week ranges, dates beside times, the labels of graphs and the report's narrow first column stay short; the CSV is always
+ISO. My other apps read the choice through `SharedSettingsProvider`, and `MainActivity.onStart` reads theirs.
 A new feature also goes into CHANGELOG, README, `FEATURES` in AboutScreen and the emulator test.
 
 ## Two processes

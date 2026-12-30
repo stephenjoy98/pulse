@@ -1,5 +1,6 @@
 package io.github.stephenjoy98.pulse.ui
 
+import io.github.stephenjoy98.common.localization.LocalizationTiles
 import io.github.stephenjoy98.common.ui.PageScaffold
 import io.github.stephenjoy98.common.ui.dockInset
 import android.content.ClipData
@@ -48,6 +49,7 @@ fun SettingsScreen(connection: Connection.State, counting: Boolean, basic: Boole
                 user?.let { u -> SignedInRow(u.displayName, u.email, u.photoUrl?.toString(), "Backup, devices") { open(Page.ACCOUNT) } }
                     ?: PulseSignInRow(snackbar) { open(Page.ACCOUNT) }
             },
+            onLocalization = { open(Page.LOCALIZATION) },
         ) {
             group {
                 section(R.drawable.ic_touch_app, "Counting", "${CountingState.of(connection, counting, basic).label} · touches, screen time") { open(Page.COUNTING) }
@@ -83,6 +85,10 @@ fun LookScreen(onBack: () -> Unit) = SettingsPage("Look and feel", onBack) {
         )
     }
 }
+
+/** How dates are written, and whether my other apps on this phone have the same. All of it is app-common's. */
+@Composable
+fun LocalizationScreen(onBack: () -> Unit) = SettingsPage("Localization", onBack) { LocalizationTiles("Pulse") }
 
 @Composable
 fun CountingScreen(connection: Connection.State, counting: Boolean, basic: Boolean, usageAllowed: Boolean, onUsage: () -> Unit, onBasicByHand: () -> Unit, onBack: () -> Unit) {

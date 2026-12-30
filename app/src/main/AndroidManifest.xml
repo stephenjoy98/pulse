@@ -54,6 +54,17 @@
             android:multiprocess="false"
             android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
 
+        <!-- Lets my other apps on this phone read what's chosen in Settings, Localization. Read-only, and nothing personal. -->
+        <provider
+            android:name="io.github.stephenjoy98.common.sharing.SharedSettingsProvider"
+            android:authorities="${applicationId}.shared"
+            android:exported="true"
+            tools:ignore="ExportedContentProvider">
+            <intent-filter>
+                <action android:name="io.github.stephenjoy98.SHARED_SETTINGS" />
+            </intent-filter>
+        </provider>
+
         <!-- Shares a report the person chose to share. -->
         <provider
             android:name="androidx.core.content.FileProvider"

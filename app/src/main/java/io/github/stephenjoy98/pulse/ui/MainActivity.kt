@@ -1,5 +1,7 @@
 package io.github.stephenjoy98.pulse.ui
 
+import io.github.stephenjoy98.common.sharing.SharedSettings
+import androidx.lifecycle.lifecycleScope
 import io.github.stephenjoy98.pulse.basic.Basic
 import io.github.stephenjoy98.common.winter.Snowfall
 import android.app.PendingIntent
@@ -91,6 +93,8 @@ class MainActivity : ComponentActivity() {
         super.onStart()
         // Back after a while away counts as opening Pulse again: a new version may be offered once more.
         if (stoppedAt > 0 && System.currentTimeMillis() - stoppedAt > NEW_SESSION_AFTER_MS) UpdatePrompt.offeredThisSession = false
+        // What was chosen in my other apps meanwhile, such as the date format.
+        lifecycleScope.launch { SharedSettings.pull(this@MainActivity) }
         UpdateWorker.runNow(this)
         SyncWorker.onOpen(this)
     }
@@ -323,6 +327,7 @@ private fun App(requested: String?, onHandled: () -> Unit) {
                     Page.BACKUP -> BackupScreen(::back)
                     Page.DEVICES -> DevicesScreen(::back)
                     Page.LOOK -> LookScreen(::back)
+                    Page.LOCALIZATION -> LocalizationScreen(::back)
                     Page.COUNTING -> CountingScreen(connection, counting, basic, usageAllowed, allowUsage, onBasicByHand = { open(Page.BASIC) }, ::back)
                     Page.BASIC -> BasicSetupScreen(::back)
                     Page.PRIVACY -> PrivacyScreen(::open, ::back)

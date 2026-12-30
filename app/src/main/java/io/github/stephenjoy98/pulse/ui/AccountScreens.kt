@@ -1,5 +1,6 @@
 package io.github.stephenjoy98.pulse.ui
 
+import io.github.stephenjoy98.common.localization.Dates
 import android.content.Context
 import android.text.format.DateUtils
 import androidx.compose.foundation.layout.Column
@@ -55,7 +56,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** "18:02" today, "Sunday, 18:02" this week, "3 Dec" before. */
+/** "18:02" today, "Sunday, 18:02" this week, "2026-12-03" before. */
 fun moment(context: Context, time: Long): String {
     val day = Period.dayOf(time)
     val today = LocalDate.now()
@@ -63,11 +64,9 @@ fun moment(context: Context, time: Long): String {
     return when {
         day == today -> clock
         day > today.minusDays(6) -> DateUtils.formatDateTime(context, time, DateUtils.FORMAT_SHOW_WEEKDAY) + ", $clock"
-        else -> date(context, time)
+        else -> Dates.show(day)
     }
 }
-
-private fun date(context: Context, time: Long): String = DateUtils.formatDateTime(context, time, DateUtils.FORMAT_SHOW_DATE)
 
 /** The account: who's signed in, and all that comes with it. app-common's page, the same in every app. */
 @Composable
